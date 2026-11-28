@@ -35,6 +35,18 @@ class VideoFrameSamplingPlanTest {
     }
 
     @Test
+    fun widensSamplingIntervalToCoverLongVideo() {
+        assertEquals(
+            1_500L,
+            VideoFrameSamplingPlan.intervalForDuration(durationMs = 180_000L, maxFrames = 120)
+        )
+        assertEquals(
+            VideoFrameSamplingPlan.MAX_INTERVAL_MS,
+            VideoFrameSamplingPlan.intervalForDuration(durationMs = 8L * 60L * 60L * 1_000L)
+        )
+    }
+
+    @Test
     fun rejectsInvalidDurationIntervalAndFrameLimit() {
         assertThrows(IllegalArgumentException::class.java) {
             VideoFrameSamplingPlan.timestamps(durationMs = 0L)
