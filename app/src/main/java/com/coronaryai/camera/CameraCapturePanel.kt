@@ -84,6 +84,8 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
     DisposableEffect(lifecycleOwner, hasPermission, previewView) {
         var active = true
         var boundProvider: ProcessCameraProvider? = null
+        var boundPreview: Preview? = null
+        var boundCapture: ImageCapture? = null
         if (hasPermission) {
             val providerFuture = ProcessCameraProvider.getInstance(context)
             providerFuture.addListener({
@@ -96,7 +98,6 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                         val capture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .build()
-                        provider.unbindAll()
                         provider.bindToLifecycle(
                             lifecycleOwner,
                             CameraSelector.DEFAULT_BACK_CAMERA,
@@ -104,6 +105,8 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                             capture
                         )
                         boundProvider = provider
+                        boundPreview = preview
+                        boundCapture = capture
                         imageCapture = capture
                         cameraError = null
                         isBound = true
@@ -116,7 +119,13 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
         }
         onDispose {
             active = false
-            boundProvider?.unbindAll()
+            val provider = boundProvider
+            val preview = boundPreview
+            val capture = boundCapture
+            if (provider != null) {
+                val useCases = listOfNotNull(preview, capture)
+                if (useCases.isNotEmpty()) provider.unbind(*useCases.toTypedArray())
+            }
             imageCapture = null
             isBound = false
         }
