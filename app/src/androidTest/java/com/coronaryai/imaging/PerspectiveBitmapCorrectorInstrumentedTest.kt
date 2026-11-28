@@ -45,7 +45,7 @@ class PerspectiveBitmapCorrectorInstrumentedTest {
         val result = PerspectiveBitmapCorrector.correct(source, largeCorners, maxDimension = 256)
         try {
             assertTrue(result.outputWidth <= 256)
-            assertTrue(result.outputHeight <= PerspectiveBitmapCorrector.DEFAULT_MAX_DIMENSION)
+            assertTrue(result.outputHeight <= 256)
         } finally {
             result.bitmap.recycle()
         }
