@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     name: Test and build Android app
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout source
@@ -44,12 +44,16 @@ jobs:
 
       - name: Run encrypted database instrumentation test
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: gradle :app:connectedDebugAndroidTest --stacktrace
 
       - name: Build debug APK

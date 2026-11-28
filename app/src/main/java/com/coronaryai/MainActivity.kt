@@ -1,6 +1,7 @@
 package com.coronaryai
 
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -18,6 +19,9 @@ import com.coronaryai.camera.CameraCapturePanel
 import com.coronaryai.camera.CapturedFrame
 import com.coronaryai.media.LocalMediaAsset
 import com.coronaryai.media.MediaImportPanel
+import com.coronaryai.media.VideoFrameReviewPanel
+import com.coronaryai.imaging.ImageQualityReviewPanel
+import com.coronaryai.imaging.PerspectiveCorrectionPanel
 import com.coronaryai.domain.CalibrationResult
 import com.coronaryai.domain.CatheterCalibration
 import com.coronaryai.domain.CatheterFrench
@@ -48,6 +52,7 @@ private fun CoronaryAiApp() {
         var measurement by remember { mutableStateOf<VesselMeasurement?>(null) }
         var inputError by remember { mutableStateOf<String?>(null) }
         var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
+        var originalCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
         var latestImportedMedia by remember { mutableStateOf<LocalMediaAsset?>(null) }
         var latestRecordedVideo by remember { mutableStateOf<File?>(null) }
 
@@ -71,6 +76,7 @@ private fun CoronaryAiApp() {
                     onFrameCaptured = { frame ->
                         latestImportedMedia = null
                         latestRecordedVideo = null
+                        originalCapturedFrame = frame
                         latestCapturedFrame = frame
                         catheterPixels = ""
                         vesselPixels = ""
@@ -83,6 +89,7 @@ private fun CoronaryAiApp() {
                     onVideoRecorded = { videoFile ->
                         latestImportedMedia = null
                         latestCapturedFrame = null
+                        originalCapturedFrame = null
                         latestRecordedVideo = videoFile
                         catheterPixels = ""
                         vesselPixels = ""
@@ -97,6 +104,7 @@ private fun CoronaryAiApp() {
                     latestImportedMedia = asset
                     latestRecordedVideo = null
                     latestCapturedFrame = null
+                    originalCapturedFrame = null
                     catheterPixels = ""
                     vesselPixels = ""
                     calibration = null
@@ -117,10 +125,36 @@ private fun CoronaryAiApp() {
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                latestCapturedFrame?.let { frame ->
-                    DisposableEffect(frame.bitmap) {
+
+                val activeVideoUri = latestRecordedVideo?.let { Uri.fromFile(it) }
+                    ?: latestImportedMedia?.takeIf { it.isVideo }?.uri
+                activeVideoUri?.let { videoUri ->
+                    key(videoUri) {
+                        VideoFrameReviewPanel(uri = videoUri) { selectedFrame ->
+                            originalCapturedFrame = selectedFrame
+                            latestCapturedFrame = selectedFrame
+                            catheterPixels = ""
+                            vesselPixels = ""
+                            calibration = null
+                            measurement = null
+                            imageQuality = ImageQuality.UNKNOWN
+                            geometryConfirmed = false
+                            inputError = null
+                        }
+                    }
+                }
+                originalCapturedFrame?.let { original ->
+                    DisposableEffect(original.bitmap) {
                         onDispose {
-                            if (!frame.bitmap.isRecycled) frame.bitmap.recycle()
+                            if (!original.bitmap.isRecycled) original.bitmap.recycle()
+                        }
+                    }
+                }
+                latestCapturedFrame?.let { frame ->
+                    DisposableEffect(frame.bitmap, originalCapturedFrame?.bitmap) {
+                        val isOriginalBitmap = frame.bitmap === originalCapturedFrame?.bitmap
+                        onDispose {
+                            if (!isOriginalBitmap && !frame.bitmap.isRecycled) frame.bitmap.recycle()
                         }
                     }
                     Text("فریم دریافت شد: ${frame.width} × ${frame.height}px | چرخش: ${frame.rotationDegrees}°")
@@ -130,6 +164,40 @@ private fun CoronaryAiApp() {
                         contentDescription = "فریم ثبت‌شده از دوربین برای پردازش تصویری",
                         modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
                         contentScale = ContentScale.Fit
+                    )
+                    originalCapturedFrame?.takeIf { frame.bitmap !== it.bitmap }?.let { original ->
+                        OutlinedButton(
+                            onClick = {
+                                latestCapturedFrame = original
+                                catheterPixels = ""
+                                vesselPixels = ""
+                                calibration = null
+                                measurement = null
+                                imageQuality = ImageQuality.UNKNOWN
+                                geometryConfirmed = false
+                                inputError = null
+                            }
+                        ) { Text("بازگشت به تصویر اصلی") }
+                    }
+                    ImageQualityReviewPanel(bitmap = frame.bitmap)
+                    PerspectiveCorrectionPanel(
+                        bitmap = frame.bitmap,
+                        onCorrected = { corrected ->
+                            latestCapturedFrame = frame.copy(
+                                id = frame.id.substringBefore("-perspective-corrected") + "-perspective-corrected",
+                                width = corrected.width,
+                                height = corrected.height,
+                                rotationDegrees = 0,
+                                bitmap = corrected
+                            )
+                            catheterPixels = ""
+                            vesselPixels = ""
+                            calibration = null
+                            measurement = null
+                            imageQuality = ImageQuality.UNKNOWN
+                            geometryConfirmed = false
+                            inputError = null
+                        }
                     )
                 }
 
