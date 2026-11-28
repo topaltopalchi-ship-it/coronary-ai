@@ -31,7 +31,7 @@ import javax.crypto.spec.SecretKeySpec
  * many files encrypted with one long-lived data key.
  */
 internal object EncryptedMediaStore {
-    private const val KEY_ALIAS = "coronary_ai_media_key_v1"
+    private const val KEY_ALIAS = "coronary_ai_media_wrapping_key_v2"
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val BASE_HEADER_SIZE = 32
