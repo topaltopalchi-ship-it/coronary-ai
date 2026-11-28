@@ -32,9 +32,9 @@ dependencies {
  implementation("androidx.compose.material3:material3")
  implementation("androidx.compose.material:material-icons-extended")
  implementation("androidx.navigation:navigation-compose:2.8.5")
- implementation("androidx.room:room-runtime:2.6.1")
- implementation("androidx.room:room-ktx:2.6.1")
- kapt("androidx.room:room-compiler:2.6.1")
+ implementation("androidx.room:room-runtime:2.7.2")
+ implementation("androidx.room:room-ktx:2.7.2")
+ kapt("androidx.room:room-compiler:2.7.2")
  // SQLCipher encrypts the complete Room database; its random passphrase is Keystore-wrapped.
  implementation("net.zetetic:sqlcipher-android:4.17.0@aar")
  implementation("androidx.sqlite:sqlite:2.6.2")
