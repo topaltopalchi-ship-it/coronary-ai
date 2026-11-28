@@ -4,9 +4,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.view.MotionEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -34,6 +37,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class CapturedFrame(
@@ -66,6 +70,8 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
         )
     }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var boundCamera by remember { mutableStateOf<Camera?>(null) }
+    var focusStatus by remember { mutableStateOf("برای فوکوس، روی نقطه موردنظر در تصویر زنده لمس کنید.") }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var isBound by remember { mutableStateOf(false) }
     val previewView = remember(context) {
@@ -98,7 +104,7 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                         val capture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .build()
-                        provider.bindToLifecycle(
+                        val camera = provider.bindToLifecycle(
                             lifecycleOwner,
                             CameraSelector.DEFAULT_BACK_CAMERA,
                             preview,
@@ -108,6 +114,8 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                         boundPreview = preview
                         boundCapture = capture
                         imageCapture = capture
+                        boundCamera = camera
+                        focusStatus = "برای فوکوس، روی نقطه موردنظر در تصویر زنده لمس کنید."
                         cameraError = null
                         isBound = true
                     } catch (error: Exception) {
@@ -127,6 +135,7 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                 if (useCases.isNotEmpty()) provider.unbind(*useCases.toTypedArray())
             }
             imageCapture = null
+            boundCamera = null
             isBound = false
         }
     }
@@ -140,8 +149,39 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
             if (hasPermission) {
                 AndroidView(
                     factory = { previewView },
-                    modifier = Modifier.fillMaxWidth().height(240.dp)
+                    modifier = Modifier.fillMaxWidth().height(240.dp),
+                    update = { view ->
+                        view.setOnTouchListener { _, event ->
+                            if (event.action == MotionEvent.ACTION_UP) {
+                                val camera = boundCamera
+                                if (camera != null) {
+                                    try {
+                                        val point = view.meteringPointFactory.createPoint(event.x, event.y)
+                                        val action = FocusMeteringAction.Builder(point)
+                                            .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                                            .build()
+                                        camera.cameraControl.startFocusAndMetering(action).addListener({
+                                            try {
+                                                val result = camera.cameraInfo // Keep camera lifecycle reference local.
+                                                focusStatus = if (result.hasFlashUnit()) {
+                                                    "درخواست فوکوس ارسال شد؛ نقطه انتخابی را بررسی کنید."
+                                                } else {
+                                                    "درخواست فوکوس ارسال شد؛ وضوح تصویر را بررسی کنید."
+                                                }
+                                            } catch (_: Exception) {
+                                                focusStatus = "درخواست فوکوس ارسال شد؛ وضوح تصویر را بررسی کنید."
+                                            }
+                                        }, mainExecutor)
+                                    } catch (error: Exception) {
+                                        focusStatus = "فوکوس لمسی در این نقطه انجام نشد: ${error.localizedMessage ?: "خطای دوربین"}"
+                                    }
+                                }
+                            }
+                            true
+                        }
+                    }
                 )
+                Text(focusStatus, style = MaterialTheme.typography.bodySmall)
                 Button(
                     enabled = isBound && imageCapture != null,
                     onClick = {
