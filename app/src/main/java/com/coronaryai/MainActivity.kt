@@ -11,6 +11,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.coronaryai.camera.CameraCapturePanel
+import com.coronaryai.camera.CapturedFrame
 import com.coronaryai.domain.CalibrationResult
 import com.coronaryai.domain.CatheterCalibration
 import com.coronaryai.domain.CatheterFrench
@@ -41,6 +43,7 @@ private fun CoronaryAiApp() {
         var geometryConfirmed by remember { mutableStateOf(false) }
         var measurement by remember { mutableStateOf<VesselMeasurement?>(null) }
         var inputError by remember { mutableStateOf<String?>(null) }
+        var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
 
         Scaffold { padding ->
             Column(
@@ -53,6 +56,18 @@ private fun CoronaryAiApp() {
             ) {
                 Text("CORONARY AI", style = MaterialTheme.typography.headlineMedium)
                 Text("دستیار آفلاین آنژیوگرافی و تصمیم‌یار PCI", style = MaterialTheme.typography.titleMedium)
+
+                CameraCapturePanel { frame ->
+                    latestCapturedFrame = frame
+                    calibrationFrameId = frame.id
+                    vesselFrameId = frame.id
+                    calibration = null
+                    measurement = null
+                }
+                latestCapturedFrame?.let { frame ->
+                    Text("فریم دریافت شد: ${frame.width} × ${frame.height}px | چرخش: ${frame.rotationDegrees}°")
+                    Text("شناسه فریم: ${frame.id}", style = MaterialTheme.typography.bodySmall)
+                }
 
                 ElevatedCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
