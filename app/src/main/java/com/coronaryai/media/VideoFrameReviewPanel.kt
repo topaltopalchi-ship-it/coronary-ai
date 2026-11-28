@@ -221,7 +221,7 @@ fun VideoFrameReviewPanel(
                             try {
                                 val bitmap = if (encryptedFile != null) {
                                     extractor.extractAt(
-                                        EncryptedMediaStore.openDataSource(context, encryptedFile),
+                                        EncryptedMediaStore.openDataSource(encryptedFile),
                                         timestamp
                                     )
                                 } else {
