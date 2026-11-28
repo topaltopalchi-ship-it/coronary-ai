@@ -112,6 +112,7 @@ fun VideoFrameReviewPanel(
                                     // Keep a distinct thumbnail because the extractor recycles its source frame.
                                     val thumbnailBitmap = if (scaledBitmap === frame) {
                                         frame.copy(Bitmap.Config.ARGB_8888, false)
+                                            ?: throw IllegalStateException("ساخت پیش‌نمایش فریم ناموفق بود.")
                                     } else {
                                         scaledBitmap
                                     }
