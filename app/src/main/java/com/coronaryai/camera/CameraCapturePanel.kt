@@ -3,6 +3,7 @@ package com.coronaryai.camera
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -10,7 +11,6 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
-import androidx.camera.core.toBitmap
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
@@ -131,7 +131,16 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                 try {
                                     // Copy the actual image pixels to an independent in-memory bitmap.
                                     // The ImageProxy is always closed; no patient image is written to disk.
-                                    val bitmap = image.toBitmap()
+                                    val rawBitmap = image.toBitmap()
+                                    val rotation = image.imageInfo.rotationDegrees
+                                    val bitmap = if (rotation % 360 != 0) {
+                                        Bitmap.createBitmap(
+                                            rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height,
+                                            Matrix().apply { postRotate(rotation.toFloat()) }, true
+                                        ).also { rotated ->
+                                            if (rotated !== rawBitmap && !rawBitmap.isRecycled) rawBitmap.recycle()
+                                        }
+                                    } else rawBitmap
                                     val timestamp = image.imageInfo.timestamp
                                     onFrameCaptured(
                                         CapturedFrame(
