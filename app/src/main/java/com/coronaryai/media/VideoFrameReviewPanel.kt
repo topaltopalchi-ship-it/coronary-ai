@@ -179,9 +179,9 @@ fun VideoFrameReviewPanel(
                         worker.execute {
                             var fullFrame: Bitmap? = null
                             try {
-                                fullFrame = extractor.extractAt(context, uri, timestamp)
+                                val bitmap = extractor.extractAt(context, uri, timestamp)
                                     ?: throw IllegalStateException("فریم انتخاب‌شده از ویدئو خوانده نشد.")
-                                val bitmap = fullFrame
+                                fullFrame = bitmap
                                 mainExecutor.execute {
                                     if (active.get()) {
                                         try {
