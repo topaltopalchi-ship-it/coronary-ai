@@ -123,15 +123,17 @@ private fun CoronaryAiApp() {
                 val activeVideoUri = latestRecordedVideo?.let { Uri.fromFile(it) }
                     ?: latestImportedMedia?.takeIf { it.isVideo }?.uri
                 activeVideoUri?.let { videoUri ->
-                    VideoFrameReviewPanel(uri = videoUri) { selectedFrame ->
-                        latestCapturedFrame = selectedFrame
-                        catheterPixels = ""
-                        vesselPixels = ""
-                        calibration = null
-                        measurement = null
-                        imageQuality = ImageQuality.UNKNOWN
-                        geometryConfirmed = false
-                        inputError = null
+                    key(videoUri) {
+                        VideoFrameReviewPanel(uri = videoUri) { selectedFrame ->
+                            latestCapturedFrame = selectedFrame
+                            catheterPixels = ""
+                            vesselPixels = ""
+                            calibration = null
+                            measurement = null
+                            imageQuality = ImageQuality.UNKNOWN
+                            geometryConfirmed = false
+                            inputError = null
+                        }
                     }
                 }
                 latestCapturedFrame?.let { frame ->
