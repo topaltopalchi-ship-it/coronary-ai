@@ -9,7 +9,7 @@ package com.coronaryai.media
 object VideoFrameSamplingPlan {
     const val DEFAULT_INTERVAL_MS = 500L
     const val MIN_INTERVAL_MS = 100L
-    const val MAX_INTERVAL_MS = 60_000L
+    const val MAX_INTERVAL_MS = 3_600_000L
     const val DEFAULT_MAX_FRAMES = 120
     const val MAX_ALLOWED_FRAMES = 500
 
