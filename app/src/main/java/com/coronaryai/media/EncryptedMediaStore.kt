@@ -55,6 +55,11 @@ internal object EncryptedMediaStore {
         val chunkCount = 1L + (length - 1L) / CHUNK_SIZE
         require(chunkCount <= Int.MAX_VALUE.toLong()) { "Media file is too large." }
 
+        val parent = destination.parentFile ?: throw IOException("Encrypted media directory is unavailable.")
+        if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create encrypted media directory.")
+        val temporary = File(parent, destination.name + ".partial")
+        if (temporary.exists() && !temporary.delete()) throw IOException("Could not clear an incomplete encrypted file.")
+
         val noncePrefix = ByteArray(NONCE_PREFIX_SIZE).also(random::nextBytes)
         val dataKeyBytes = ByteArray(DATA_KEY_SIZE).also(random::nextBytes)
         val baseHeader = ByteBuffer.allocate(BASE_HEADER_SIZE).order(ByteOrder.BIG_ENDIAN)
@@ -64,9 +69,17 @@ internal object EncryptedMediaStore {
             .putLong(length)
             .put(noncePrefix)
             .array()
-        val wrappingCipher = Cipher.getInstance(TRANSFORMATION)
-        wrappingCipher.init(Cipher.ENCRYPT_MODE, getOrCreateWrappingKey())
-        wrappingCipher.updateAAD(baseHeader)
+        val wrappingCipher = try {
+            Cipher.getInstance(TRANSFORMATION).apply {
+                init(Cipher.ENCRYPT_MODE, getOrCreateWrappingKey())
+                updateAAD(baseHeader)
+            }
+        } catch (error: Exception) {
+            dataKeyBytes.fill(0)
+            noncePrefix.fill(0)
+            baseHeader.fill(0)
+            throw error
+        }
         val wrapIv = wrappingCipher.iv
         if (wrapIv == null || wrapIv.size != WRAP_IV_SIZE) {
             dataKeyBytes.fill(0)
@@ -98,11 +111,6 @@ internal object EncryptedMediaStore {
             .array()
         val dataKey = SecretKeySpec(dataKeyBytes, "AES")
         dataKeyBytes.fill(0)
-        val parent = destination.parentFile ?: throw IOException("Encrypted media directory is unavailable.")
-        if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create encrypted media directory.")
-        val temporary = File(parent, destination.name + ".partial")
-        if (temporary.exists() && !temporary.delete()) throw IOException("Could not clear an incomplete encrypted file.")
-
         try {
             BufferedInputStream(FileInputStream(source)).use { input ->
                 BufferedOutputStream(FileOutputStream(temporary)).use { output ->
