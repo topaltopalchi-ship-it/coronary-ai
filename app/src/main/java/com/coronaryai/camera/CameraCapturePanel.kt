@@ -341,7 +341,7 @@ fun CameraCapturePanel(
                                                                 "${outputFile.nameWithoutExtension}.cae"
                                                             )
                                                             try {
-                                                                EncryptedMediaStore.encrypt(context, outputFile, encryptedFile)
+                                                                EncryptedMediaStore.encrypt(outputFile, encryptedFile)
                                                                 if (!outputFile.delete()) {
                                                                     encryptedFile.delete()
                                                                     throw java.io.IOException("Could not remove the plaintext camera recording.")
