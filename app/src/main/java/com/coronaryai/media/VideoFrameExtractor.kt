@@ -7,6 +7,7 @@ import android.net.Uri
 
 data class VideoFrameExtractionResult(
     val durationMs: Long,
+    val effectiveIntervalMs: Long,
     val framesDelivered: Int,
     val stoppedByConsumer: Boolean
 )
@@ -55,9 +56,13 @@ class VideoFrameExtractor {
                 MediaMetadataRetriever.METADATA_KEY_DURATION
             )?.toLongOrNull() ?: throw IllegalArgumentException("Video duration is unavailable.")
 
+            val effectiveIntervalMs = maxOf(
+                intervalMs,
+                VideoFrameSamplingPlan.intervalForDuration(durationMs, maxFrames)
+            )
             val timestamps = VideoFrameSamplingPlan.timestamps(
                 durationMs = durationMs,
-                intervalMs = intervalMs,
+                intervalMs = effectiveIntervalMs,
                 maxFrames = maxFrames
             )
 
@@ -82,6 +87,7 @@ class VideoFrameExtractor {
 
             return VideoFrameExtractionResult(
                 durationMs = durationMs,
+                effectiveIntervalMs = effectiveIntervalMs,
                 framesDelivered = delivered,
                 stoppedByConsumer = stoppedByConsumer
             )
