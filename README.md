@@ -22,10 +22,10 @@ French size is a nominal outside-diameter convention (1F = 1/3 mm). Actual devic
 ## Local media intake status
 - The Android app now provides a Storage Access Framework picker for locally available images, videos, and DICOM files.
 - The selected source is represented by its content URI and basic metadata; the original file is not modified or uploaded.
-- The current change does not yet decode imported pixels, extract video frames, parse DICOM objects, or run diagnostic analysis. Those are separate processing milestones and must be tested with representative media.
+- A bounded video-frame sampling engine now extracts one frame at a time from a local video URI (default 500 ms interval, maximum 120 frames; configurable limits are validated). The callback must process the bitmap synchronously because it is recycled after the callback. The engine is not yet connected to the app UI or automated image-quality/diagnostic analysis.
 - Internet downloads are intentionally outside the app's offline analysis path: users may obtain a file using the phone's browser/download manager, then import it locally while CORONARY AI remains offline.
 - Camera capture and local-file selection are separate input paths; a shared frame-processing pipeline is still future work.
-- The camera can record silent MP4 clips into the app cache (200 MB per clip limit); the latest clip is removed when the active media source changes or the capture screen is disposed. Cache files are temporary and may also be removed by Android. Video decoding, frame extraction, and clinical analysis are not implemented yet.
+- The camera can record silent MP4 clips into the app cache (200 MB per clip limit); the latest clip is removed when the active media source changes or the capture screen is disposed. Cache files are temporary and may also be removed by Android. The new frame extractor is an engineering component only; UI integration, encrypted temporary media, automated quality control, and clinical analysis remain incomplete.
 
 ## Planned
 Automated image quality control; frame extraction and geometric correction; coronary anatomy and complication analysis; patient-context PCI decision support; procedure event capture and structured report; PDF/printing; cath-lab workstation with validated DICOM/video ingest; optional future ECG and hemodynamic adapters.
