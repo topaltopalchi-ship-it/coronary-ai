@@ -126,6 +126,51 @@ class EncryptedMediaStoreInstrumentedTest {
         }
     }
 
+    @Test
+    fun closedDataSourceRejectsFurtherReads() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = File(context.cacheDir, "media-close-source.bin")
+        val encrypted = File(context.cacheDir, "media-close-test.enc")
+        source.delete()
+        encrypted.delete()
+        try {
+            source.writeBytes(ByteArray(8192) { (it % 197).toByte() })
+            EncryptedMediaStore.encrypt(source, encrypted)
+            val data = EncryptedMediaStore.openDataSource(encrypted)
+            val firstRead = ByteArray(32)
+            assertEquals(32, data.readAt(0L, firstRead, 0, firstRead.size))
+            data.close()
+            assertThrows(IllegalStateException::class.java) {
+                data.readAt(0L, ByteArray(1), 0, 1)
+            }
+        } finally {
+            source.delete()
+            encrypted.delete()
+        }
+    }
+
+    @Test
+    fun truncatedEncryptedMediaIsRejectedBeforeReading() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = File(context.cacheDir, "media-truncated-source.bin")
+        val encrypted = File(context.cacheDir, "media-truncated-test.enc")
+        source.delete()
+        encrypted.delete()
+        try {
+            source.writeBytes(ByteArray(8192) { (it % 181).toByte() })
+            EncryptedMediaStore.encrypt(source, encrypted)
+            RandomAccessFile(encrypted, "rw").use { file ->
+                file.setLength(file.length() - 1L)
+            }
+            assertThrows(java.io.IOException::class.java) {
+                EncryptedMediaStore.openDataSource(encrypted)
+            }
+        } finally {
+            source.delete()
+            encrypted.delete()
+        }
+    }
+
     private fun unwrapPerFileKey(file: File): ByteArray {
         val header = ByteArray(92)
         RandomAccessFile(file, "r").use { it.readFully(header) }
