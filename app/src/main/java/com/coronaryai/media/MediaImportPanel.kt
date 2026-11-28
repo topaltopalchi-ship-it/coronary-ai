@@ -60,20 +60,15 @@ fun MediaImportPanel(onMediaSelected: (LocalMediaAsset) -> Unit) {
         try {
             val resolver = context.contentResolver
             val mimeType = resolver.getType(uri).orEmpty().lowercase(Locale.ROOT)
-            val displayName: String
-            val sizeBytes: Long?
+            var displayName = uri.lastPathSegment ?: "angiography-file"
+            var sizeBytes: Long? = null
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
                 .use { cursor ->
-                    if (cursor == null || !cursor.moveToFirst()) {
-                        displayName = uri.lastPathSegment ?: "angiography-file"
-                        sizeBytes = null
-                    } else {
+                    if (cursor != null && cursor.moveToFirst()) {
                         val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                         val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-                        displayName = if (nameIndex >= 0) {
-                            cursor.getString(nameIndex) ?: "angiography-file"
-                        } else {
-                            uri.lastPathSegment ?: "angiography-file"
+                        if (nameIndex >= 0) {
+                            displayName = cursor.getString(nameIndex) ?: displayName
                         }
                         sizeBytes = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
                             cursor.getLong(sizeIndex)
@@ -135,7 +130,7 @@ fun MediaImportPanel(onMediaSelected: (LocalMediaAsset) -> Unit) {
             Button(
                 onClick = {
                     importError = null
-                    documentPicker.launch(arrayOf("image/*", "video/*", LocalMediaAsset.DICOM_MIME))
+                    documentPicker.launch(arrayOf("image/*", "video/*", LocalMediaAsset.DICOM_MIME, "application/octet-stream"))
                 }
             ) {
                 Text("انتخاب عکس، فیلم یا DICOM")
