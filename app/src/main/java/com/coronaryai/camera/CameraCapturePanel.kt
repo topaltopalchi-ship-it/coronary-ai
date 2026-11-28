@@ -1,0 +1,235 @@
+package com.coronaryai.camera
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+data class CapturedFrame(
+    val id: String,
+    val width: Int,
+    val height: Int,
+    val rotationDegrees: Int,
+    val timestampNanos: Long,
+    val bitmap: Bitmap
+)
+
+@Composable
+fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
+    val captureExecutor = remember(context) { Executors.newSingleThreadExecutor() }
+    val callbacksActive = remember { AtomicBoolean(true) }
+    DisposableEffect(captureExecutor) {
+        callbacksActive.set(true)
+        onDispose {
+            callbacksActive.set(false)
+            captureExecutor.shutdown()
+        }
+    }
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+    var isBound by remember { mutableStateOf(false) }
+    val previewView = remember(context) {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FIT_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasPermission = granted
+        cameraError = if (granted) null else "مجوز دوربین داده نشد."
+    }
+
+    DisposableEffect(lifecycleOwner, hasPermission, previewView) {
+        var active = true
+        var boundProvider: ProcessCameraProvider? = null
+        var boundPreview: Preview? = null
+        var boundCapture: ImageCapture? = null
+        if (hasPermission) {
+            val providerFuture = ProcessCameraProvider.getInstance(context)
+            providerFuture.addListener({
+                if (active) {
+                    try {
+                        val provider = providerFuture.get()
+                        val preview = Preview.Builder().build().also {
+                            it.setSurfaceProvider(previewView.surfaceProvider)
+                        }
+                        val capture = ImageCapture.Builder()
+                            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                            .build()
+                        provider.bindToLifecycle(
+                            lifecycleOwner,
+                            CameraSelector.DEFAULT_BACK_CAMERA,
+                            preview,
+                            capture
+                        )
+                        boundProvider = provider
+                        boundPreview = preview
+                        boundCapture = capture
+                        imageCapture = capture
+                        cameraError = null
+                        isBound = true
+                    } catch (error: Exception) {
+                        cameraError = "راه‌اندازی دوربین ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                        isBound = false
+                    }
+                }
+            }, mainExecutor)
+        }
+        onDispose {
+            active = false
+            val provider = boundProvider
+            val preview = boundPreview
+            val capture = boundCapture
+            if (provider != null) {
+                val useCases = listOfNotNull(preview, capture)
+                if (useCases.isNotEmpty()) provider.unbind(*useCases.toTypedArray())
+            }
+            imageCapture = null
+            isBound = false
+        }
+    }
+
+    ElevatedCard {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("دریافت تصویر زنده", style = MaterialTheme.typography.titleLarge)
+            if (hasPermission) {
+                AndroidView(
+                    factory = { previewView },
+                    modifier = Modifier.fillMaxWidth().height(240.dp)
+                )
+                Button(
+                    enabled = isBound && imageCapture != null,
+                    onClick = {
+                        val capture = imageCapture ?: return@Button
+                        capture.takePicture(captureExecutor, object : ImageCapture.OnImageCapturedCallback() {
+                            override fun onCaptureSuccess(image: ImageProxy) {
+                                var bitmap: Bitmap? = null
+                                var capturedFrame: CapturedFrame? = null
+                                var failureMessage: String? = null
+                                try {
+                                    // Copy pixels off the UI thread; ImageProxy is closed exactly once below.
+                                    val rawBitmap = image.toBitmap()
+                                    bitmap = rawBitmap
+                                    val rotation = image.imageInfo.rotationDegrees
+                                    val finalBitmap = if (rotation % 360 != 0) {
+                                        Bitmap.createBitmap(
+                                            rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height,
+                                            Matrix().apply { postRotate(rotation.toFloat()) }, true
+                                        ).also { rotated ->
+                                            if (rotated !== rawBitmap && !rawBitmap.isRecycled) rawBitmap.recycle()
+                                        }
+                                    } else rawBitmap
+                                    bitmap = finalBitmap
+                                    val timestamp = image.imageInfo.timestamp
+                                    capturedFrame = CapturedFrame(
+                                        id = "frame-$timestamp",
+                                        width = finalBitmap.width,
+                                        height = finalBitmap.height,
+                                        rotationDegrees = 0,
+                                        timestampNanos = timestamp,
+                                        bitmap = finalBitmap
+                                    )
+                                } catch (error: Exception) {
+                                    bitmap?.let { if (!it.isRecycled) it.recycle() }
+                                    bitmap = null
+                                    failureMessage = "خواندن پیکسل‌های تصویر ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                } finally {
+                                    image.close()
+                                }
+
+                                try {
+                                    mainExecutor.execute {
+                                        val frame = capturedFrame
+                                        if (frame != null && callbacksActive.get()) {
+                                            try {
+                                                onFrameCaptured(frame)
+                                                cameraError = null
+                                            } catch (error: Exception) {
+                                                if (!frame.bitmap.isRecycled) frame.bitmap.recycle()
+                                                cameraError = "تحویل فریم ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                            }
+                                        } else {
+                                            frame?.bitmap?.let { if (!it.isRecycled) it.recycle() }
+                                            if (callbacksActive.get() && failureMessage != null) {
+                                                cameraError = failureMessage
+                                            }
+                                        }
+                                    }
+                                } catch (_: java.util.concurrent.RejectedExecutionException) {
+                                    bitmap?.let { if (!it.isRecycled) it.recycle() }
+                                }
+                            }
+
+                            override fun onError(exception: ImageCaptureException) {
+                                try {
+                                    mainExecutor.execute {
+                                        if (callbacksActive.get()) {
+                                            cameraError = "گرفتن فریم ناموفق بود: ${exception.message ?: "خطای دوربین"}"
+                                        }
+                                    }
+                                } catch (_: java.util.concurrent.RejectedExecutionException) {
+                                    // The owning screen is already gone; there is no UI left to update.
+                                }
+                            }
+                        })
+                    }
+                ) { Text("ثبت یک فریم از دوربین") }
+                Text(
+                    "پیکسل‌های فریم در حافظه دستگاه کپی می‌شوند تا برای پردازش بعدی آماده باشند؛ فایل تصویر در حافظه دائمی ذخیره نمی‌شود.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else {
+                Text("برای نمایش تصویر زنده، مجوز دوربین لازم است.")
+                Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                    Text("دادن مجوز دوربین")
+                }
+            }
+            cameraError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
