@@ -378,6 +378,13 @@ private fun CoronaryAiApp() {
                     }
                 }
 
+                DiameterStenosisPanel(
+                    frame = latestCapturedFrame,
+                    calibration = calibration,
+                    imageQuality = imageQuality,
+                    geometryConfirmed = geometryConfirmed
+                )
+
                 ElevatedCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("ماژول‌های در حال توسعه", style = MaterialTheme.typography.titleLarge)
