@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
  * This operation is a geometric image transform, not a clinical calibration.
  */
 object PerspectiveBitmapCorrector {
-    const val DEFAULT_MAX_DIMENSION = 4096
+    const val DEFAULT_MAX_DIMENSION = 3072
 
     data class Result(
         val bitmap: Bitmap,
