@@ -2,6 +2,7 @@ package com.coronaryai.media
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 
@@ -13,23 +14,25 @@ data class VideoFrameExtractionResult(
 )
 
 /**
- * Samples one frame at a time from a local video URI.
- *
- * Call from a worker thread. The bitmap is valid only during [onFrame]; it is
- * recycled immediately after the callback returns. Consumers must not retain it.
- * The source video is opened read-only and is never modified.
+ * Samples a local video or authenticated encrypted media source on a worker thread.
+ * Callback bitmaps are recycled immediately after [onFrame] returns.
  */
 class VideoFrameExtractor {
 
-    /**
-     * Decodes one full-resolution frame for a user-selected timestamp.
-     * The caller owns the returned bitmap and must recycle it when finished.
-     */
-    fun extractAt(context: Context, uri: Uri, timestampMs: Long): Bitmap? {
+    fun extractAt(context: Context, uri: Uri, timestampMs: Long): Bitmap? =
+        extractAtInternal(timestampMs) { it.setDataSource(context, uri) }
+
+    fun extractAt(dataSource: MediaDataSource, timestampMs: Long): Bitmap? =
+        extractAtInternal(timestampMs) { it.setDataSource(dataSource) }
+
+    private fun extractAtInternal(
+        timestampMs: Long,
+        configure: (MediaMetadataRetriever) -> Unit
+    ): Bitmap? {
         require(timestampMs >= 0L) { "Timestamp cannot be negative." }
         val retriever = MediaMetadataRetriever()
         return try {
-            retriever.setDataSource(context, uri)
+            configure(retriever)
             retriever.getFrameAtTime(
                 timestampMs * 1_000L,
                 MediaMetadataRetriever.OPTION_CLOSEST
@@ -45,13 +48,30 @@ class VideoFrameExtractor {
         intervalMs: Long = VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
         maxFrames: Int = VideoFrameSamplingPlan.DEFAULT_MAX_FRAMES,
         onFrame: (timestampMs: Long, bitmap: Bitmap) -> Boolean
+    ): VideoFrameExtractionResult = extractInternal(
+        intervalMs, maxFrames, { it.setDataSource(context, uri) }, onFrame
+    )
+
+    fun extract(
+        dataSource: MediaDataSource,
+        intervalMs: Long = VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
+        maxFrames: Int = VideoFrameSamplingPlan.DEFAULT_MAX_FRAMES,
+        onFrame: (timestampMs: Long, bitmap: Bitmap) -> Boolean
+    ): VideoFrameExtractionResult = extractInternal(
+        intervalMs, maxFrames, { it.setDataSource(dataSource) }, onFrame
+    )
+
+    private fun extractInternal(
+        intervalMs: Long,
+        maxFrames: Int,
+        configure: (MediaMetadataRetriever) -> Unit,
+        onFrame: (timestampMs: Long, bitmap: Bitmap) -> Boolean
     ): VideoFrameExtractionResult {
         val retriever = MediaMetadataRetriever()
         var delivered = 0
         var stoppedByConsumer = false
-
         try {
-            retriever.setDataSource(context, uri)
+            configure(retriever)
             val durationMs = retriever.extractMetadata(
                 MediaMetadataRetriever.METADATA_KEY_DURATION
             )?.toLongOrNull() ?: throw IllegalArgumentException("Video duration is unavailable.")
@@ -77,14 +97,12 @@ class VideoFrameExtractor {
                 } finally {
                     if (!frame.isRecycled) frame.recycle()
                 }
-
                 delivered += 1
                 if (!shouldContinue) {
                     stoppedByConsumer = true
                     break
                 }
             }
-
             return VideoFrameExtractionResult(
                 durationMs = durationMs,
                 effectiveIntervalMs = effectiveIntervalMs,
