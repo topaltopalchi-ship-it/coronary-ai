@@ -162,15 +162,19 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                             .build()
                                         val focusFuture = camera.cameraControl.startFocusAndMetering(action)
                                         focusFuture.addListener({
-                                            try {
-                                                val result = focusFuture.get()
-                                                focusStatus = if (result.isFocusSuccessful) {
-                                                    "فوکوس روی نقطه انتخابی موفق بود."
-                                                } else {
-                                                    "فوکوس تأیید نشد؛ زاویه یا وضوح تصویر را تغییر دهید."
+                                            if (callbacksActive.get()) {
+                                                try {
+                                                    val result = focusFuture.get()
+                                                    focusStatus = if (result.isFocusSuccessful) {
+                                                        "فوکوس روی نقطه انتخابی موفق بود."
+                                                    } else {
+                                                        "فوکوس تأیید نشد؛ زاویه یا وضوح تصویر را تغییر دهید."
+                                                    }
+                                                } catch (_: Exception) {
+                                                    if (callbacksActive.get()) {
+                                                        focusStatus = "نتیجه فوکوس قابل دریافت نبود؛ وضوح تصویر را بررسی کنید."
+                                                    }
                                                 }
-                                            } catch (_: Exception) {
-                                                focusStatus = "نتیجه فوکوس قابل دریافت نبود؛ وضوح تصویر را بررسی کنید."
                                             }
                                         }, mainExecutor)
                                     } catch (error: Exception) {
