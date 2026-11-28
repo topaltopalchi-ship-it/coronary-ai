@@ -58,4 +58,34 @@ class EncryptedMediaStoreInstrumentedTest {
             encrypted.delete()
         }
     }
+    @Test
+    fun wrappedPerFileKeyIsAuthenticatedBeforeMediaCanBeRead() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = File(context.cacheDir, "media-key-source.bin")
+        val encrypted = File(context.cacheDir, "media-key-test.enc")
+        source.delete()
+        encrypted.delete()
+        try {
+            source.writeBytes(ByteArray(1024) { (it % 251).toByte() })
+            EncryptedMediaStore.encrypt(source, encrypted)
+
+            // Header layout: 32-byte authenticated metadata, 12-byte wrap IV,
+            // then the 48-byte AES-GCM-wrapped 256-bit per-file key.
+            RandomAccessFile(encrypted, "rw").use { file ->
+                val wrappedKeyOffset = 32L + 12L
+                file.seek(wrappedKeyOffset + 3L)
+                val value = file.readByte()
+                file.seek(wrappedKeyOffset + 3L)
+                file.writeByte(value.toInt() xor 0x40)
+            }
+
+            assertThrows(java.io.IOException::class.java) {
+                EncryptedMediaStore.openDataSource(encrypted)
+            }
+        } finally {
+            source.delete()
+            encrypted.delete()
+        }
+    }
+
 }
