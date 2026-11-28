@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.coronaryai.camera.CapturedFrame
+import com.coronaryai.imaging.ImageQualityAnalyzer
+import com.coronaryai.imaging.ImageQualityMetrics
 import com.coronaryai.imaging.TemporalFrameChangeAnalyzer
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -43,7 +45,8 @@ import kotlin.math.roundToInt
 
 private data class VideoFrameThumbnail(
     val timestampMs: Long,
-    val bitmap: Bitmap
+    val bitmap: Bitmap,
+    val quality: ImageQualityMetrics
 )
 
 @Composable
@@ -124,6 +127,9 @@ fun VideoFrameReviewPanel(
                                     val scaledBitmap = Bitmap.createScaledBitmap(frame, width, height, true)
                                     // createScaledBitmap may return the source when dimensions are unchanged.
                                     // Keep a distinct thumbnail because the extractor recycles its source frame.
+                                    // Analyze the live decoded frame before the extractor recycles it.
+                                    // The analyzer samples at most 512 pixels per side and allocates no full-size copy.
+                                    val quality = ImageQualityAnalyzer.analyze(frame)
                                     val thumbnailBitmap = if (scaledBitmap === frame) {
                                         frame.copy(Bitmap.Config.ARGB_8888, false)
                                             ?: throw IllegalStateException("ساخت پیش‌نمایش فریم ناموفق بود.")
@@ -132,7 +138,8 @@ fun VideoFrameReviewPanel(
                                     }
                                     collected += VideoFrameThumbnail(
                                         timestampMs = timestamp,
-                                        bitmap = thumbnailBitmap
+                                        bitmap = thumbnailBitmap,
+                                        quality = quality
                                     )
                                 }
                                 active.get()
@@ -207,6 +214,17 @@ fun VideoFrameReviewPanel(
                                 modifier = Modifier.fillMaxWidth().height(76.dp)
                             )
                             Text("${item.timestampMs / 1000.0} ثانیه", style = MaterialTheme.typography.labelSmall)
+                            val qualityWarnings = buildList {
+                                if (item.quality.possibleLowContrast) add("کنتراست پایین")
+                                if (item.quality.possibleGlare) add("نور/بازتاب زیاد")
+                                if (item.quality.possibleBlur) add("احتمال تاری")
+                            }
+                            Text(
+                                if (qualityWarnings.isEmpty()) "هشدار واضحی نیست" else qualityWarnings.joinToString("، "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (qualityWarnings.isEmpty()) MaterialTheme.colorScheme.secondary
+                                else MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }
