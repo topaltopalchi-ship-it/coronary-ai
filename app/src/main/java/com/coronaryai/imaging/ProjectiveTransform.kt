@@ -66,6 +66,9 @@ data class ProjectiveTransform internal constructor(
             c01 * scale, c11 * scale, c21 * scale,
             c02 * scale, c12 * scale, c22 * scale
         )
+        require(abs(values[8]) > SINGULAR_EPSILON) {
+            "Inverse transform cannot be normalized in this coordinate representation."
+        }
         val normalized = values.map { it / values[8] }
         return ProjectiveTransform(
             normalized[0], normalized[1], normalized[2],
