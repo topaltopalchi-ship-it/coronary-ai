@@ -107,9 +107,17 @@ fun VideoFrameReviewPanel(
                                     )
                                     val width = (frame.width * scale).roundToInt().coerceAtLeast(1)
                                     val height = (frame.height * scale).roundToInt().coerceAtLeast(1)
+                                    val scaledBitmap = Bitmap.createScaledBitmap(frame, width, height, true)
+                                    // createScaledBitmap may return the source when dimensions are unchanged.
+                                    // Keep a distinct thumbnail because the extractor recycles its source frame.
+                                    val thumbnailBitmap = if (scaledBitmap === frame) {
+                                        frame.copy(Bitmap.Config.ARGB_8888, false)
+                                    } else {
+                                        scaledBitmap
+                                    }
                                     collected += VideoFrameThumbnail(
                                         timestampMs = timestamp,
-                                        bitmap = Bitmap.createScaledBitmap(frame, width, height, true)
+                                        bitmap = thumbnailBitmap
                                     )
                                 }
                                 active.get()
