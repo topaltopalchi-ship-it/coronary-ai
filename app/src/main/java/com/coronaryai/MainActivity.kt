@@ -20,6 +20,7 @@ import com.coronaryai.camera.CapturedFrame
 import com.coronaryai.media.LocalMediaAsset
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.VideoFrameReviewPanel
+import com.coronaryai.imaging.ImageQualityReviewPanel
 import com.coronaryai.domain.CalibrationResult
 import com.coronaryai.domain.CatheterCalibration
 import com.coronaryai.domain.CatheterFrench
@@ -150,6 +151,7 @@ private fun CoronaryAiApp() {
                         modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
                         contentScale = ContentScale.Fit
                     )
+                    ImageQualityReviewPanel(bitmap = frame.bitmap)
                 }
 
                 ElevatedCard {
