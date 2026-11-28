@@ -47,8 +47,13 @@ private fun CoronaryAiApp() {
         var measurement by remember { mutableStateOf<VesselMeasurement?>(null) }
         var inputError by remember { mutableStateOf<String?>(null) }
         var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
+        val latestFrameForCleanup by rememberUpdatedState(latestCapturedFrame)
         DisposableEffect(Unit) {
-            onDispose { latestCapturedFrame?.bitmap?.recycle() }
+            onDispose {
+                latestFrameForCleanup?.bitmap?.let { bitmap ->
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
+            }
         }
 
         Scaffold { padding ->
@@ -64,7 +69,9 @@ private fun CoronaryAiApp() {
                 Text("دستیار آفلاین آنژیوگرافی و تصمیم‌یار PCI", style = MaterialTheme.typography.titleMedium)
 
                 CameraCapturePanel { frame ->
-                    latestCapturedFrame?.bitmap?.recycle()
+                    latestCapturedFrame?.bitmap?.let { bitmap ->
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                    }
                     latestCapturedFrame = frame
                     calibrationFrameId = frame.id
                     vesselFrameId = frame.id
