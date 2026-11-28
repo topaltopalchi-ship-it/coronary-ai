@@ -43,7 +43,8 @@ abstract class CoronaryDatabase : RoomDatabase() {
             databaseName: String = DATABASE_NAME
         ): CoronaryDatabase {
             System.loadLibrary("sqlcipher")
-            val passphrase = DatabaseKeyManager.getOrCreatePassphrase(context)
+            val databaseExists = context.getDatabasePath(databaseName).exists()
+            val passphrase = DatabaseKeyManager.getOrCreatePassphrase(context, databaseExists)
             val factory = try {
                 SupportOpenHelperFactory(passphrase.copyOf())
             } finally {
