@@ -70,8 +70,8 @@ fun PerspectiveCorrectionPanel(
                             val drawnHeight = bitmap.height * scale
                             val left = (size.width - drawnWidth) / 2.0
                             val top = (size.height - drawnHeight) / 2.0
-                            val x = tap.x - left
-                            val y = tap.y - top
+                            val x = tap.x.toDouble() - left
+                            val y = tap.y.toDouble() - top
                             if (x >= 0.0 && y >= 0.0 && x <= drawnWidth && y <= drawnHeight) {
                                 corners = corners + Point2D(
                                     (x / scale).coerceIn(0.0, bitmap.width - 1.0),
@@ -89,8 +89,8 @@ fun PerspectiveCorrectionPanel(
                 )
                 val drawnWidth = (bitmap.width * scale).roundToInt()
                 val drawnHeight = (bitmap.height * scale).roundToInt()
-                val left = (size.width - drawnWidth) / 2
-                val top = (size.height - drawnHeight) / 2
+                val left = ((size.width - drawnWidth) / 2f).roundToInt()
+                val top = ((size.height - drawnHeight) / 2f).roundToInt()
                 drawImage(
                     image = bitmap.asImageBitmap(),
                     dstOffset = IntOffset(left, top),
