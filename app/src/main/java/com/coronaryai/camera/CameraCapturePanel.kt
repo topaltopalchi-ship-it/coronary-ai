@@ -16,6 +16,13 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -50,19 +58,28 @@ data class CapturedFrame(
 )
 
 @Composable
-fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
+fun CameraCapturePanel(
+    onFrameCaptured: (CapturedFrame) -> Unit,
+    onVideoRecorded: (File) -> Unit = {}
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val captureExecutor = remember(context) { Executors.newSingleThreadExecutor() }
     val callbacksActive = remember { AtomicBoolean(true) }
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    var isRecording by remember { mutableStateOf(false) }
+    var recordingStatus by remember { mutableStateOf("ویدئو در صورت نیاز بدون صدا و به‌صورت موقت ضبط می‌شود.") }
+
     DisposableEffect(captureExecutor) {
         callbacksActive.set(true)
         onDispose {
             callbacksActive.set(false)
+            activeRecording?.stop()
             captureExecutor.shutdown()
         }
     }
+
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -70,6 +87,7 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
         )
     }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var focusStatus by remember { mutableStateOf("برای فوکوس، روی نقطه موردنظر در تصویر زنده لمس کنید.") }
     var cameraError by remember { mutableStateOf<String?>(null) }
@@ -92,6 +110,7 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
         var boundProvider: ProcessCameraProvider? = null
         var boundPreview: Preview? = null
         var boundCapture: ImageCapture? = null
+        var boundVideo: VideoCapture<Recorder>? = null
         if (hasPermission) {
             val providerFuture = ProcessCameraProvider.getInstance(context)
             providerFuture.addListener({
@@ -104,16 +123,23 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                         val capture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .build()
+                        val recorder = Recorder.Builder()
+                            .setQualitySelector(QualitySelector.from(Quality.HD))
+                            .build()
+                        val video = VideoCapture.withOutput(recorder)
                         val camera = provider.bindToLifecycle(
                             lifecycleOwner,
                             CameraSelector.DEFAULT_BACK_CAMERA,
                             preview,
-                            capture
+                            capture,
+                            video
                         )
                         boundProvider = provider
                         boundPreview = preview
                         boundCapture = capture
+                        boundVideo = video
                         imageCapture = capture
+                        videoCapture = video
                         boundCamera = camera
                         focusStatus = "برای فوکوس، روی نقطه موردنظر در تصویر زنده لمس کنید."
                         cameraError = null
@@ -128,13 +154,12 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
         onDispose {
             active = false
             val provider = boundProvider
-            val preview = boundPreview
-            val capture = boundCapture
-            if (provider != null) {
-                val useCases = listOfNotNull(preview, capture)
-                if (useCases.isNotEmpty()) provider.unbind(*useCases.toTypedArray())
+            val useCases = listOfNotNull(boundPreview, boundCapture, boundVideo)
+            if (provider != null && useCases.isNotEmpty()) {
+                provider.unbind(*useCases.toTypedArray())
             }
             imageCapture = null
+            videoCapture = null
             boundCamera = null
             isBound = false
         }
@@ -197,7 +222,6 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                 var capturedFrame: CapturedFrame? = null
                                 var failureMessage: String? = null
                                 try {
-                                    // Copy pixels off the UI thread; ImageProxy is closed exactly once below.
                                     val rawBitmap = image.toBitmap()
                                     bitmap = rawBitmap
                                     val rotation = image.imageInfo.rotationDegrees
@@ -264,8 +288,70 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                         })
                     }
                 ) { Text("ثبت یک فریم از دوربین") }
+
+                Button(
+                    enabled = isBound && videoCapture != null && !isRecording,
+                    onClick = {
+                        val video = videoCapture ?: return@Button
+                        val outputFile = File(context.cacheDir, "angiography-${System.currentTimeMillis()}.mp4")
+                        try {
+                            val outputOptions = FileOutputOptions.Builder(outputFile).build()
+                            activeRecording = video.output
+                                .prepareRecording(context, outputOptions)
+                                .start(mainExecutor) { event ->
+                                    when (event) {
+                                        is VideoRecordEvent.Start -> {
+                                            if (callbacksActive.get()) {
+                                                isRecording = true
+                                                recordingStatus = "ضبط ویدئوی بی‌صدا در حال انجام است."
+                                            }
+                                        }
+                                        is VideoRecordEvent.Status -> {
+                                            if (callbacksActive.get()) {
+                                                recordingStatus = "ضبط ویدئو ادامه دارد؛ حجم موقت: ${event.recordingStats.numBytesRecorded / 1024} KB"
+                                            }
+                                        }
+                                        is VideoRecordEvent.Finalize -> {
+                                            if (callbacksActive.get()) {
+                                                isRecording = false
+                                                activeRecording = null
+                                                if (!event.hasError() && outputFile.exists() && outputFile.length() > 0L) {
+                                                    recordingStatus = "ویدئو آماده پردازش محلی است: ${outputFile.length() / 1024} KB"
+                                                    try {
+                                                        onVideoRecorded(outputFile)
+                                                    } catch (error: Exception) {
+                                                        outputFile.delete()
+                                                        cameraError = "تحویل ویدئو ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                                    }
+                                                } else {
+                                                    outputFile.delete()
+                                                    recordingStatus = "ضبط ویدئو کامل نشد."
+                                                    cameraError = "ذخیره موقت ویدئو ناموفق بود (کد ${event.error})."
+                                                }
+                                            } else {
+                                                outputFile.delete()
+                                            }
+                                        }
+                                    }
+                                }
+                        } catch (error: Exception) {
+                            outputFile.delete()
+                            isRecording = false
+                            activeRecording = null
+                            cameraError = "شروع ضبط ویدئو ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                        }
+                    }
+                ) { Text("شروع ضبط ویدئو") }
+                Button(
+                    enabled = isRecording && activeRecording != null,
+                    onClick = {
+                        recordingStatus = "در حال نهایی‌سازی ویدئو..."
+                        activeRecording?.stop()
+                    }
+                ) { Text("پایان ضبط ویدئو") }
+                Text(recordingStatus, style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "پیکسل‌های فریم در حافظه دستگاه کپی می‌شوند تا برای پردازش بعدی آماده باشند؛ فایل تصویر در حافظه دائمی ذخیره نمی‌شود.",
+                    "فریم عکس در حافظه موقت قرار می‌گیرد. ویدئو نیز بدون صدا در پوشه cache برنامه ذخیره می‌شود و برای نگهداری دائمی یا تحلیل نهایی باید بعداً مدیریت شود.",
                     style = MaterialTheme.typography.bodySmall
                 )
             } else {
