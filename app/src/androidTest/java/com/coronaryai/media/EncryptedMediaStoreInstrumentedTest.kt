@@ -47,7 +47,7 @@ class EncryptedMediaStoreInstrumentedTest {
             }
 
             RandomAccessFile(encrypted, "rw").use { file ->
-                file.seek(32L + 10L)
+                file.seek(92L + 10L)
                 val value = file.readByte()
                 file.seek(32L + 10L)
                 file.writeByte(value.toInt() xor 0x01)
