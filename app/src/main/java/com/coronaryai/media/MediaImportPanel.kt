@@ -14,6 +14,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,6 +115,24 @@ fun MediaImportPanel(onMediaSelected: (LocalMediaAsset) -> Unit) {
             onMediaSelected(asset)
         } catch (error: Exception) {
             importError = "خواندن مشخصات فایل ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+        }
+    }
+
+    DisposableEffect(selectedAsset?.uri) {
+        val activeUri = selectedAsset?.uri
+        onDispose {
+            if (activeUri != null) {
+                try {
+                    context.contentResolver.releasePersistableUriPermission(
+                        activeUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: SecurityException) {
+                    // The provider may already have revoked this grant.
+                } catch (_: IllegalArgumentException) {
+                    // No persistable grant was recorded for this URI.
+                }
+            }
         }
     }
 
