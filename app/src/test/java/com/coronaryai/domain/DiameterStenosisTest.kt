@@ -66,6 +66,28 @@ class DiameterStenosisTest {
     }
 
     @Test
+    fun rejectsBlankFrameIdentifiers() {
+        val result = DiameterStenosisCalculator.calculate(
+            measurement("", 3.0),
+            measurement("", 1.5)
+        )
+        assertEquals(DiameterStenosisRejection.DIFFERENT_FRAME, result.rejection)
+        assertNull(result.percentage)
+    }
+
+    @Test
+    fun rejectsInvalidReferenceDiameter() {
+        listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY).forEach { invalid ->
+            val result = DiameterStenosisCalculator.calculate(
+                measurement("frame-1", invalid),
+                measurement("frame-1", 1.0)
+            )
+            assertEquals(DiameterStenosisRejection.INVALID_REFERENCE_DIAMETER, result.rejection)
+            assertNull(result.percentage)
+        }
+    }
+
+    @Test
     fun rejectsLumenLargerThanReference() {
         val result = DiameterStenosisCalculator.calculate(
             measurement("frame-1", 2.0),
