@@ -41,8 +41,12 @@ class VideoFrameSamplingPlanTest {
             VideoFrameSamplingPlan.intervalForDuration(durationMs = 180_000L, maxFrames = 120)
         )
         assertEquals(
-            VideoFrameSamplingPlan.MAX_INTERVAL_MS,
+            240_000L,
             VideoFrameSamplingPlan.intervalForDuration(durationMs = 8L * 60L * 60L * 1_000L)
+        )
+        assertEquals(
+            VideoFrameSamplingPlan.MAX_INTERVAL_MS,
+            VideoFrameSamplingPlan.intervalForDuration(durationMs = 120L * 60L * 60L * 1_000L)
         )
     }
 
