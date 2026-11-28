@@ -1,10 +1,10 @@
 package com.coronaryai.data
 
 import android.content.Context
-import java.io.File
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import java.io.File
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
@@ -50,7 +50,7 @@ abstract class CoronaryDatabase : RoomDatabase() {
                 File(databaseFile.path + "-wal"),
                 File(databaseFile.path + "-shm"),
                 File(databaseFile.path + "-journal")
-            ).any(File::exists)
+            ).any { it.exists() }
             val passphrase = DatabaseKeyManager.getOrCreatePassphrase(context, databaseExists)
             val factory = try {
                 SupportOpenHelperFactory(passphrase.copyOf())
