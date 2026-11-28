@@ -79,7 +79,7 @@ fun VideoFrameReviewPanel(
         ) {
             Text("مرور فریم‌های ویدئوی آنژیو", style = MaterialTheme.typography.titleLarge)
             Text(
-                "نمونه‌برداری هر ۰٫۵ ثانیه؛ حداکثر ۱۲۰ فریم برای کنترل مصرف حافظه. تصاویر کوچک فقط برای انتخاب هستند.",
+                "نمونه‌برداری پیش‌فرض هر ۰٫۵ ثانیه؛ در ویدئوهای طولانی فاصله به‌صورت خودکار بیشتر می‌شود تا کل ویدئو پوشش داده شود. حداکثر ۱۲۰ فریم؛ حداکثر ۲۴ تصویر کوچک برای انتخاب.",
                 style = MaterialTheme.typography.bodySmall
             )
             Button(
@@ -142,7 +142,7 @@ fun VideoFrameReviewPanel(
                                     thumbnails.addAll(collected)
                                     extracting = false
                                     val averageChange = if (comparedFrames == 0) 0.0 else totalTemporalChange / comparedFrames
-                                    status = "مدت ویدئو: ${result.durationMs / 1000} ثانیه؛ ${result.framesDelivered} فریم بررسی شد؛ ${collected.size} تصویر کوچک آماده است. تغییر متوسط بین فریم‌ها: ${String.format(Locale.US, "%.3f", averageChange)}؛ بیشینه: ${String.format(Locale.US, "%.3f", maximumTemporalChange)}. این شاخص حرکت، تغییر صحنه و ضربان را از هم تفکیک نمی‌کند."
+                                    status = "مدت ویدئو: ${result.durationMs / 1000} ثانیه؛ فاصله نمونه‌برداری: ${result.effectiveIntervalMs} میلی‌ثانیه؛ ${result.framesDelivered} فریم بررسی شد؛ ${collected.size} تصویر کوچک آماده است. تغییر متوسط بین فریم‌ها: ${String.format(Locale.US, "%.3f", averageChange)}؛ بیشینه: ${String.format(Locale.US, "%.3f", maximumTemporalChange)}. این شاخص حرکت، تغییر صحنه و ضربان را از هم تفکیک نمی‌کند."
                                 } else {
                                     collected.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
                                 }
