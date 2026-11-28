@@ -38,7 +38,10 @@ abstract class CoronaryDatabase : RoomDatabase() {
             }
         }
 
-        private fun createEncryptedDatabase(context: Context): CoronaryDatabase {
+        internal fun createEncryptedDatabase(
+            context: Context,
+            databaseName: String = DATABASE_NAME
+        ): CoronaryDatabase {
             System.loadLibrary("sqlcipher")
             val passphrase = DatabaseKeyManager.getOrCreatePassphrase(context)
             val factory = try {
@@ -50,7 +53,7 @@ abstract class CoronaryDatabase : RoomDatabase() {
             return Room.databaseBuilder(
                 context,
                 CoronaryDatabase::class.java,
-                DATABASE_NAME
+                databaseName
             )
                 .openHelperFactory(factory)
                 .build()
