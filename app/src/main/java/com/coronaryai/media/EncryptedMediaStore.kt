@@ -78,14 +78,27 @@ internal object EncryptedMediaStore {
                             count += read
                         }
                         if (count == 0) break
-                        val cipher = Cipher.getInstance(TRANSFORMATION)
-                        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, nonce(noncePrefix, index)))
-                        cipher.updateAAD(aad(header, index, count))
-                        output.write(cipher.doFinal(chunk, 0, count))
-                        chunk.fill(0, 0, count)
+                        val iv = nonce(noncePrefix, index)
+                        val authenticatedHeader = aad(header, index, count)
+                        try {
+                            val cipher = Cipher.getInstance(TRANSFORMATION)
+                            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+                            cipher.updateAAD(authenticatedHeader)
+                            val encryptedChunk = cipher.doFinal(chunk, 0, count)
+                            try {
+                                output.write(encryptedChunk)
+                            } finally {
+                                encryptedChunk.fill(0)
+                            }
+                        } finally {
+                            iv.fill(0)
+                            authenticatedHeader.fill(0)
+                            chunk.fill(0, 0, count)
+                        }
+                        totalRead += count
                         index++
                     }
-                    if (index.toLong() != chunkCount) throw IOException("Source media changed while being encrypted.")
+                    if (index.toLong() != chunkCount || totalRead != length) throw IOException("Source media changed while being encrypted.")
                     output.flush()
                 }
             }
@@ -98,7 +111,7 @@ internal object EncryptedMediaStore {
         }
     }
 
-    fun openDataSource(context: Context, encryptedFile: File): MediaDataSource {
+    fun openDataSource(encryptedFile: File): MediaDataSource {
         return EncryptedMediaDataSource(encryptedFile, getOrCreateKey())
     }
 
@@ -157,7 +170,15 @@ internal object EncryptedMediaStore {
                 if (version != 1 || chunkSize != CHUNK_SIZE || plainLength <= 0L) {
                     throw IOException("Encrypted media header contains unsupported values.")
                 }
-                val count = (plainLength + chunkSize - 1L) / chunkSize
+                if (plainLength > Long.MAX_VALUE - HEADER_SIZE - TAG_SIZE) {
+                    throw IOException("Encrypted media length is out of range.")
+                }
+                val count = 1L + (plainLength - 1L) / chunkSize
+                if (count > Int.MAX_VALUE.toLong() ||
+                    count > (Long.MAX_VALUE - HEADER_SIZE - plainLength) / TAG_SIZE
+                ) {
+                    throw IOException("Encrypted media chunk count is out of range.")
+                }
                 val expectedSize = HEADER_SIZE + plainLength + count * TAG_SIZE
                 if (input.length() != expectedSize) throw IOException("Encrypted media file is incomplete.")
             } catch (error: Exception) {
@@ -199,15 +220,19 @@ internal object EncryptedMediaStore {
             val fileOffset = HEADER_SIZE.toLong() + index.toLong() * (chunkSize + TAG_SIZE)
             input.seek(fileOffset)
             input.readFully(encrypted)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, nonce(noncePrefix, index)))
-            cipher.updateAAD(aad(header, index, plainChunkLength))
+            val iv = nonce(noncePrefix, index)
+            val authenticatedHeader = aad(header, index, plainChunkLength)
             val plain = try {
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+                cipher.updateAAD(authenticatedHeader)
                 cipher.doFinal(encrypted)
             } catch (error: GeneralSecurityException) {
                 throw IOException("Encrypted media integrity check failed.", error)
             } finally {
                 encrypted.fill(0)
+                iv.fill(0)
+                authenticatedHeader.fill(0)
             }
             cachedIndex = index
             cachedChunk = plain
