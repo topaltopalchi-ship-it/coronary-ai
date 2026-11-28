@@ -48,6 +48,10 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
+    val captureExecutor = remember(context) { Executors.newSingleThreadExecutor() }
+    DisposableEffect(captureExecutor) {
+        onDispose { captureExecutor.shutdown() }
+    }
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -126,7 +130,7 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                     enabled = isBound && imageCapture != null,
                     onClick = {
                         val capture = imageCapture ?: return@Button
-                        capture.takePicture(mainExecutor, object : ImageCapture.OnImageCapturedCallback() {
+                        capture.takePicture(captureExecutor, object : ImageCapture.OnImageCapturedCallback() {
                             override fun onCaptureSuccess(image: ImageProxy) {
                                 try {
                                     // Copy the actual image pixels to an independent in-memory bitmap.
@@ -142,26 +146,29 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                         }
                                     } else rawBitmap
                                     val timestamp = image.imageInfo.timestamp
-                                    onFrameCaptured(
-                                        CapturedFrame(
-                                            id = "frame-$timestamp",
-                                            width = bitmap.width,
-                                            height = bitmap.height,
-                                            rotationDegrees = image.imageInfo.rotationDegrees,
-                                            timestampNanos = timestamp,
-                                            bitmap = bitmap
-                                        )
+                                    val capturedFrame = CapturedFrame(
+                                        id = "frame-$timestamp",
+                                        width = bitmap.width,
+                                        height = bitmap.height,
+                                        rotationDegrees = 0,
+                                        timestampNanos = timestamp,
+                                        bitmap = bitmap
                                     )
-                                    cameraError = null
-                                } catch (error: Exception) {
-                                    cameraError = "خواندن پیکسل‌های تصویر ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
-                                } finally {
                                     image.close()
+                                    mainExecutor.execute {
+                                        onFrameCaptured(capturedFrame)
+                                        cameraError = null
+                                    }
+                                } catch (error: Exception) {
+                                    image.close()
+                                    mainExecutor.execute {
+                                        cameraError = "خواندن پیکسل‌های تصویر ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                    }
                                 }
                             }
 
                             override fun onError(exception: ImageCaptureException) {
-                                cameraError = "گرفتن فریم ناموفق بود: ${exception.message ?: "خطای دوربین"}"
+                                mainExecutor.execute { cameraError = "گرفتن فریم ناموفق بود: ${exception.message ?: "خطای دوربین"}" }
                             }
                         })
                     }
