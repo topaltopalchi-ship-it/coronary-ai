@@ -160,16 +160,17 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                         val action = FocusMeteringAction.Builder(point)
                                             .setAutoCancelDuration(3, TimeUnit.SECONDS)
                                             .build()
-                                        camera.cameraControl.startFocusAndMetering(action).addListener({
+                                        val focusFuture = camera.cameraControl.startFocusAndMetering(action)
+                                        focusFuture.addListener({
                                             try {
-                                                val result = camera.cameraInfo // Keep camera lifecycle reference local.
-                                                focusStatus = if (result.hasFlashUnit()) {
-                                                    "درخواست فوکوس ارسال شد؛ نقطه انتخابی را بررسی کنید."
+                                                val result = focusFuture.get()
+                                                focusStatus = if (result.isFocusSuccessful) {
+                                                    "فوکوس روی نقطه انتخابی موفق بود."
                                                 } else {
-                                                    "درخواست فوکوس ارسال شد؛ وضوح تصویر را بررسی کنید."
+                                                    "فوکوس تأیید نشد؛ زاویه یا وضوح تصویر را تغییر دهید."
                                                 }
                                             } catch (_: Exception) {
-                                                focusStatus = "درخواست فوکوس ارسال شد؛ وضوح تصویر را بررسی کنید."
+                                                focusStatus = "نتیجه فوکوس قابل دریافت نبود؛ وضوح تصویر را بررسی کنید."
                                             }
                                         }, mainExecutor)
                                     } catch (error: Exception) {
