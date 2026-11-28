@@ -34,6 +34,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.coronaryai.camera.CapturedFrame
+import com.coronaryai.imaging.TemporalFrameChangeAnalyzer
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
@@ -91,6 +93,10 @@ fun VideoFrameReviewPanel(
                     worker.execute {
                         val collected = mutableListOf<VideoFrameThumbnail>()
                         var decodedCount = 0
+                        var previousLuminance: IntArray? = null
+                        var totalTemporalChange = 0.0
+                        var maximumTemporalChange = 0.0
+                        var comparedFrames = 0
                         try {
                             val result = extractor.extract(
                                 context = context,
@@ -99,6 +105,14 @@ fun VideoFrameReviewPanel(
                                 maxFrames = VideoFrameSamplingPlan.DEFAULT_MAX_FRAMES
                             ) { timestamp, frame ->
                                 val currentIndex = decodedCount++
+                                val currentLuminance = TemporalFrameChangeAnalyzer.sampleLuminance(frame)
+                                previousLuminance?.let { previous ->
+                                    val change = TemporalFrameChangeAnalyzer.meanAbsoluteDifference(previous, currentLuminance)
+                                    totalTemporalChange += change
+                                    maximumTemporalChange = maxOf(maximumTemporalChange, change)
+                                    comparedFrames++
+                                }
+                                previousLuminance = currentLuminance
                                 if (currentIndex % 5 == 0 && collected.size < 24) {
                                     val scale = minOf(
                                         320.0 / frame.width,
@@ -127,7 +141,8 @@ fun VideoFrameReviewPanel(
                                 if (active.get()) {
                                     thumbnails.addAll(collected)
                                     extracting = false
-                                    status = "مدت ویدئو: ${result.durationMs / 1000} ثانیه؛ ${result.framesDelivered} فریم بررسی شد؛ ${collected.size} تصویر کوچک برای انتخاب آماده است."
+                                    val averageChange = if (comparedFrames == 0) 0.0 else totalTemporalChange / comparedFrames
+                                    status = "مدت ویدئو: ${result.durationMs / 1000} ثانیه؛ ${result.framesDelivered} فریم بررسی شد؛ ${collected.size} تصویر کوچک آماده است. تغییر متوسط بین فریم‌ها: ${String.format(Locale.US, "%.3f", averageChange)}؛ بیشینه: ${String.format(Locale.US, "%.3f", maximumTemporalChange)}. این شاخص حرکت، تغییر صحنه و ضربان را از هم تفکیک نمی‌کند."
                                 } else {
                                     collected.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
                                 }
