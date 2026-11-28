@@ -271,8 +271,6 @@ internal object EncryptedMediaStore {
                 } catch (error: Exception) {
                     rawDataKey.fill(0)
                     throw error
-                } finally {
-                    // Ownership transfers to this data source on success and is wiped by close().
                 }
             } catch (error: Exception) {
                 input.close()
@@ -312,12 +310,12 @@ internal object EncryptedMediaStore {
             val plainChunkLength = minOf(chunkSize.toLong(), plainLength - start).toInt()
             val encryptedLength = plainChunkLength + TAG_SIZE
             val encrypted = ByteArray(encryptedLength)
-            val fileOffset = HEADER_SIZE.toLong() + index.toLong() * (chunkSize + TAG_SIZE)
-            input.seek(fileOffset)
-            input.readFully(encrypted)
             val iv = nonce(noncePrefix, index)
             val authenticatedHeader = aad(header, index, plainChunkLength)
             val plain = try {
+                val fileOffset = HEADER_SIZE.toLong() + index.toLong() * (chunkSize + TAG_SIZE)
+                input.seek(fileOffset)
+                input.readFully(encrypted)
                 val cipher = Cipher.getInstance(TRANSFORMATION)
                 val keyBytes = dataKeyBytes ?: throw IOException("Media data key is unavailable.")
                 cipher.init(
