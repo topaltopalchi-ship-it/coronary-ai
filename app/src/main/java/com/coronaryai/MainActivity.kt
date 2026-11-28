@@ -1,6 +1,7 @@
 package com.coronaryai
 
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -18,6 +19,7 @@ import com.coronaryai.camera.CameraCapturePanel
 import com.coronaryai.camera.CapturedFrame
 import com.coronaryai.media.LocalMediaAsset
 import com.coronaryai.media.MediaImportPanel
+import com.coronaryai.media.VideoFrameReviewPanel
 import com.coronaryai.domain.CalibrationResult
 import com.coronaryai.domain.CatheterCalibration
 import com.coronaryai.domain.CatheterFrench
@@ -116,6 +118,21 @@ private fun CoronaryAiApp() {
                         "منبع فعال برای مرحله بعدی پردازش: ${asset.displayName}",
                         style = MaterialTheme.typography.bodySmall
                     )
+                }
+
+                val activeVideoUri = latestRecordedVideo?.let { Uri.fromFile(it) }
+                    ?: latestImportedMedia?.takeIf { it.isVideo }?.uri
+                activeVideoUri?.let { videoUri ->
+                    VideoFrameReviewPanel(uri = videoUri) { selectedFrame ->
+                        latestCapturedFrame = selectedFrame
+                        catheterPixels = ""
+                        vesselPixels = ""
+                        calibration = null
+                        measurement = null
+                        imageQuality = ImageQuality.UNKNOWN
+                        geometryConfirmed = false
+                        inputError = null
+                    }
                 }
                 latestCapturedFrame?.let { frame ->
                     DisposableEffect(frame.bitmap) {
