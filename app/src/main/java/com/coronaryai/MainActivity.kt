@@ -52,6 +52,7 @@ private fun CoronaryAiApp() {
         var measurement by remember { mutableStateOf<VesselMeasurement?>(null) }
         var inputError by remember { mutableStateOf<String?>(null) }
         var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
+        var originalCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
         var latestImportedMedia by remember { mutableStateOf<LocalMediaAsset?>(null) }
         var latestRecordedVideo by remember { mutableStateOf<File?>(null) }
 
@@ -75,6 +76,7 @@ private fun CoronaryAiApp() {
                     onFrameCaptured = { frame ->
                         latestImportedMedia = null
                         latestRecordedVideo = null
+                        originalCapturedFrame = frame
                         latestCapturedFrame = frame
                         catheterPixels = ""
                         vesselPixels = ""
@@ -87,6 +89,7 @@ private fun CoronaryAiApp() {
                     onVideoRecorded = { videoFile ->
                         latestImportedMedia = null
                         latestCapturedFrame = null
+                        originalCapturedFrame = null
                         latestRecordedVideo = videoFile
                         catheterPixels = ""
                         vesselPixels = ""
@@ -101,6 +104,7 @@ private fun CoronaryAiApp() {
                     latestImportedMedia = asset
                     latestRecordedVideo = null
                     latestCapturedFrame = null
+                    originalCapturedFrame = null
                     catheterPixels = ""
                     vesselPixels = ""
                     calibration = null
@@ -127,6 +131,7 @@ private fun CoronaryAiApp() {
                 activeVideoUri?.let { videoUri ->
                     key(videoUri) {
                         VideoFrameReviewPanel(uri = videoUri) { selectedFrame ->
+                            originalCapturedFrame = selectedFrame
                             latestCapturedFrame = selectedFrame
                             catheterPixels = ""
                             vesselPixels = ""
@@ -138,10 +143,18 @@ private fun CoronaryAiApp() {
                         }
                     }
                 }
-                latestCapturedFrame?.let { frame ->
-                    DisposableEffect(frame.bitmap) {
+                originalCapturedFrame?.let { original ->
+                    DisposableEffect(original.bitmap) {
                         onDispose {
-                            if (!frame.bitmap.isRecycled) frame.bitmap.recycle()
+                            if (!original.bitmap.isRecycled) original.bitmap.recycle()
+                        }
+                    }
+                }
+                latestCapturedFrame?.let { frame ->
+                    DisposableEffect(frame.bitmap, originalCapturedFrame?.bitmap) {
+                        val isOriginalBitmap = frame.bitmap === originalCapturedFrame?.bitmap
+                        onDispose {
+                            if (!isOriginalBitmap && !frame.bitmap.isRecycled) frame.bitmap.recycle()
                         }
                     }
                     Text("فریم دریافت شد: ${frame.width} × ${frame.height}px | چرخش: ${frame.rotationDegrees}°")
@@ -152,6 +165,20 @@ private fun CoronaryAiApp() {
                         modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
                         contentScale = ContentScale.Fit
                     )
+                    originalCapturedFrame?.takeIf { frame.bitmap !== it.bitmap }?.let { original ->
+                        OutlinedButton(
+                            onClick = {
+                                latestCapturedFrame = original
+                                catheterPixels = ""
+                                vesselPixels = ""
+                                calibration = null
+                                measurement = null
+                                imageQuality = ImageQuality.UNKNOWN
+                                geometryConfirmed = false
+                                inputError = null
+                            }
+                        ) { Text("بازگشت به تصویر اصلی") }
+                    }
                     ImageQualityReviewPanel(bitmap = frame.bitmap)
                     PerspectiveCorrectionPanel(
                         bitmap = frame.bitmap,
