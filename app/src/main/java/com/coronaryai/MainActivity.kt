@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.coronaryai.camera.CameraCapturePanel
 import com.coronaryai.camera.CapturedFrame
+import com.coronaryai.media.LocalMediaAsset
+import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.domain.CalibrationResult
 import com.coronaryai.domain.CatheterCalibration
 import com.coronaryai.domain.CatheterFrench
@@ -45,6 +47,7 @@ private fun CoronaryAiApp() {
         var measurement by remember { mutableStateOf<VesselMeasurement?>(null) }
         var inputError by remember { mutableStateOf<String?>(null) }
         var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
+        var latestImportedMedia by remember { mutableStateOf<LocalMediaAsset?>(null) }
 
         Scaffold { padding ->
             Column(
@@ -59,6 +62,7 @@ private fun CoronaryAiApp() {
                 Text("دستیار آفلاین آنژیوگرافی و تصمیم‌یار PCI", style = MaterialTheme.typography.titleMedium)
 
                 CameraCapturePanel { frame ->
+                    latestImportedMedia = null
                     latestCapturedFrame = frame
                     catheterPixels = ""
                     vesselPixels = ""
@@ -67,6 +71,23 @@ private fun CoronaryAiApp() {
                     imageQuality = ImageQuality.UNKNOWN
                     geometryConfirmed = false
                     inputError = null
+                }
+                MediaImportPanel { asset ->
+                    latestImportedMedia = asset
+                    latestCapturedFrame = null
+                    catheterPixels = ""
+                    vesselPixels = ""
+                    calibration = null
+                    measurement = null
+                    imageQuality = ImageQuality.UNKNOWN
+                    geometryConfirmed = false
+                    inputError = null
+                }
+                latestImportedMedia?.let { asset ->
+                    Text(
+                        "منبع فعال برای مرحله بعدی پردازش: ${asset.displayName}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 latestCapturedFrame?.let { frame ->
                     DisposableEffect(frame.bitmap) {
