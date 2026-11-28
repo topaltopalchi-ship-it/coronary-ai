@@ -325,8 +325,16 @@ fun CameraCapturePanel(
                                             if (callbacksActive.get()) {
                                                 isRecording = false
                                                 activeRecording = null
-                                                if (!event.hasError() && outputFile.exists() && outputFile.length() > 0L) {
-                                                    recordingStatus = "ویدئو آماده پردازش محلی است: ${outputFile.length() / 1024} KB"
+                                                val sizeLimitReached =
+                                                    event.error == VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED
+                                                val usableOutput = (!event.hasError() || sizeLimitReached) &&
+                                                    outputFile.exists() && outputFile.length() > 0L
+                                                if (usableOutput) {
+                                                    recordingStatus = if (sizeLimitReached) {
+                                                        "به سقف ۲۰۰ مگابایت رسید؛ ویدئوی ضبط‌شده قابل استفاده است."
+                                                    } else {
+                                                        "ویدئو آماده پردازش محلی است: ${outputFile.length() / 1024} KB"
+                                                    }
                                                     try {
                                                         onVideoRecorded(outputFile)
                                                     } catch (error: Exception) {
