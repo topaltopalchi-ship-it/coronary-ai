@@ -131,7 +131,7 @@ class EncryptedMediaStoreInstrumentedTest {
         val wrappedKey = header.copyOfRange(44, 92)
         try {
             val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            val wrappingKey = keyStore.getKey("coronary_ai_media_key_v1", null)
+            val wrappingKey = keyStore.getKey("coronary_ai_media_wrapping_key_v2", null)
                 ?: throw AssertionError("Media key-wrapping key is missing.")
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, wrappingKey, GCMParameterSpec(128, wrapIv))
