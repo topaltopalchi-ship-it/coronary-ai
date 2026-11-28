@@ -38,8 +38,6 @@ private fun CoronaryAiApp() {
     MaterialTheme(colorScheme = darkColorScheme()) {
         var french by remember { mutableStateOf(CatheterFrench.F6) }
         var catheterPixels by remember { mutableStateOf("") }
-        var calibrationFrameId by remember { mutableStateOf("frame-001") }
-        var vesselFrameId by remember { mutableStateOf("frame-001") }
         var vesselPixels by remember { mutableStateOf("") }
         var calibration by remember { mutableStateOf<CalibrationResult?>(null) }
         var imageQuality by remember { mutableStateOf(ImageQuality.UNKNOWN) }
@@ -62,8 +60,6 @@ private fun CoronaryAiApp() {
 
                 CameraCapturePanel { frame ->
                     latestCapturedFrame = frame
-                    calibrationFrameId = frame.id
-                    vesselFrameId = frame.id
                     calibration = null
                     measurement = null
                 }
@@ -126,18 +122,21 @@ private fun CoronaryAiApp() {
                             supportingText = { Text("این مقدار از تصویر اندازه‌گیری می‌شود؛ قطر واقعی کاتتر همان مقدار mm بالاست.") },
                             singleLine = true
                         )
-                        OutlinedTextField(
-                            value = calibrationFrameId,
-                            onValueChange = { calibrationFrameId = it; calibration = null; measurement = null },
-                            label = { Text("شناسه فریم کالیبراسیون") },
-                            singleLine = true
+                        Text(
+                            "فریم کالیبراسیون: ${latestCapturedFrame?.id ?: "ابتدا یک فریم واقعی ثبت کنید."}",
+                            style = MaterialTheme.typography.bodySmall
                         )
-                        Button(onClick = {
-                            val px = catheterPixels.toDoubleOrNull()
-                            calibration = if (px == null) null else CatheterCalibration.calculate(french, px)
-                            measurement = null
-                            inputError = if (calibration == null) "عرض کاتتر باید عددی بزرگ‌تر از صفر باشد." else null
-                        }) { Text("ثبت کالیبراسیون") }
+                        Button(
+                            enabled = latestCapturedFrame != null && catheterPixels.toDoubleOrNull()?.let { it.isFinite() && it > 0.0 } == true,
+                            onClick = {
+                                val px = catheterPixels.toDoubleOrNull()
+                                calibration = if (px == null || latestCapturedFrame == null) {
+                                    null
+                                } else CatheterCalibration.calculate(french, px)
+                                measurement = null
+                                inputError = if (calibration == null) "ابتدا فریم واقعی ثبت کنید و عرض کاتتر را به‌صورت عدد مثبت وارد کنید." else null
+                            }
+                        ) { Text("ثبت کالیبراسیون") }
                         calibration?.let {
                             Text("مقیاس محاسباتی: ${String.format(Locale.US, "%.5f mm/px", it.mmPerPixel)}")
                             Text("این مقیاس فقط برای همان فریم معتبر است.", style = MaterialTheme.typography.bodySmall)
@@ -156,11 +155,9 @@ private fun CoronaryAiApp() {
                             label = { Text("عرض رگ اندازه‌گیری‌شده (px)") },
                             singleLine = true
                         )
-                        OutlinedTextField(
-                            value = vesselFrameId,
-                            onValueChange = { vesselFrameId = it; measurement = null },
-                            label = { Text("شناسه فریم اندازه‌گیری رگ") },
-                            singleLine = true
+                        Text(
+                            "فریم اندازه‌گیری: ${latestCapturedFrame?.id ?: "ابتدا یک فریم واقعی ثبت کنید."}",
+                            style = MaterialTheme.typography.bodySmall
                         )
                         Text("کیفیت تصویر")
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -190,12 +187,12 @@ private fun CoronaryAiApp() {
                             Text("هندسه و شرایط تصویربرداری توسط کاربر متخصص بررسی شده است.")
                         }
                         Button(
-                            enabled = calibration != null,
+                            enabled = calibration != null && latestCapturedFrame != null,
                             onClick = {
                                 val px = vesselPixels.toDoubleOrNull()
                                 measurement = if (px == null || calibration == null) {
                                     VesselMeasurement(
-                                        frameId = vesselFrameId,
+                                        frameId = latestCapturedFrame?.id.orEmpty(),
                                         diameterMm = null,
                                         status = MeasurementStatus.NOT_REPORTABLE,
                                         rejection = null
@@ -203,9 +200,9 @@ private fun CoronaryAiApp() {
                                 } else {
                                     VesselMeasurementCalculator.calculate(
                                         vesselPixels = px,
-                                        measurementFrameId = vesselFrameId,
+                                        measurementFrameId = latestCapturedFrame?.id.orEmpty(),
                                         frameCalibration = FrameCalibration(
-                                            frameId = calibrationFrameId,
+                                            frameId = latestCapturedFrame?.id.orEmpty(),
                                             calibration = calibration!!,
                                             imageGeometryConfirmed = geometryConfirmed
                                         ),
