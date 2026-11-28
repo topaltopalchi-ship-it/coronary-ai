@@ -36,6 +36,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -68,6 +69,7 @@ fun CameraCapturePanel(
     val captureExecutor = remember(context) { Executors.newSingleThreadExecutor() }
     val callbacksActive = remember { AtomicBoolean(true) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    val latestRecording by rememberUpdatedState(activeRecording)
     var isRecording by remember { mutableStateOf(false) }
     var recordingStatus by remember { mutableStateOf("ویدئو در صورت نیاز بدون صدا و به‌صورت موقت ضبط می‌شود.") }
 
@@ -75,7 +77,7 @@ fun CameraCapturePanel(
         callbacksActive.set(true)
         onDispose {
             callbacksActive.set(false)
-            activeRecording?.stop()
+            latestRecording?.stop()
             captureExecutor.shutdown()
         }
     }
@@ -295,7 +297,9 @@ fun CameraCapturePanel(
                         val video = videoCapture ?: return@Button
                         val outputFile = File(context.cacheDir, "angiography-${System.currentTimeMillis()}.mp4")
                         try {
-                            val outputOptions = FileOutputOptions.Builder(outputFile).build()
+                            val outputOptions = FileOutputOptions.Builder(outputFile)
+                                .setFileSizeLimit(200L * 1024L * 1024L)
+                                .build()
                             activeRecording = video.output
                                 .prepareRecording(context, outputOptions)
                                 .start(mainExecutor) { event ->
