@@ -29,7 +29,7 @@ class EncryptedMediaStoreInstrumentedTest {
                 encrypted.readBytes().toList()
             )
 
-            EncryptedMediaStore.openDataSource(context, encrypted).use { data ->
+            EncryptedMediaStore.openDataSource(encrypted).use { data ->
                 assertEquals(original.size.toLong(), data.size)
                 val positions = listOf(0, 17, 256 * 1024 - 23, 256 * 1024 + 11, original.size - 64)
                 positions.forEach { position ->
