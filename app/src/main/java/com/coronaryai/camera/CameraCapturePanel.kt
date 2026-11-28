@@ -149,8 +149,10 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                         capture.takePicture(captureExecutor, object : ImageCapture.OnImageCapturedCallback() {
                             override fun onCaptureSuccess(image: ImageProxy) {
                                 var bitmap: Bitmap? = null
+                                var capturedFrame: CapturedFrame? = null
+                                var failureMessage: String? = null
                                 try {
-                                    // Copy pixels off the UI thread; always release the camera buffer.
+                                    // Copy pixels off the UI thread; ImageProxy is closed exactly once below.
                                     val rawBitmap = image.toBitmap()
                                     bitmap = rawBitmap
                                     val rotation = image.imageInfo.rotationDegrees
@@ -164,7 +166,7 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                     } else rawBitmap
                                     bitmap = finalBitmap
                                     val timestamp = image.imageInfo.timestamp
-                                    val capturedFrame = CapturedFrame(
+                                    capturedFrame = CapturedFrame(
                                         id = "frame-$timestamp",
                                         width = finalBitmap.width,
                                         height = finalBitmap.height,
@@ -172,23 +174,34 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                         timestampNanos = timestamp,
                                         bitmap = finalBitmap
                                     )
-                                    image.close()
-                                    mainExecutor.execute {
-                                        if (callbacksActive.get()) {
-                                            onFrameCaptured(capturedFrame)
-                                            cameraError = null
-                                        } else if (!capturedFrame.bitmap.isRecycled) {
-                                            capturedFrame.bitmap.recycle()
-                                        }
-                                    }
                                 } catch (error: Exception) {
                                     bitmap?.let { if (!it.isRecycled) it.recycle() }
+                                    bitmap = null
+                                    failureMessage = "خواندن پیکسل‌های تصویر ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                } finally {
                                     image.close()
+                                }
+
+                                try {
                                     mainExecutor.execute {
-                                        if (callbacksActive.get()) {
-                                            cameraError = "خواندن پیکسل‌های تصویر ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                        val frame = capturedFrame
+                                        if (frame != null && callbacksActive.get()) {
+                                            try {
+                                                onFrameCaptured(frame)
+                                                cameraError = null
+                                            } catch (error: Exception) {
+                                                if (!frame.bitmap.isRecycled) frame.bitmap.recycle()
+                                                cameraError = "تحویل فریم ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                            }
+                                        } else {
+                                            frame?.bitmap?.let { if (!it.isRecycled) it.recycle() }
+                                            if (callbacksActive.get() && failureMessage != null) {
+                                                cameraError = failureMessage
+                                            }
                                         }
                                     }
+                                } catch (_: java.util.concurrent.RejectedExecutionException) {
+                                    bitmap?.let { if (!it.isRecycled) it.recycle() }
                                 }
                             }
 
