@@ -87,7 +87,7 @@ private fun CoronaryAiApp() {
                     onVideoRecorded = { videoFile ->
                         latestImportedMedia = null
                         latestCapturedFrame = null
-                            latestRecordedVideo = videoFile
+                        latestRecordedVideo = videoFile
                         catheterPixels = ""
                         vesselPixels = ""
                         calibration = null
@@ -101,7 +101,6 @@ private fun CoronaryAiApp() {
                     latestImportedMedia = asset
                     latestRecordedVideo = null
                     latestCapturedFrame = null
-                    latestCorrectedBitmap = null
                     catheterPixels = ""
                     vesselPixels = ""
                     calibration = null
