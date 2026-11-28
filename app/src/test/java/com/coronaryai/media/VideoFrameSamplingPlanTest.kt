@@ -1,0 +1,49 @@
+package com.coronaryai.media
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class VideoFrameSamplingPlanTest {
+
+    @Test
+    fun samplesFromZeroAtConfiguredInterval() {
+        assertEquals(
+            listOf(0L, 500L, 1_000L, 1_500L),
+            VideoFrameSamplingPlan.timestamps(durationMs = 1_900L, intervalMs = 500L)
+        )
+    }
+
+    @Test
+    fun excludesDurationEndpoint() {
+        assertEquals(
+            listOf(0L, 500L),
+            VideoFrameSamplingPlan.timestamps(durationMs = 1_000L, intervalMs = 500L)
+        )
+    }
+
+    @Test
+    fun enforcesMaximumFrameCount() {
+        assertEquals(
+            listOf(0L, 100L, 200L),
+            VideoFrameSamplingPlan.timestamps(
+                durationMs = 10_000L,
+                intervalMs = 100L,
+                maxFrames = 3
+            )
+        )
+    }
+
+    @Test
+    fun rejectsInvalidDurationIntervalAndFrameLimit() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoFrameSamplingPlan.timestamps(durationMs = 0L)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoFrameSamplingPlan.timestamps(durationMs = 1_000L, intervalMs = 50L)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoFrameSamplingPlan.timestamps(durationMs = 1_000L, maxFrames = 501)
+        }
+    }
+}
