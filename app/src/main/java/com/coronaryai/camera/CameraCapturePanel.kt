@@ -206,10 +206,14 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                             }
 
                             override fun onError(exception: ImageCaptureException) {
-                                mainExecutor.execute {
-                                    if (callbacksActive.get()) {
-                                        cameraError = "گرفتن فریم ناموفق بود: ${exception.message ?: "خطای دوربین"}"
+                                try {
+                                    mainExecutor.execute {
+                                        if (callbacksActive.get()) {
+                                            cameraError = "گرفتن فریم ناموفق بود: ${exception.message ?: "خطای دوربین"}"
+                                        }
                                     }
+                                } catch (_: java.util.concurrent.RejectedExecutionException) {
+                                    // The owning screen is already gone; there is no UI left to update.
                                 }
                             }
                         })
