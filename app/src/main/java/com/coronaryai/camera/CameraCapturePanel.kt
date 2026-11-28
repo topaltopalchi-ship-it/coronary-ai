@@ -4,15 +4,26 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.view.MotionEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +37,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,7 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class CapturedFrame(
@@ -46,19 +60,29 @@ data class CapturedFrame(
 )
 
 @Composable
-fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
+fun CameraCapturePanel(
+    onFrameCaptured: (CapturedFrame) -> Unit,
+    onVideoRecorded: (File) -> Unit = {}
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val captureExecutor = remember(context) { Executors.newSingleThreadExecutor() }
     val callbacksActive = remember { AtomicBoolean(true) }
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    val latestRecording by rememberUpdatedState(activeRecording)
+    var isRecording by remember { mutableStateOf(false) }
+    var recordingStatus by remember { mutableStateOf("ویدئو در صورت نیاز بدون صدا و به‌صورت موقت ضبط می‌شود.") }
+
     DisposableEffect(captureExecutor) {
         callbacksActive.set(true)
         onDispose {
             callbacksActive.set(false)
+            latestRecording?.stop()
             captureExecutor.shutdown()
         }
     }
+
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -66,6 +90,9 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
         )
     }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var boundCamera by remember { mutableStateOf<Camera?>(null) }
+    var focusStatus by remember { mutableStateOf("برای فوکوس، روی نقطه موردنظر در تصویر زنده لمس کنید.") }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var isBound by remember { mutableStateOf(false) }
     val previewView = remember(context) {
@@ -86,6 +113,7 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
         var boundProvider: ProcessCameraProvider? = null
         var boundPreview: Preview? = null
         var boundCapture: ImageCapture? = null
+        var boundVideo: VideoCapture<Recorder>? = null
         if (hasPermission) {
             val providerFuture = ProcessCameraProvider.getInstance(context)
             providerFuture.addListener({
@@ -98,16 +126,30 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                         val capture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .build()
-                        provider.bindToLifecycle(
+                        val recorder = Recorder.Builder()
+                            .setQualitySelector(
+                                QualitySelector.from(
+                                    Quality.HD,
+                                    FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                                )
+                            )
+                            .build()
+                        val video = VideoCapture.withOutput(recorder)
+                        val camera = provider.bindToLifecycle(
                             lifecycleOwner,
                             CameraSelector.DEFAULT_BACK_CAMERA,
                             preview,
-                            capture
+                            capture,
+                            video
                         )
                         boundProvider = provider
                         boundPreview = preview
                         boundCapture = capture
+                        boundVideo = video
                         imageCapture = capture
+                        videoCapture = video
+                        boundCamera = camera
+                        focusStatus = "برای فوکوس، روی نقطه موردنظر در تصویر زنده لمس کنید."
                         cameraError = null
                         isBound = true
                     } catch (error: Exception) {
@@ -120,13 +162,13 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
         onDispose {
             active = false
             val provider = boundProvider
-            val preview = boundPreview
-            val capture = boundCapture
-            if (provider != null) {
-                val useCases = listOfNotNull(preview, capture)
-                if (useCases.isNotEmpty()) provider.unbind(*useCases.toTypedArray())
+            val useCases = listOfNotNull(boundPreview, boundCapture, boundVideo)
+            if (provider != null && useCases.isNotEmpty()) {
+                provider.unbind(*useCases.toTypedArray())
             }
             imageCapture = null
+            videoCapture = null
+            boundCamera = null
             isBound = false
         }
     }
@@ -140,8 +182,44 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
             if (hasPermission) {
                 AndroidView(
                     factory = { previewView },
-                    modifier = Modifier.fillMaxWidth().height(240.dp)
+                    modifier = Modifier.fillMaxWidth().height(240.dp),
+                    update = { view ->
+                        view.setOnTouchListener { _, event ->
+                            if (event.action == MotionEvent.ACTION_UP) {
+                                val camera = boundCamera
+                                if (camera != null) {
+                                    try {
+                                        val point = view.meteringPointFactory.createPoint(event.x, event.y)
+                                        val action = FocusMeteringAction.Builder(point)
+                                            .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                                            .build()
+                                        val focusFuture = camera.cameraControl.startFocusAndMetering(action)
+                                        focusFuture.addListener({
+                                            if (callbacksActive.get()) {
+                                                try {
+                                                    val result = focusFuture.get()
+                                                    focusStatus = if (result.isFocusSuccessful) {
+                                                        "فوکوس روی نقطه انتخابی موفق بود."
+                                                    } else {
+                                                        "فوکوس تأیید نشد؛ زاویه یا وضوح تصویر را تغییر دهید."
+                                                    }
+                                                } catch (_: Exception) {
+                                                    if (callbacksActive.get()) {
+                                                        focusStatus = "نتیجه فوکوس قابل دریافت نبود؛ وضوح تصویر را بررسی کنید."
+                                                    }
+                                                }
+                                            }
+                                        }, mainExecutor)
+                                    } catch (error: Exception) {
+                                        focusStatus = "فوکوس لمسی در این نقطه انجام نشد: ${error.localizedMessage ?: "خطای دوربین"}"
+                                    }
+                                }
+                            }
+                            true
+                        }
+                    }
                 )
+                Text(focusStatus, style = MaterialTheme.typography.bodySmall)
                 Button(
                     enabled = isBound && imageCapture != null,
                     onClick = {
@@ -152,7 +230,6 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                 var capturedFrame: CapturedFrame? = null
                                 var failureMessage: String? = null
                                 try {
-                                    // Copy pixels off the UI thread; ImageProxy is closed exactly once below.
                                     val rawBitmap = image.toBitmap()
                                     bitmap = rawBitmap
                                     val rotation = image.imageInfo.rotationDegrees
@@ -219,8 +296,80 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                         })
                     }
                 ) { Text("ثبت یک فریم از دوربین") }
+
+                Button(
+                    enabled = isBound && videoCapture != null && !isRecording,
+                    onClick = {
+                        val video = videoCapture ?: return@Button
+                        val outputFile = File(context.cacheDir, "angiography-${System.currentTimeMillis()}.mp4")
+                        try {
+                            val outputOptions = FileOutputOptions.Builder(outputFile)
+                                .setFileSizeLimit(200L * 1024L * 1024L)
+                                .build()
+                            activeRecording = video.output
+                                .prepareRecording(context, outputOptions)
+                                .start(mainExecutor) { event ->
+                                    when (event) {
+                                        is VideoRecordEvent.Start -> {
+                                            if (callbacksActive.get()) {
+                                                isRecording = true
+                                                recordingStatus = "ضبط ویدئوی بی‌صدا در حال انجام است."
+                                            }
+                                        }
+                                        is VideoRecordEvent.Status -> {
+                                            if (callbacksActive.get()) {
+                                                recordingStatus = "ضبط ویدئو ادامه دارد؛ حجم موقت: ${event.recordingStats.numBytesRecorded / 1024} KB"
+                                            }
+                                        }
+                                        is VideoRecordEvent.Finalize -> {
+                                            if (callbacksActive.get()) {
+                                                isRecording = false
+                                                activeRecording = null
+                                                val sizeLimitReached =
+                                                    event.error == VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED
+                                                val usableOutput = (!event.hasError() || sizeLimitReached) &&
+                                                    outputFile.exists() && outputFile.length() > 0L
+                                                if (usableOutput) {
+                                                    recordingStatus = if (sizeLimitReached) {
+                                                        "به سقف ۲۰۰ مگابایت رسید؛ ویدئوی ضبط‌شده قابل استفاده است."
+                                                    } else {
+                                                        "ویدئو آماده پردازش محلی است: ${outputFile.length() / 1024} KB"
+                                                    }
+                                                    try {
+                                                        onVideoRecorded(outputFile)
+                                                    } catch (error: Exception) {
+                                                        outputFile.delete()
+                                                        cameraError = "تحویل ویدئو ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                                    }
+                                                } else {
+                                                    outputFile.delete()
+                                                    recordingStatus = "ضبط ویدئو کامل نشد."
+                                                    cameraError = "ذخیره موقت ویدئو ناموفق بود (کد ${event.error})."
+                                                }
+                                            } else {
+                                                outputFile.delete()
+                                            }
+                                        }
+                                    }
+                                }
+                        } catch (error: Exception) {
+                            outputFile.delete()
+                            isRecording = false
+                            activeRecording = null
+                            cameraError = "شروع ضبط ویدئو ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                        }
+                    }
+                ) { Text("شروع ضبط ویدئو") }
+                Button(
+                    enabled = isRecording && activeRecording != null,
+                    onClick = {
+                        recordingStatus = "در حال نهایی‌سازی ویدئو..."
+                        activeRecording?.stop()
+                    }
+                ) { Text("پایان ضبط ویدئو") }
+                Text(recordingStatus, style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "پیکسل‌های فریم در حافظه دستگاه کپی می‌شوند تا برای پردازش بعدی آماده باشند؛ فایل تصویر در حافظه دائمی ذخیره نمی‌شود.",
+                    "فریم عکس در حافظه موقت قرار می‌گیرد. ویدئو نیز بدون صدا در پوشه cache برنامه ذخیره می‌شود و برای نگهداری دائمی یا تحلیل نهایی باید بعداً مدیریت شود.",
                     style = MaterialTheme.typography.bodySmall
                 )
             } else {

@@ -26,6 +26,7 @@ import com.coronaryai.domain.ImageQuality
 import com.coronaryai.domain.MeasurementStatus
 import com.coronaryai.domain.VesselMeasurement
 import com.coronaryai.domain.VesselMeasurementCalculator
+import java.io.File
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -48,6 +49,11 @@ private fun CoronaryAiApp() {
         var inputError by remember { mutableStateOf<String?>(null) }
         var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
         var latestImportedMedia by remember { mutableStateOf<LocalMediaAsset?>(null) }
+        var latestRecordedVideo by remember { mutableStateOf<File?>(null) }
+
+        DisposableEffect(latestRecordedVideo) {
+            onDispose { latestRecordedVideo?.delete() }
+        }
 
         Scaffold { padding ->
             Column(
@@ -61,19 +67,35 @@ private fun CoronaryAiApp() {
                 Text("CORONARY AI", style = MaterialTheme.typography.headlineMedium)
                 Text("دستیار آفلاین آنژیوگرافی و تصمیم‌یار PCI", style = MaterialTheme.typography.titleMedium)
 
-                CameraCapturePanel { frame ->
-                    latestImportedMedia = null
-                    latestCapturedFrame = frame
-                    catheterPixels = ""
-                    vesselPixels = ""
-                    calibration = null
-                    measurement = null
-                    imageQuality = ImageQuality.UNKNOWN
-                    geometryConfirmed = false
-                    inputError = null
-                }
+                CameraCapturePanel(
+                    onFrameCaptured = { frame ->
+                        latestImportedMedia = null
+                        latestRecordedVideo = null
+                        latestCapturedFrame = frame
+                        catheterPixels = ""
+                        vesselPixels = ""
+                        calibration = null
+                        measurement = null
+                        imageQuality = ImageQuality.UNKNOWN
+                        geometryConfirmed = false
+                        inputError = null
+                    },
+                    onVideoRecorded = { videoFile ->
+                        latestImportedMedia = null
+                        latestCapturedFrame = null
+                        latestRecordedVideo = videoFile
+                        catheterPixels = ""
+                        vesselPixels = ""
+                        calibration = null
+                        measurement = null
+                        imageQuality = ImageQuality.UNKNOWN
+                        geometryConfirmed = false
+                        inputError = null
+                    }
+                )
                 MediaImportPanel { asset ->
                     latestImportedMedia = asset
+                    latestRecordedVideo = null
                     latestCapturedFrame = null
                     catheterPixels = ""
                     vesselPixels = ""
@@ -82,6 +104,12 @@ private fun CoronaryAiApp() {
                     imageQuality = ImageQuality.UNKNOWN
                     geometryConfirmed = false
                     inputError = null
+                }
+                latestRecordedVideo?.let { video ->
+                    Text(
+                        "ویدئوی موقت آماده پردازش: ${video.name} | ${video.length() / 1024} KB",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 latestImportedMedia?.let { asset ->
                     Text(
