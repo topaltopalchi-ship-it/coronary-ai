@@ -112,7 +112,19 @@ internal object EncryptedMediaStore {
     }
 
     fun openDataSource(encryptedFile: File): MediaDataSource {
-        return EncryptedMediaDataSource(encryptedFile, getOrCreateKey())
+        require(encryptedFile.isFile && encryptedFile.length() >= HEADER_SIZE) {
+            "Encrypted media file is unavailable or truncated."
+        }
+        return EncryptedMediaDataSource(encryptedFile, getExistingKey())
+    }
+
+    private fun getExistingKey(): SecretKey {
+        val store = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
+        if (!store.containsAlias(KEY_ALIAS)) {
+            throw GeneralSecurityException("Encrypted media key is missing; refusing to generate a replacement key.")
+        }
+        return store.getKey(KEY_ALIAS, null) as? SecretKey
+            ?: throw GeneralSecurityException("Encrypted media key is unavailable.")
     }
 
     private fun getOrCreateKey(): SecretKey {
