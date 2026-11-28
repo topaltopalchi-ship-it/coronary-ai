@@ -60,8 +60,13 @@ private fun CoronaryAiApp() {
 
                 CameraCapturePanel { frame ->
                     latestCapturedFrame = frame
+                    catheterPixels = ""
+                    vesselPixels = ""
                     calibration = null
                     measurement = null
+                    imageQuality = ImageQuality.UNKNOWN
+                    geometryConfirmed = false
+                    inputError = null
                 }
                 latestCapturedFrame?.let { frame ->
                     DisposableEffect(frame.bitmap) {
