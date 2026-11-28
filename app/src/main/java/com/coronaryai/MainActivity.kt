@@ -52,17 +52,11 @@ private fun CoronaryAiApp() {
         var measurement by remember { mutableStateOf<VesselMeasurement?>(null) }
         var inputError by remember { mutableStateOf<String?>(null) }
         var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
-        var latestCorrectedBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
         var latestImportedMedia by remember { mutableStateOf<LocalMediaAsset?>(null) }
         var latestRecordedVideo by remember { mutableStateOf<File?>(null) }
 
         DisposableEffect(latestRecordedVideo) {
             onDispose { latestRecordedVideo?.delete() }
-        }
-        DisposableEffect(latestCorrectedBitmap) {
-            onDispose {
-                latestCorrectedBitmap?.let { if (!it.isRecycled) it.recycle() }
-            }
         }
 
         Scaffold { padding ->
@@ -82,7 +76,6 @@ private fun CoronaryAiApp() {
                         latestImportedMedia = null
                         latestRecordedVideo = null
                         latestCapturedFrame = frame
-                        latestCorrectedBitmap = null
                         catheterPixels = ""
                         vesselPixels = ""
                         calibration = null
@@ -94,8 +87,7 @@ private fun CoronaryAiApp() {
                     onVideoRecorded = { videoFile ->
                         latestImportedMedia = null
                         latestCapturedFrame = null
-                        latestCorrectedBitmap = null
-                        latestRecordedVideo = videoFile
+                            latestRecordedVideo = videoFile
                         catheterPixels = ""
                         vesselPixels = ""
                         calibration = null
@@ -137,7 +129,6 @@ private fun CoronaryAiApp() {
                     key(videoUri) {
                         VideoFrameReviewPanel(uri = videoUri) { selectedFrame ->
                             latestCapturedFrame = selectedFrame
-                            latestCorrectedBitmap = null
                             catheterPixels = ""
                             vesselPixels = ""
                             calibration = null
@@ -165,17 +156,23 @@ private fun CoronaryAiApp() {
                     ImageQualityReviewPanel(bitmap = frame.bitmap)
                     PerspectiveCorrectionPanel(
                         bitmap = frame.bitmap,
-                        onCorrected = { corrected -> latestCorrectedBitmap = corrected }
+                        onCorrected = { corrected ->
+                            latestCapturedFrame = frame.copy(
+                                id = frame.id.substringBefore("-perspective-corrected") + "-perspective-corrected",
+                                width = corrected.width,
+                                height = corrected.height,
+                                rotationDegrees = 0,
+                                bitmap = corrected
+                            )
+                            catheterPixels = ""
+                            vesselPixels = ""
+                            calibration = null
+                            measurement = null
+                            imageQuality = ImageQuality.UNKNOWN
+                            geometryConfirmed = false
+                            inputError = null
+                        }
                     )
-                    latestCorrectedBitmap?.let { corrected ->
-                        Text("تصویر پس از اصلاح پرسپکتیو", style = MaterialTheme.typography.titleMedium)
-                        Image(
-                            bitmap = corrected.asImageBitmap(),
-                            contentDescription = "تصویر اصلاح‌شده از نظر پرسپکتیو",
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                    }
                 }
 
                 ElevatedCard {
