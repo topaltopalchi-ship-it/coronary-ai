@@ -21,7 +21,7 @@ class EncryptedMediaStoreInstrumentedTest {
         val original = ByteArray(700_123).also { Random(731).nextBytes(it) }
         try {
             source.writeBytes(original)
-            EncryptedMediaStore.encrypt(context, source, encrypted)
+            EncryptedMediaStore.encrypt(source, encrypted)
             assertTrue(encrypted.isFile)
             assertNotEquals(
                 "Encrypted output must not equal the original plaintext",
@@ -46,7 +46,7 @@ class EncryptedMediaStoreInstrumentedTest {
                 file.seek(32L + 10L)
                 file.writeByte(value.toInt() xor 0x01)
             }
-            EncryptedMediaStore.openDataSource(context, encrypted).use { data ->
+            EncryptedMediaStore.openDataSource(encrypted).use { data ->
                 assertThrows(java.io.IOException::class.java) {
                     data.readAt(0L, ByteArray(32), 0, 32)
                 }
