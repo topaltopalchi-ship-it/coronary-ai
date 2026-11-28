@@ -18,6 +18,13 @@ The passphrase is installation-specific. If Android Keystore material is invalid
 ## Calibration limitations
 French size is a nominal outside-diameter convention (1F = 1/3 mm). Actual device dimensions and manufacturer tolerances must be checked against the specific catheter instructions for use. A catheter-derived scale is only a local estimate; it does not correct perspective, detector geometry, magnification, motion, or depth-plane differences between catheter and vessel. Do not label measurements clinically accurate without validated acquisition geometry and clinical validation.
 
+## Local media intake status
+- The Android app now provides a Storage Access Framework picker for locally available images, videos, and DICOM files.
+- The selected source is represented by its content URI and basic metadata; the original file is not modified or uploaded.
+- The current change does not yet decode imported pixels, extract video frames, parse DICOM objects, or run diagnostic analysis. Those are separate processing milestones and must be tested with representative media.
+- Internet downloads are intentionally outside the app's offline analysis path: users may obtain a file using the phone's browser/download manager, then import it locally while CORONARY AI remains offline.
+- Camera capture and local-file selection are separate input paths; a shared frame-processing pipeline is still future work.
+
 ## Planned
 Automated image quality control; frame extraction and geometric correction; coronary anatomy and complication analysis; patient-context PCI decision support; procedure event capture and structured report; PDF/printing; cath-lab workstation with validated DICOM/video ingest; optional future ECG and hemodynamic adapters.
 
