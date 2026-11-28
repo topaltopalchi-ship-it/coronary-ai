@@ -28,7 +28,7 @@ French size is a nominal outside-diameter convention (1F = 1/3 mm). Actual devic
 - The camera can record silent MP4 clips into the app cache (200 MB per clip limit); the latest clip is removed when the active media source changes or the capture screen is disposed. Cache files are temporary and may also be removed by Android. The new frame extractor is an engineering component only; UI integration, encrypted temporary media, automated quality control, and clinical analysis remain incomplete.
 
 ## Planned
-Automated image quality control; frame extraction and geometric correction; coronary anatomy and complication analysis; patient-context PCI decision support; procedure event capture and structured report; PDF/printing; cath-lab workstation with validated DICOM/video ingest; optional future ECG and hemodynamic adapters.
+Automated image quality control (preliminary luminance contrast, bright-pixel/glare fraction, and Laplacian edge-energy blur heuristics are now implemented as a standalone module; thresholds are not clinically validated); geometric correction; coronary anatomy and complication analysis; patient-context PCI decision support; procedure event capture and structured report; PDF/printing; cath-lab workstation with validated DICOM/video ingest; optional future ECG and hemodynamic adapters.
 
 ## Safety
 Engineering prototype only; not a validated medical device. It does not diagnose disease or recommend treatment for actual patients. All outputs require interventional-cardiologist review. Clinical use requires representative independently annotated datasets, prospective validation, risk management, cybersecurity/privacy review, and applicable regulatory clearance.
