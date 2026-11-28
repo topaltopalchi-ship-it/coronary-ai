@@ -1,6 +1,5 @@
 package com.coronaryai.media
 
-import android.content.Context
 import android.media.MediaDataSource
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -42,7 +41,7 @@ internal object EncryptedMediaStore {
     private val random = SecureRandom()
 
     @Throws(IOException::class, GeneralSecurityException::class)
-    fun encrypt(context: Context, source: File, destination: File) {
+    fun encrypt(source: File, destination: File) {
         require(source.isFile && source.length() > 0L) { "Source media file is empty or unavailable." }
         require(source.canonicalFile != destination.canonicalFile) { "Source and destination must differ." }
         require(!destination.exists()) { "Encrypted destination already exists." }
