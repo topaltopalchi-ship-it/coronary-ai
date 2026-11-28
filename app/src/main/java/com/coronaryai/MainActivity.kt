@@ -36,6 +36,12 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Remove any plaintext camera recording left behind by an interrupted prior process.
+        cacheDir.listFiles()
+            ?.filter {
+                it.name.startsWith("angiography-") && it.extension in setOf("mp4", "cae", "partial")
+            }
+            ?.forEach { it.delete() }
         setContent { CoronaryAiApp() }
     }
 }
@@ -115,7 +121,7 @@ private fun CoronaryAiApp() {
                 }
                 latestRecordedVideo?.let { video ->
                     Text(
-                        "ویدئوی موقت آماده پردازش: ${video.name} | ${video.length() / 1024} KB",
+                        "ویدئوی رمزگذاری‌شده آماده پردازش: ${video.name} | ${video.length() / 1024} KB",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -126,9 +132,22 @@ private fun CoronaryAiApp() {
                     )
                 }
 
-                val activeVideoUri = latestRecordedVideo?.let { Uri.fromFile(it) }
-                    ?: latestImportedMedia?.takeIf { it.isVideo }?.uri
-                activeVideoUri?.let { videoUri ->
+                latestRecordedVideo?.let { encryptedVideo ->
+                    key(encryptedVideo.absolutePath) {
+                        VideoFrameReviewPanel(encryptedFile = encryptedVideo) { selectedFrame ->
+                            originalCapturedFrame = selectedFrame
+                            latestCapturedFrame = selectedFrame
+                            catheterPixels = ""
+                            vesselPixels = ""
+                            calibration = null
+                            measurement = null
+                            imageQuality = ImageQuality.UNKNOWN
+                            geometryConfirmed = false
+                            inputError = null
+                        }
+                    }
+                }
+                latestImportedMedia?.takeIf { it.isVideo }?.uri?.let { videoUri ->
                     key(videoUri) {
                         VideoFrameReviewPanel(uri = videoUri) { selectedFrame ->
                             originalCapturedFrame = selectedFrame

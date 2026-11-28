@@ -2,6 +2,7 @@ package com.coronaryai.media
 
 import android.graphics.Bitmap
 import android.net.Uri
+import java.io.File
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,9 +48,13 @@ private data class VideoFrameThumbnail(
 
 @Composable
 fun VideoFrameReviewPanel(
-    uri: Uri,
+    uri: Uri? = null,
+    encryptedFile: File? = null,
     onFrameSelected: (CapturedFrame) -> Unit
 ) {
+    require((uri == null) xor (encryptedFile == null)) {
+        "Exactly one video source must be provided."
+    }
     val context = LocalContext.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val worker = remember { Executors.newSingleThreadExecutor() }
@@ -60,7 +65,7 @@ fun VideoFrameReviewPanel(
     var extracting by remember { mutableStateOf(false) }
     var selecting by remember { mutableStateOf(false) }
     var selectedTimestampMs by remember { mutableStateOf<Long?>(null) }
-    var status by remember { mutableStateOf("برای مرور ویدئو، استخراج فریم‌ها را آغاز کنید.") }
+    var status by remember { mutableStateOf("برای مرور ویدئو، استخراج فریم‌ها را آغاز کنید. فایل‌های ضبط‌شده درون برنامه رمزگذاری‌شده‌اند.") }
 
     DisposableEffect(worker) {
         active.set(true)
@@ -98,12 +103,7 @@ fun VideoFrameReviewPanel(
                         var maximumTemporalChange = 0.0
                         var comparedFrames = 0
                         try {
-                            val result = extractor.extract(
-                                context = context,
-                                uri = uri,
-                                intervalMs = VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
-                                maxFrames = VideoFrameSamplingPlan.DEFAULT_MAX_FRAMES
-                            ) { timestamp, frame ->
+                            val onFrame: (Long, Bitmap) -> Boolean = { timestamp, frame ->
                                 val currentIndex = decodedCount++
                                 val currentLuminance = TemporalFrameChangeAnalyzer.sampleLuminance(frame)
                                 previousLuminance?.let { previous ->
@@ -136,6 +136,22 @@ fun VideoFrameReviewPanel(
                                     )
                                 }
                                 active.get()
+                            }
+                            val result = if (encryptedFile != null) {
+                                extractor.extract(
+                                    EncryptedMediaStore.openDataSource(encryptedFile),
+                                    VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
+                                    VideoFrameSamplingPlan.DEFAULT_MAX_FRAMES,
+                                    onFrame
+                                )
+                            } else {
+                                extractor.extract(
+                                    context,
+                                    requireNotNull(uri),
+                                    VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
+                                    VideoFrameSamplingPlan.DEFAULT_MAX_FRAMES,
+                                    onFrame
+                                )
                             }
                             mainExecutor.execute {
                                 if (active.get()) {
@@ -203,8 +219,14 @@ fun VideoFrameReviewPanel(
                         worker.execute {
                             var fullFrame: Bitmap? = null
                             try {
-                                val bitmap = extractor.extractAt(context, uri, timestamp)
-                                    ?: throw IllegalStateException("فریم انتخاب‌شده از ویدئو خوانده نشد.")
+                                val bitmap = if (encryptedFile != null) {
+                                    extractor.extractAt(
+                                        EncryptedMediaStore.openDataSource(encryptedFile),
+                                        timestamp
+                                    )
+                                } else {
+                                    extractor.extractAt(context, requireNotNull(uri), timestamp)
+                                } ?: throw IllegalStateException("فریم انتخاب‌شده از ویدئو خوانده نشد.")
                                 fullFrame = bitmap
                                 mainExecutor.execute {
                                     if (active.get()) {
