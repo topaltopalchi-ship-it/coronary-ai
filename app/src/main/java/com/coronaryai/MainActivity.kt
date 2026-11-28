@@ -121,7 +121,7 @@ private fun CoronaryAiApp() {
                 }
                 latestRecordedVideo?.let { video ->
                     Text(
-                        "ویدئوی موقت آماده پردازش: ${video.name} | ${video.length() / 1024} KB",
+                        "ویدئوی رمزگذاری‌شده آماده پردازش: ${video.name} | ${video.length() / 1024} KB",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
