@@ -144,7 +144,7 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                     // Copy pixels off the UI thread; always release the camera buffer.
                                     val rawBitmap = image.toBitmap()
                                     val rotation = image.imageInfo.rotationDegrees
-                                    bitmap = if (rotation % 360 != 0) {
+                                    val finalBitmap = if (rotation % 360 != 0) {
                                         Bitmap.createBitmap(
                                             rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height,
                                             Matrix().apply { postRotate(rotation.toFloat()) }, true
@@ -152,11 +152,12 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                             if (rotated !== rawBitmap && !rawBitmap.isRecycled) rawBitmap.recycle()
                                         }
                                     } else rawBitmap
+                                    bitmap = finalBitmap
                                     val timestamp = image.imageInfo.timestamp
                                     val capturedFrame = CapturedFrame(
                                         id = "frame-$timestamp",
-                                        width = bitmap.width,
-                                        height = bitmap.height,
+                                        width = finalBitmap.width,
+                                        height = finalBitmap.height,
                                         rotationDegrees = 0,
                                         timestampNanos = timestamp,
                                         bitmap = bitmap
