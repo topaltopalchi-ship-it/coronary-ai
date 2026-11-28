@@ -20,6 +20,24 @@ data class VideoFrameExtractionResult(
  */
 class VideoFrameExtractor {
 
+    /**
+     * Decodes one full-resolution frame for a user-selected timestamp.
+     * The caller owns the returned bitmap and must recycle it when finished.
+     */
+    fun extractAt(context: Context, uri: Uri, timestampMs: Long): Bitmap? {
+        require(timestampMs >= 0L) { "Timestamp cannot be negative." }
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            retriever.getFrameAtTime(
+                timestampMs * 1_000L,
+                MediaMetadataRetriever.OPTION_CLOSEST
+            )
+        } finally {
+            retriever.release()
+        }
+    }
+
     fun extract(
         context: Context,
         uri: Uri,
