@@ -22,8 +22,13 @@ class VideoFrameExtractor {
     fun extractAt(context: Context, uri: Uri, timestampMs: Long): Bitmap? =
         extractAtInternal(timestampMs) { it.setDataSource(context, uri) }
 
-    fun extractAt(dataSource: MediaDataSource, timestampMs: Long): Bitmap? =
-        extractAtInternal(timestampMs) { it.setDataSource(dataSource) }
+    fun extractAt(dataSource: MediaDataSource, timestampMs: Long): Bitmap? {
+        return try {
+            extractAtInternal(timestampMs) { it.setDataSource(dataSource) }
+        } finally {
+            dataSource.close()
+        }
+    }
 
     private fun extractAtInternal(
         timestampMs: Long,
@@ -57,9 +62,13 @@ class VideoFrameExtractor {
         intervalMs: Long = VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
         maxFrames: Int = VideoFrameSamplingPlan.DEFAULT_MAX_FRAMES,
         onFrame: (timestampMs: Long, bitmap: Bitmap) -> Boolean
-    ): VideoFrameExtractionResult = extractInternal(
-        intervalMs, maxFrames, { it.setDataSource(dataSource) }, onFrame
-    )
+    ): VideoFrameExtractionResult {
+        return try {
+            extractInternal(intervalMs, maxFrames, { it.setDataSource(dataSource) }, onFrame)
+        } finally {
+            dataSource.close()
+        }
+    }
 
     private fun extractInternal(
         intervalMs: Long,
