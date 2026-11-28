@@ -342,23 +342,30 @@ fun CameraCapturePanel(
                                                             )
                                                             try {
                                                                 EncryptedMediaStore.encrypt(context, outputFile, encryptedFile)
-                                                                outputFile.delete()
-                                                                mainExecutor.execute {
-                                                                    if (callbacksActive.get()) {
-                                                                        recordingStatus = if (sizeLimitReached) {
+                                                                if (!outputFile.delete()) {
+                                                                    encryptedFile.delete()
+                                                                    throw java.io.IOException("Could not remove the plaintext camera recording.")
+                                                                }
+                                                                try {
+                                                                    mainExecutor.execute {
+                                                                        if (callbacksActive.get()) {
+                                                                            recordingStatus = if (sizeLimitReached) {
                                                                             "ویدئوی سقف‌دار رمزگذاری شد و آماده مرور است."
                                                                         } else {
                                                                             "ویدئوی رمزگذاری‌شده آماده مرور است: ${encryptedFile.length() / 1024} KB"
                                                                         }
-                                                                        try {
-                                                                            onVideoRecorded(encryptedFile)
-                                                                        } catch (error: Exception) {
+                                                                            try {
+                                                                                onVideoRecorded(encryptedFile)
+                                                                            } catch (error: Exception) {
+                                                                                encryptedFile.delete()
+                                                                                cameraError = "تحویل ویدئوی رمزگذاری‌شده ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                                                            }
+                                                                        } else {
                                                                             encryptedFile.delete()
-                                                                            cameraError = "تحویل ویدئوی رمزگذاری‌شده ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
                                                                         }
-                                                                    } else {
-                                                                        encryptedFile.delete()
                                                                     }
+                                                                } catch (error: java.util.concurrent.RejectedExecutionException) {
+                                                                    encryptedFile.delete()
                                                                 }
                                                             } catch (error: Exception) {
                                                                 outputFile.delete()
