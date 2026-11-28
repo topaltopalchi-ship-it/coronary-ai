@@ -1,5 +1,7 @@
 package com.coronaryai.imaging
 
+import android.graphics.Bitmap
+
 /**
  * Preliminary, non-clinical image quality metrics.
  *
@@ -28,10 +30,27 @@ object ImageQualityAnalyzer {
      * @param argbPixels row-major ARGB pixels. The input array is never modified.
      */
     fun analyze(width: Int, height: Int, argbPixels: IntArray): ImageQualityMetrics {
-        require(width > 2 && height > 2) { "Image dimensions must be at least 3x3." }
         require(width.toLong() * height.toLong() == argbPixels.size.toLong()) {
             "Pixel array size does not match image dimensions."
         }
+        return analyzePixels(width, height) { x, y -> argbPixels[y * width + x] }
+    }
+
+    /**
+     * Samples directly from a bitmap without allocating a full-resolution pixel array.
+     * The caller must keep the bitmap alive and avoid modifying it during analysis.
+     */
+    fun analyze(bitmap: Bitmap): ImageQualityMetrics {
+        require(!bitmap.isRecycled) { "Bitmap has already been recycled." }
+        return analyzePixels(bitmap.width, bitmap.height) { x, y -> bitmap.getPixel(x, y) }
+    }
+
+    private fun analyzePixels(
+        width: Int,
+        height: Int,
+        pixelAt: (x: Int, y: Int) -> Int
+    ): ImageQualityMetrics {
+        require(width > 2 && height > 2) { "Image dimensions must be at least 3x3." }
 
         val step = maxOf(1, kotlin.math.ceil(maxOf(width, height).toDouble() / MAX_SIDE).toInt())
         val sampleWidth = (width + step - 1) / step
@@ -48,7 +67,7 @@ object ImageQualityAnalyzer {
         while (y < height) {
             var x = 0
             while (x < width) {
-                val color = argbPixels[y * width + x]
+                val color = pixelAt(x, y)
                 val red = (color ushr 16) and 0xFF
                 val green = (color ushr 8) and 0xFF
                 val blue = color and 0xFF
