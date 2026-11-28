@@ -8,7 +8,8 @@ Offline-first Android foundation for coronary angiography workflow assistance.
 - Room case storage configured to use SQLCipher encryption.
 - Database passphrase generated randomly and wrapped with an Android Keystore AES-GCM key.
 - Wrapped passphrase stored in `noBackupFilesDir`; missing keys fail closed.
-- CameraX capture pipeline and GitHub Actions unit-test/debug-build workflow.
+- CameraX live preview, tap-to-focus, single-frame capture, and silent temporary video recording.
+- GitHub Actions unit-test, encrypted database instrumentation, and debug-build workflow.
 
 ## Data protection status
 The Room database is encrypted only when it is opened through `CoronaryDatabase.getInstance(context)`. Do not create another Room builder for these entities without the SQLCipher factory. The current app UI does not yet write patient data to the database. Database encryption is an engineering control, not a complete privacy/security certification; logs, exports, screenshots, temporary media, backups, device compromise, and user access still require separate controls and testing.
@@ -24,6 +25,7 @@ French size is a nominal outside-diameter convention (1F = 1/3 mm). Actual devic
 - The current change does not yet decode imported pixels, extract video frames, parse DICOM objects, or run diagnostic analysis. Those are separate processing milestones and must be tested with representative media.
 - Internet downloads are intentionally outside the app's offline analysis path: users may obtain a file using the phone's browser/download manager, then import it locally while CORONARY AI remains offline.
 - Camera capture and local-file selection are separate input paths; a shared frame-processing pipeline is still future work.
+- The camera can record silent MP4 clips into the app cache (200 MB per clip limit); the latest clip is removed when the active media source changes or the capture screen is disposed. Cache files are temporary and may also be removed by Android. Video decoding, frame extraction, and clinical analysis are not implemented yet.
 
 ## Planned
 Automated image quality control; frame extraction and geometric correction; coronary anatomy and complication analysis; patient-context PCI decision support; procedure event capture and structured report; PDF/printing; cath-lab workstation with validated DICOM/video ingest; optional future ECG and hemodynamic adapters.
