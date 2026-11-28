@@ -19,6 +19,8 @@ class EncryptedMediaStoreInstrumentedTest {
         val source = File(context.cacheDir, "media-encryption-source.bin")
         val encrypted = File(context.cacheDir, "media-encryption-test.enc")
         val original = ByteArray(700_123).also { Random(731).nextBytes(it) }
+        source.delete()
+        encrypted.delete()
         try {
             source.writeBytes(original)
             EncryptedMediaStore.encrypt(source, encrypted)
