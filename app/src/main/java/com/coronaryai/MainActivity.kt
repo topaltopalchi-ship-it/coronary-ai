@@ -38,7 +38,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Remove any plaintext camera recording left behind by an interrupted prior process.
         cacheDir.listFiles()
-            ?.filter { it.name.startsWith("angiography-") && it.extension == "mp4" }
+            ?.filter {
+                it.name.startsWith("angiography-") && it.extension in setOf("mp4", "cae")
+            }
             ?.forEach { it.delete() }
         setContent { CoronaryAiApp() }
     }
