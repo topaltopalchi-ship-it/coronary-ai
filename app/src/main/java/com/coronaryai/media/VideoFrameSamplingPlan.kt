@@ -9,9 +9,22 @@ package com.coronaryai.media
 object VideoFrameSamplingPlan {
     const val DEFAULT_INTERVAL_MS = 500L
     const val MIN_INTERVAL_MS = 100L
-    const val MAX_INTERVAL_MS = 5_000L
+    const val MAX_INTERVAL_MS = 60_000L
     const val DEFAULT_MAX_FRAMES = 120
     const val MAX_ALLOWED_FRAMES = 500
+
+    /**
+     * Widens the sampling interval for long videos so the bounded frame budget
+     * covers the clip instead of stopping near its beginning.
+     */
+    fun intervalForDuration(durationMs: Long, maxFrames: Int = DEFAULT_MAX_FRAMES): Long {
+        require(durationMs > 0L) { "Video duration must be positive." }
+        require(maxFrames in 1..MAX_ALLOWED_FRAMES) {
+            "Maximum frame count must be between 1 and $MAX_ALLOWED_FRAMES."
+        }
+        val coverageInterval = kotlin.math.ceil(durationMs.toDouble() / maxFrames).toLong()
+        return maxOf(DEFAULT_INTERVAL_MS, coverageInterval).coerceAtMost(MAX_INTERVAL_MS)
+    }
 
     fun timestamps(
         durationMs: Long,
