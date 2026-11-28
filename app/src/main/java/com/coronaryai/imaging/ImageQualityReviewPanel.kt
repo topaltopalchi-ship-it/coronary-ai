@@ -52,16 +52,18 @@ fun ImageQualityReviewPanel(bitmap: Bitmap) {
                     )
                     val targetWidth = (bitmap.width * scale).toInt().coerceAtLeast(3)
                     val targetHeight = (bitmap.height * scale).toInt().coerceAtLeast(3)
-                    val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
-                    val analysisBitmap = if (scaled === bitmap) {
-                        bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                            ?: run {
-                                analyzing = false
-                                error = "ساخت نسخه موقت برای بررسی کیفیت ناموفق بود."
-                                return@Button
-                            }
-                    } else {
-                        scaled
+                    val analysisBitmap = try {
+                        val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
+                        if (scaled === bitmap) {
+                            bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                ?: throw IllegalStateException("ساخت نسخه موقت برای بررسی کیفیت ناموفق بود.")
+                        } else {
+                            scaled
+                        }
+                    } catch (exception: Exception) {
+                        analyzing = false
+                        error = exception.localizedMessage ?: "آماده‌سازی تصویر برای بررسی کیفیت ناموفق بود."
+                        return@Button
                     }
 
                     scope.launch {
