@@ -2,6 +2,7 @@ package com.coronaryai.camera
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -9,6 +10,7 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.toBitmap
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
@@ -31,14 +33,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import java.util.concurrent.Executor
 
 data class CapturedFrame(
     val id: String,
     val width: Int,
     val height: Int,
     val rotationDegrees: Int,
-    val timestampNanos: Long
+    val timestampNanos: Long,
+    val bitmap: Bitmap
 )
 
 @Composable
@@ -126,16 +128,27 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                         val capture = imageCapture ?: return@Button
                         capture.takePicture(mainExecutor, object : ImageCapture.OnImageCapturedCallback() {
                             override fun onCaptureSuccess(image: ImageProxy) {
-                                val timestamp = image.imageInfo.timestamp
-                                val frame = CapturedFrame(
-                                    id = "frame-$timestamp",
-                                    width = image.width,
-                                    height = image.height,
-                                    rotationDegrees = image.imageInfo.rotationDegrees,
-                                    timestampNanos = timestamp
-                                )
-                                image.close()
-                                onFrameCaptured(frame)
+                                try {
+                                    // Copy the actual image pixels to an independent in-memory bitmap.
+                                    // The ImageProxy is always closed; no patient image is written to disk.
+                                    val bitmap = image.toBitmap()
+                                    val timestamp = image.imageInfo.timestamp
+                                    onFrameCaptured(
+                                        CapturedFrame(
+                                            id = "frame-$timestamp",
+                                            width = bitmap.width,
+                                            height = bitmap.height,
+                                            rotationDegrees = image.imageInfo.rotationDegrees,
+                                            timestampNanos = timestamp,
+                                            bitmap = bitmap
+                                        )
+                                    )
+                                    cameraError = null
+                                } catch (error: Exception) {
+                                    cameraError = "خواندن پیکسل‌های تصویر ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                } finally {
+                                    image.close()
+                                }
                             }
 
                             override fun onError(exception: ImageCaptureException) {
@@ -145,7 +158,7 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                     }
                 ) { Text("ثبت یک فریم از دوربین") }
                 Text(
-                    "فریم فقط در حافظه پردازش و پس از خواندن مشخصات بسته می‌شود؛ در این مرحله ذخیره یا تحلیل تصویری انجام نمی‌شود.",
+                    "پیکسل‌های فریم در حافظه دستگاه کپی می‌شوند تا برای پردازش بعدی آماده باشند؛ فایل تصویر در حافظه دائمی ذخیره نمی‌شود.",
                     style = MaterialTheme.typography.bodySmall
                 )
             } else {
