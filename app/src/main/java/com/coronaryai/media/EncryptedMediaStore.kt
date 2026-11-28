@@ -109,8 +109,6 @@ internal object EncryptedMediaStore {
             .put(wrapIv)
             .put(wrappedDataKey)
             .array()
-        val dataKey = SecretKeySpec(dataKeyBytes, "AES")
-        dataKeyBytes.fill(0)
         try {
             BufferedInputStream(FileInputStream(source)).use { input ->
                 BufferedOutputStream(FileOutputStream(temporary)).use { output ->
@@ -130,7 +128,11 @@ internal object EncryptedMediaStore {
                         val authenticatedHeader = aad(header, index, count)
                         try {
                             val cipher = Cipher.getInstance(TRANSFORMATION)
-                            cipher.init(Cipher.ENCRYPT_MODE, dataKey, GCMParameterSpec(128, iv))
+                            cipher.init(
+                                Cipher.ENCRYPT_MODE,
+                                SecretKeySpec(dataKeyBytes, "AES"),
+                                GCMParameterSpec(128, iv)
+                            )
                             cipher.updateAAD(authenticatedHeader)
                             val encryptedChunk = cipher.doFinal(chunk, 0, count)
                             try {
@@ -156,6 +158,7 @@ internal object EncryptedMediaStore {
             if (!temporary.renameTo(destination)) throw IOException("Could not finalize encrypted media file.")
         } finally {
             if (temporary.exists()) temporary.delete()
+            dataKeyBytes.fill(0)
             noncePrefix.fill(0)
             baseHeader.fill(0)
             wrapIv.fill(0)
@@ -217,7 +220,7 @@ internal object EncryptedMediaStore {
         private val noncePrefix: ByteArray
         private val chunkSize: Int
         private val plainLength: Long
-        private lateinit var dataKey: SecretKey
+        private var dataKeyBytes: ByteArray? = null
         private var cachedIndex = -1
         private var cachedChunk: ByteArray? = null
         private var closed = false
@@ -264,9 +267,12 @@ internal object EncryptedMediaStore {
                     if (rawDataKey.size != DATA_KEY_SIZE) {
                         throw IOException("Unwrapped media key has an invalid length.")
                     }
-                    dataKey = SecretKeySpec(rawDataKey, "AES")
-                } finally {
+                    dataKeyBytes = rawDataKey
+                } catch (error: Exception) {
                     rawDataKey.fill(0)
+                    throw error
+                } finally {
+                    // Ownership transfers to this data source on success and is wiped by close().
                 }
             } catch (error: Exception) {
                 input.close()
@@ -313,7 +319,12 @@ internal object EncryptedMediaStore {
             val authenticatedHeader = aad(header, index, plainChunkLength)
             val plain = try {
                 val cipher = Cipher.getInstance(TRANSFORMATION)
-                cipher.init(Cipher.DECRYPT_MODE, dataKey, GCMParameterSpec(128, iv))
+                val keyBytes = dataKeyBytes ?: throw IOException("Media data key is unavailable.")
+                cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    SecretKeySpec(keyBytes, "AES"),
+                    GCMParameterSpec(128, iv)
+                )
                 cipher.updateAAD(authenticatedHeader)
                 cipher.doFinal(encrypted)
             } catch (error: GeneralSecurityException) {
@@ -338,6 +349,8 @@ internal object EncryptedMediaStore {
                 cachedChunk = null
                 noncePrefix.fill(0)
                 header.fill(0)
+                dataKeyBytes?.fill(0)
+                dataKeyBytes = null
                 input.close()
             }
         }
