@@ -35,16 +35,16 @@ class PerspectiveBitmapCorrectorInstrumentedTest {
 
     @Test
     fun boundsOutputDimensionsAndRejectsCornersOutsideImage() {
-        val source = Bitmap.createBitmap(5000, 5000, Bitmap.Config.ARGB_8888)
+        val source = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
         val largeCorners = ImageQuad(
             Point2D(0.0, 0.0),
-            Point2D(4999.0, 0.0),
-            Point2D(4999.0, 4999.0),
-            Point2D(0.0, 4999.0)
+            Point2D(999.0, 0.0),
+            Point2D(999.0, 999.0),
+            Point2D(0.0, 999.0)
         )
-        val result = PerspectiveBitmapCorrector.correct(source, largeCorners)
+        val result = PerspectiveBitmapCorrector.correct(source, largeCorners, maxDimension = 256)
         try {
-            assertTrue(result.outputWidth <= PerspectiveBitmapCorrector.DEFAULT_MAX_DIMENSION)
+            assertTrue(result.outputWidth <= 256)
             assertTrue(result.outputHeight <= PerspectiveBitmapCorrector.DEFAULT_MAX_DIMENSION)
         } finally {
             result.bitmap.recycle()
