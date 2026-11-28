@@ -139,7 +139,7 @@ fun VideoFrameReviewPanel(
                             }
                             val result = if (encryptedFile != null) {
                                 extractor.extract(
-                                    EncryptedMediaStore.openDataSource(context, encryptedFile),
+                                    EncryptedMediaStore.openDataSource(encryptedFile),
                                     VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
                                     VideoFrameSamplingPlan.DEFAULT_MAX_FRAMES,
                                     onFrame
