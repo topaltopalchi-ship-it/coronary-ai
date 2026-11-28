@@ -3,12 +3,15 @@ package com.coronaryai
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.coronaryai.camera.CameraCapturePanel
@@ -44,6 +47,9 @@ private fun CoronaryAiApp() {
         var measurement by remember { mutableStateOf<VesselMeasurement?>(null) }
         var inputError by remember { mutableStateOf<String?>(null) }
         var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
+        DisposableEffect(Unit) {
+            onDispose { latestCapturedFrame?.bitmap?.recycle() }
+        }
 
         Scaffold { padding ->
             Column(
@@ -58,6 +64,7 @@ private fun CoronaryAiApp() {
                 Text("دستیار آفلاین آنژیوگرافی و تصمیم‌یار PCI", style = MaterialTheme.typography.titleMedium)
 
                 CameraCapturePanel { frame ->
+                    latestCapturedFrame?.bitmap?.recycle()
                     latestCapturedFrame = frame
                     calibrationFrameId = frame.id
                     vesselFrameId = frame.id
@@ -67,6 +74,12 @@ private fun CoronaryAiApp() {
                 latestCapturedFrame?.let { frame ->
                     Text("فریم دریافت شد: ${frame.width} × ${frame.height}px | چرخش: ${frame.rotationDegrees}°")
                     Text("شناسه فریم: ${frame.id}", style = MaterialTheme.typography.bodySmall)
+                    Image(
+                        bitmap = frame.bitmap.asImageBitmap(),
+                        contentDescription = "فریم ثبت‌شده از دوربین برای پردازش تصویری",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                        contentScale = ContentScale.Fit
+                    )
                 }
 
                 ElevatedCard {
