@@ -1,6 +1,7 @@
 package com.coronaryai.data
 
 import android.content.Context
+import java.io.File
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -43,7 +44,13 @@ abstract class CoronaryDatabase : RoomDatabase() {
             databaseName: String = DATABASE_NAME
         ): CoronaryDatabase {
             System.loadLibrary("sqlcipher")
-            val databaseExists = context.getDatabasePath(databaseName).exists()
+            val databaseFile = context.getDatabasePath(databaseName)
+            val databaseExists = sequenceOf(
+                databaseFile,
+                File(databaseFile.path + "-wal"),
+                File(databaseFile.path + "-shm"),
+                File(databaseFile.path + "-journal")
+            ).any(File::exists)
             val passphrase = DatabaseKeyManager.getOrCreatePassphrase(context, databaseExists)
             val factory = try {
                 SupportOpenHelperFactory(passphrase.copyOf())
