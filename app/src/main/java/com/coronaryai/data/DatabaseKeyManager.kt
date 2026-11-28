@@ -34,7 +34,7 @@ internal object DatabaseKeyManager {
     private val secureRandom = SecureRandom()
 
     @Throws(GeneralSecurityException::class, java.io.IOException::class)
-    fun getOrCreatePassphrase(context: Context): ByteArray = synchronized(lock) {
+    fun getOrCreatePassphrase(context: Context, databaseExists: Boolean): ByteArray = synchronized(lock) {
         val keyFile = File(context.noBackupFilesDir, KEY_FILE_NAME)
         val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
 
@@ -48,6 +48,11 @@ internal object DatabaseKeyManager {
                 ?: throw GeneralSecurityException("Database wrapping key is unavailable.")
             decryptPassphrase(keyFile.readBytes(), wrappingKey)
         } else {
+            if (databaseExists) {
+                throw GeneralSecurityException(
+                    "Database exists but its encrypted passphrase envelope is missing; refusing to generate a replacement."
+                )
+            }
             val wrappingKey = if (keyStore.containsAlias(KEY_ALIAS)) {
                 keyStore.getKey(KEY_ALIAS, null) as? SecretKey
                     ?: throw GeneralSecurityException("Database wrapping key is unavailable.")
