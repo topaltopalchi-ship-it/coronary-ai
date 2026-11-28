@@ -69,6 +69,7 @@ internal object EncryptedMediaStore {
                     output.write(header)
                     val chunk = ByteArray(CHUNK_SIZE)
                     var index = 0
+                    var totalRead = 0L
                     while (true) {
                         var count = 0
                         while (count < chunk.size) {
