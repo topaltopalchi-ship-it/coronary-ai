@@ -117,6 +117,9 @@ fun VideoFrameReviewPanel(
                                 }
                                 previousLuminance = currentLuminance
                                 if (currentIndex % 5 == 0 && collected.size < 24) {
+                                    // Analyze the live decoded frame before the extractor recycles it.
+                                    // The analyzer samples at most 512 pixels per side and allocates no full-size copy.
+                                    val quality = ImageQualityAnalyzer.analyze(frame)
                                     val scale = minOf(
                                         320.0 / frame.width,
                                         320.0 / frame.height,
@@ -127,9 +130,6 @@ fun VideoFrameReviewPanel(
                                     val scaledBitmap = Bitmap.createScaledBitmap(frame, width, height, true)
                                     // createScaledBitmap may return the source when dimensions are unchanged.
                                     // Keep a distinct thumbnail because the extractor recycles its source frame.
-                                    // Analyze the live decoded frame before the extractor recycles it.
-                                    // The analyzer samples at most 512 pixels per side and allocates no full-size copy.
-                                    val quality = ImageQualityAnalyzer.analyze(frame)
                                     val thumbnailBitmap = if (scaledBitmap === frame) {
                                         frame.copy(Bitmap.Config.ARGB_8888, false)
                                             ?: throw IllegalStateException("ساخت پیش‌نمایش فریم ناموفق بود.")
