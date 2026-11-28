@@ -16,6 +16,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
@@ -126,7 +127,12 @@ fun CameraCapturePanel(
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .build()
                         val recorder = Recorder.Builder()
-                            .setQualitySelector(QualitySelector.from(Quality.HD))
+                            .setQualitySelector(
+                                QualitySelector.from(
+                                    Quality.HD,
+                                    FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                                )
+                            )
                             .build()
                         val video = VideoCapture.withOutput(recorder)
                         val camera = provider.bindToLifecycle(
