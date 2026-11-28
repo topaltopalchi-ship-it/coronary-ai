@@ -7,6 +7,7 @@ import java.io.RandomAccessFile
 import kotlin.random.Random
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -85,6 +86,62 @@ class EncryptedMediaStoreInstrumentedTest {
         } finally {
             source.delete()
             encrypted.delete()
+        }
+    }
+
+    @Test
+    fun separateFilesReceiveDifferentDataEncryptionKeys() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = File(context.cacheDir, "media-key-separation-source.bin")
+        val firstFile = File(context.cacheDir, "media-key-separation-first.enc")
+        val secondFile = File(context.cacheDir, "media-key-separation-second.enc")
+        source.delete()
+        firstFile.delete()
+        secondFile.delete()
+        try {
+            source.writeBytes(ByteArray(4096) { (it % 239).toByte() })
+            EncryptedMediaStore.encrypt(source, firstFile)
+            EncryptedMediaStore.encrypt(source, secondFile)
+
+            val firstKey = unwrapPerFileKey(firstFile)
+            val secondKey = unwrapPerFileKey(secondFile)
+            try {
+                assertEquals(32, firstKey.size)
+                assertEquals(32, secondKey.size)
+                assertFalse(
+                    "Each encrypted file must use an independent random data key.",
+                    firstKey.contentEquals(secondKey)
+                )
+            } finally {
+                firstKey.fill(0)
+                secondKey.fill(0)
+            }
+        } finally {
+            source.delete()
+            firstFile.delete()
+            secondFile.delete()
+        }
+    }
+
+    private fun unwrapPerFileKey(file: File): ByteArray {
+        val header = ByteArray(92)
+        RandomAccessFile(file, "r").use { it.readFully(header) }
+        val baseHeader = header.copyOfRange(0, 32)
+        val wrapIv = header.copyOfRange(32, 44)
+        val wrappedKey = header.copyOfRange(44, 92)
+        try {
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val wrappingKey = keyStore.getKey("coronary_ai_media_key_v1", null)
+                ?: throw AssertionError("Media key-wrapping key is missing.")
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, wrappingKey, GCMParameterSpec(128, wrapIv))
+            cipher.updateAAD(baseHeader)
+            return cipher.doFinal(wrappedKey)
+        } finally {
+            header.fill(0)
+            baseHeader.fill(0)
+            wrapIv.fill(0)
+            wrappedKey.fill(0)
         }
     }
 
