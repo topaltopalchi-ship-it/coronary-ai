@@ -34,6 +34,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class CapturedFrame(
     val id: String,
@@ -50,8 +51,13 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val captureExecutor = remember(context) { Executors.newSingleThreadExecutor() }
+    val callbacksActive = remember { AtomicBoolean(true) }
     DisposableEffect(captureExecutor) {
-        onDispose { captureExecutor.shutdown() }
+        callbacksActive.set(true)
+        onDispose {
+            callbacksActive.set(false)
+            captureExecutor.shutdown()
+        }
     }
     var hasPermission by remember {
         mutableStateOf(
@@ -133,12 +139,12 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                         val capture = imageCapture ?: return@Button
                         capture.takePicture(captureExecutor, object : ImageCapture.OnImageCapturedCallback() {
                             override fun onCaptureSuccess(image: ImageProxy) {
+                                var bitmap: Bitmap? = null
                                 try {
-                                    // Copy the actual image pixels to an independent in-memory bitmap.
-                                    // The ImageProxy is always closed; no patient image is written to disk.
+                                    // Copy pixels off the UI thread; always release the camera buffer.
                                     val rawBitmap = image.toBitmap()
                                     val rotation = image.imageInfo.rotationDegrees
-                                    val bitmap = if (rotation % 360 != 0) {
+                                    bitmap = if (rotation % 360 != 0) {
                                         Bitmap.createBitmap(
                                             rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height,
                                             Matrix().apply { postRotate(rotation.toFloat()) }, true
@@ -157,19 +163,30 @@ fun CameraCapturePanel(onFrameCaptured: (CapturedFrame) -> Unit) {
                                     )
                                     image.close()
                                     mainExecutor.execute {
-                                        onFrameCaptured(capturedFrame)
-                                        cameraError = null
+                                        if (callbacksActive.get()) {
+                                            onFrameCaptured(capturedFrame)
+                                            cameraError = null
+                                        } else if (!capturedFrame.bitmap.isRecycled) {
+                                            capturedFrame.bitmap.recycle()
+                                        }
                                     }
                                 } catch (error: Exception) {
+                                    bitmap?.let { if (!it.isRecycled) it.recycle() }
                                     image.close()
                                     mainExecutor.execute {
-                                        cameraError = "خواندن پیکسل‌های تصویر ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                        if (callbacksActive.get()) {
+                                            cameraError = "خواندن پیکسل‌های تصویر ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                        }
                                     }
                                 }
                             }
 
                             override fun onError(exception: ImageCaptureException) {
-                                mainExecutor.execute { cameraError = "گرفتن فریم ناموفق بود: ${exception.message ?: "خطای دوربین"}" }
+                                mainExecutor.execute {
+                                    if (callbacksActive.get()) {
+                                        cameraError = "گرفتن فریم ناموفق بود: ${exception.message ?: "خطای دوربین"}"
+                                    }
+                                }
                             }
                         })
                     }
