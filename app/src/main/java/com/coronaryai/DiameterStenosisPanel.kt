@@ -32,21 +32,20 @@ internal fun DiameterStenosisPanel(
     frame: CapturedFrame?,
     calibration: CalibrationResult?,
     imageQuality: ImageQuality,
-    geometryConfirmed: Boolean
+    geometryConfirmed: Boolean,
+    referencePixels: String,
+    onReferencePixelsChange: (String) -> Unit,
+    minimumLumenPixels: String,
+    onMinimumLumenPixelsChange: (String) -> Unit
 ) {
-    var referencePixels by remember(
-        frame?.id, frame?.bitmap, calibration, imageQuality, geometryConfirmed
-    ) { mutableStateOf("") }
-    var minimumLumenPixels by remember(
-        frame?.id, frame?.bitmap, calibration, imageQuality, geometryConfirmed
-    ) { mutableStateOf("") }
     var estimate by remember(
-        frame?.id, frame?.bitmap, calibration, imageQuality, geometryConfirmed
+        frame?.id, frame?.bitmap, calibration, imageQuality, geometryConfirmed,
+        referencePixels, minimumLumenPixels
     ) { mutableStateOf<DiameterStenosisEstimate?>(null) }
 
     val referenceValue = referencePixels.toDoubleOrNull()
     val lumenValue = minimumLumenPixels.toDoubleOrNull()
-    val canCalculate = frame != null && calibration != null &&
+    val canCalculate = frame?.quantitativeMeasurementAllowed == true && calibration != null &&
         referenceValue?.let { it.isFinite() && it > 0.0 } == true &&
         lumenValue?.let { it.isFinite() && it > 0.0 } == true
 
@@ -60,16 +59,23 @@ internal fun DiameterStenosisPanel(
                 "دو قطر را به‌صورت دستی از همین فریم اندازه‌گیری کنید. هر دو مقدار با کالیبراسیون فعلی و کنترل‌های کیفیت و هندسه محاسبه می‌شوند.",
                 style = MaterialTheme.typography.bodySmall
             )
+            if (frame != null && !frame.quantitativeMeasurementAllowed) {
+                Text(
+                    "محاسبه غیرفعال است: چرخش و هندسه فریم ویدئویی هنوز اعتبارسنجی نشده است.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             OutlinedTextField(
                 value = referencePixels,
-                onValueChange = { referencePixels = it; estimate = null },
+                onValueChange = onReferencePixelsChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("قطر مرجع رگ (px)") },
                 singleLine = true
             )
             OutlinedTextField(
                 value = minimumLumenPixels,
-                onValueChange = { minimumLumenPixels = it; estimate = null },
+                onValueChange = onMinimumLumenPixelsChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("حداقل قطر مجرای رگ (px)") },
                 singleLine = true

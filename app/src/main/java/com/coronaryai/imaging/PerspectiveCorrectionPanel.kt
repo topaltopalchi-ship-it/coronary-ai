@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +29,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.min
@@ -44,6 +50,11 @@ fun PerspectiveCorrectionPanel(
     var correcting by remember(bitmap) { mutableStateOf(false) }
     var error by remember(bitmap) { mutableStateOf<String?>(null) }
     var status by remember(bitmap) { mutableStateOf<String?>(null) }
+    val correctionJob = remember(bitmap) { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(bitmap) {
+        onDispose { correctionJob.value?.cancel() }
+    }
 
     ElevatedCard {
         Column(
@@ -118,17 +129,42 @@ fun PerspectiveCorrectionPanel(
                     correcting = true
                     error = null
                     status = null
-                    scope.launch {
+                    // Snapshot on the main thread before the source frame can be disposed
+                    // by a simultaneous source change. The expensive perspective transform
+                    // still runs on Dispatchers.Default.
+                    val sourceSnapshot = try {
+                        check(!bitmap.isRecycled) { "تصویر منبع دیگر در دسترس نیست." }
+                        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                    } catch (memoryError: OutOfMemoryError) {
+                        error = "حافظه کافی برای تهیه نسخه امن تصویر وجود ندارد."
+                        null
+                    } catch (exception: Exception) {
+                        error = exception.localizedMessage ?: "کپی امن تصویر منبع ناموفق بود."
+                        null
+                    } ?: run {
+                        error = error ?: "کپی امن تصویر منبع ناموفق بود."
+                        correcting = false
+                        return@Button
+                    }
+
+                    correctionJob.value = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        var correctedOutput: Bitmap? = null
                         try {
                             val corrected = withContext(Dispatchers.Default) {
-                                PerspectiveBitmapCorrector.correct(bitmap, quad).bitmap
+                                PerspectiveBitmapCorrector.correct(sourceSnapshot, quad).bitmap
+                                    .also { correctedOutput = it }
                             }
                             onCorrected(corrected)
+                            correctedOutput = null // Ownership transferred to the screen.
                             status = "تصویر اصلاح‌شده آماده شد. این تبدیل هندسی به‌تنهایی کالیبراسیون بالینی نیست."
+                        } catch (cancellation: CancellationException) {
+                            throw cancellation
                         } catch (exception: Exception) {
                             error = exception.localizedMessage ?: "اصلاح پرسپکتیو ناموفق بود."
                         } finally {
-                            correcting = false
+                            if (!sourceSnapshot.isRecycled) sourceSnapshot.recycle()
+                            correctedOutput?.let { if (!it.isRecycled) it.recycle() }
+                            if (currentCoroutineContext().isActive) correcting = false
                         }
                     }
                 }

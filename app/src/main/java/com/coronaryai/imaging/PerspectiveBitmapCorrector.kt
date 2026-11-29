@@ -77,15 +77,19 @@ object PerspectiveBitmapCorrector {
         }
 
         val output = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888)
+        var ownershipTransferred = false
         try {
             val canvas = Canvas(output)
             canvas.drawColor(android.graphics.Color.BLACK)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
             canvas.drawBitmap(source, matrix, paint)
-            return Result(output, transform, outputWidth, outputHeight)
-        } catch (exception: Exception) {
-            output.recycle()
-            throw exception
+            val result = Result(output, transform, outputWidth, outputHeight)
+            ownershipTransferred = true
+            return result
+        } finally {
+            // Also release the partially rendered bitmap if a fatal allocation/rendering
+            // error (including OutOfMemoryError) escapes the transform.
+            if (!ownershipTransferred && !output.isRecycled) output.recycle()
         }
     }
 
