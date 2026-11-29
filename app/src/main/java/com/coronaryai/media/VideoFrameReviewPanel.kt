@@ -261,7 +261,8 @@ fun VideoFrameReviewPanel(
                                                     height = bitmap.height,
                                                     rotationDegrees = 0,
                                                     timestampNanos = timestamp * 1_000_000L,
-                                                    bitmap = bitmap
+                                                    bitmap = bitmap,
+                                                    quantitativeMeasurementAllowed = false
                                                 )
                                             )
                                             selecting = false
