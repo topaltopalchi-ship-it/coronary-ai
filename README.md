@@ -30,12 +30,19 @@ Manual on-image ruler, catheter calibration, manual vessel-diameter entry, and m
 - A geometry-preserving frame preprocessor now converts full-resolution local angiography frames into the model's normalized FLOAT32 NHWC RGB input. It preserves aspect ratio with black letterboxing, retains frame provenance, rejects recycled frames and bounds the requested tensor size to a maximum of 1,048,576 pixels to prevent unbounded memory allocation. The original frame is never modified.
 - Instrumentation tests cover aspect-ratio preservation, letterbox pixels, RGB normalization, provenance retention, source ownership, and input-size rejection. This is preprocessing infrastructure only; it does not identify vessels or lesions without trained model weights.
 
+## Offline inference runtime contract
+- A local TensorFlow Lite interpreter validates the model file's SHA-256 before and immediately before loading, then checks the declared FLOAT32 NHWC input shape and output tensor shape.
+- The runtime accepts a declared multi-dimensional output tensor, including spatial layouts such as `[1, height, width, classes]`; it returns raw finite FLOAT32 values and preserves the output shape and frame provenance.
+- Output values are not automatically converted into LAD/LCX/RCA labels, vessel masks, lesion borders, stenosis percentages, or clinical findings. A model-specific post-processor and validated model artifact are required before those features can be enabled.
+- The runtime is local-only: it has no model download, network inference, or telemetry path. No trained coronary model artifact is currently bundled or approved for clinical interpretation.
+
 ## Current analysis safeguards
 - Preliminary image-quality heuristics use luminance contrast, bright-pixel/glare fraction, and Laplacian edge-energy blur estimates. Selected-frame review uses a bounded 512-pixel preview copy; up to 24 video preview frames also receive preliminary flags. Thresholds are not clinically validated.
 - A coarse temporal frame-change score is displayed during video review but cannot distinguish camera movement, vessel motion, contrast flow, heartbeat, or scene changes.
 - Four-corner projective transform math with convexity validation and inverse mapping is implemented and unit-tested. The Android bitmap correction engine maps the selected quadrilateral into a bounded output bitmap (maximum 3072 px per side); the UI performs correction off the main thread and makes the corrected bitmap the active frame.
 
 ## Planned
+- Actual DICOM Part 10 parsing and pixel decoding, including multi-frame cine and transfer-syntax validation.
 - Automated coronary anatomy and vessel segmentation, lesion and complication analysis.
 - Patient-context PCI decision support with validated clinical sources and independent clinical review.
 - Procedure event capture, structured specialist report, PDF export and printing.
