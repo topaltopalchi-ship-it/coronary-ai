@@ -82,39 +82,28 @@ fun PixelRulerPanel(
                     .fillMaxWidth()
                     .height(260.dp)
                     .pointerInput(bitmap, points) {
+                        val layout = PixelRulerLayout.fitCenter(
+                            size.width.toFloat(), size.height.toFloat(),
+                            bitmap.width, bitmap.height
+                        ) ?: return@pointerInput
                         detectTapGestures { tap ->
-                            val scale = min(
-                                size.width.toDouble() / bitmap.width,
-                                size.height.toDouble() / bitmap.height
-                            )
-                            val drawnWidth = bitmap.width * scale
-                            val drawnHeight = bitmap.height * scale
-                            val left = (size.width - drawnWidth) / 2.0
-                            val top = (size.height - drawnHeight) / 2.0
-                            val x = tap.x.toDouble() - left
-                            val y = tap.y.toDouble() - top
-                            if (x >= 0.0 && y >= 0.0 && x <= drawnWidth && y <= drawnHeight) {
-                                val nextPoint = Offset((x / scale).toFloat(), (y / scale).toFloat())
+                            layout.mapTouch(tap.x, tap.y)?.let { nextPoint ->
                                 points = if (points.size >= 2) listOf(nextPoint) else points + nextPoint
                             }
                         }
                     }
             ) {
-                val scale = min(
-                    size.width / bitmap.width.toFloat(),
-                    size.height / bitmap.height.toFloat()
-                )
-                val drawnWidth = (bitmap.width * scale).roundToInt()
-                val drawnHeight = (bitmap.height * scale).roundToInt()
-                val left = ((size.width - drawnWidth) / 2f).roundToInt()
-                val top = ((size.height - drawnHeight) / 2f).roundToInt()
+                val layout = PixelRulerLayout.fitCenter(
+                    size.width, size.height, bitmap.width, bitmap.height
+                ) ?: return@Canvas
                 drawImage(
                     image = bitmap.asImageBitmap(),
-                    dstOffset = IntOffset(left, top),
-                    dstSize = IntSize(drawnWidth, drawnHeight)
+                    dstOffset = IntOffset(layout.left.roundToInt(), layout.top.roundToInt()),
+                    dstSize = IntSize(layout.width.roundToInt(), layout.height.roundToInt())
                 )
                 val screenPoints = points.map {
-                    Offset(left + it.x * scale, top + it.y * scale)
+                    val mapped = layout.toCanvas(it)
+                    Offset(mapped.x, mapped.y)
                 }
                 if (screenPoints.size == 2) {
                     drawLine(Color.Yellow, screenPoints[0], screenPoints[1], strokeWidth = 3.dp.toPx())
