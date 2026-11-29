@@ -28,7 +28,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.min
@@ -118,17 +122,39 @@ fun PerspectiveCorrectionPanel(
                     correcting = true
                     error = null
                     status = null
-                    scope.launch {
+                    // Snapshot on the main thread before the source frame can be disposed
+                    // by a simultaneous source change. The expensive perspective transform
+                    // still runs on Dispatchers.Default.
+                    val sourceSnapshot = try {
+                        check(!bitmap.isRecycled) { "تصویر منبع دیگر در دسترس نیست." }
+                        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                    } catch (exception: Exception) {
+                        error = exception.localizedMessage ?: "کپی امن تصویر منبع ناموفق بود."
+                        null
+                    } ?: run {
+                        error = error ?: "کپی امن تصویر منبع ناموفق بود."
+                        correcting = false
+                        return@Button
+                    }
+
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        var correctedOutput: Bitmap? = null
                         try {
                             val corrected = withContext(Dispatchers.Default) {
-                                PerspectiveBitmapCorrector.correct(bitmap, quad).bitmap
+                                PerspectiveBitmapCorrector.correct(sourceSnapshot, quad).bitmap
+                                    .also { correctedOutput = it }
                             }
                             onCorrected(corrected)
+                            correctedOutput = null // Ownership transferred to the screen.
                             status = "تصویر اصلاح‌شده آماده شد. این تبدیل هندسی به‌تنهایی کالیبراسیون بالینی نیست."
+                        } catch (cancellation: CancellationException) {
+                            throw cancellation
                         } catch (exception: Exception) {
                             error = exception.localizedMessage ?: "اصلاح پرسپکتیو ناموفق بود."
                         } finally {
-                            correcting = false
+                            if (!sourceSnapshot.isRecycled) sourceSnapshot.recycle()
+                            correctedOutput?.let { if (!it.isRecycled) it.recycle() }
+                            if (currentCoroutineContext().isActive) correcting = false
                         }
                     }
                 }
