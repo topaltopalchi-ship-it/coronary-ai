@@ -12,7 +12,7 @@ import android.graphics.Rect
  */
 object CoronaryFramePreprocessor {
     const val MAX_SIDE = 2048
-    const val MAX_PIXELS = 4_194_304L
+    const val MAX_PIXELS = 1_048_576L
 
     fun prepare(
         source: Bitmap,
