@@ -190,6 +190,13 @@ private fun CoronaryAiApp() {
                     }
                     Text("فریم دریافت شد: ${frame.width} × ${frame.height}px | چرخش: ${frame.rotationDegrees}°")
                     Text("شناسه فریم: ${frame.id}", style = MaterialTheme.typography.bodySmall)
+                    if (!frame.quantitativeMeasurementAllowed) {
+                        Text(
+                            "محدودیت ایمنی: جهت فریم ویدئویی هنوز اعتبارسنجی نشده؛ کالیبراسیون میلی‌متری و محاسبه قطر/تنگی برای این فریم غیرفعال است.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Image(
                         bitmap = frame.bitmap.asImageBitmap(),
                         contentDescription = "فریم ثبت‌شده از دوربین برای پردازش تصویری",
@@ -304,10 +311,10 @@ private fun CoronaryAiApp() {
                             style = MaterialTheme.typography.bodySmall
                         )
                         Button(
-                            enabled = latestCapturedFrame != null && catheterPixels.toDoubleOrNull()?.let { it.isFinite() && it > 0.0 } == true,
+                            enabled = latestCapturedFrame?.quantitativeMeasurementAllowed == true && catheterPixels.toDoubleOrNull()?.let { it.isFinite() && it > 0.0 } == true,
                             onClick = {
                                 val px = catheterPixels.toDoubleOrNull()
-                                calibration = if (px == null || latestCapturedFrame == null) {
+                                calibration = if (px == null || latestCapturedFrame?.quantitativeMeasurementAllowed != true) {
                                     null
                                 } else CatheterCalibration.calculate(french, px)
                                 measurement = null
@@ -364,7 +371,7 @@ private fun CoronaryAiApp() {
                             Text("هندسه و شرایط تصویربرداری توسط کاربر متخصص بررسی شده است.")
                         }
                         Button(
-                            enabled = calibration != null && latestCapturedFrame != null,
+                            enabled = calibration != null && latestCapturedFrame?.quantitativeMeasurementAllowed == true,
                             onClick = {
                                 val px = vesselPixels.toDoubleOrNull()
                                 measurement = if (px == null || calibration == null) {
