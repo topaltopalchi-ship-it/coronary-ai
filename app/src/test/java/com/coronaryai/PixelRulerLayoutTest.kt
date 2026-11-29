@@ -34,6 +34,17 @@ class PixelRulerLayoutTest {
     }
 
     @Test
+    fun rulerDistanceUsesSourceImagePixels() {
+        val distance = PixelRulerPoint(10f, 20f).distanceTo(PixelRulerPoint(13f, 24f))
+        assertEquals(5.0, distance, 0.000001)
+    }
+
+    @Test
+    fun identicalPointsHaveZeroDistance() {
+        assertEquals(0.0, PixelRulerPoint(25f, 25f).distanceTo(PixelRulerPoint(25f, 25f)), 0.0)
+    }
+
+    @Test
     fun invalidCanvasDimensionsReturnNull() {
         assertNull(PixelRulerLayout.fitCenter(0f, 100f, 10, 10))
         assertNull(PixelRulerLayout.fitCenter(Float.NaN, 100f, 10, 10))
