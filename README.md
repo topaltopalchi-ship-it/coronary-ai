@@ -27,7 +27,7 @@ The passphrase is installation-specific. If Android Keystore material is invalid
 Manual on-image ruler, catheter calibration, manual vessel-diameter entry, and manual stenosis arithmetic have been removed from the app. Philips angiography systems already provide these manual measurement functions. CORONARY AI is intended to focus on automated offline image analysis; automated vessel segmentation and quantitative lesion measurement are not yet implemented.
 
 ## Local model input pipeline
-- A geometry-preserving frame preprocessor now converts full-resolution local angiography frames into the model's normalized FLOAT32 NHWC RGB input. It preserves aspect ratio with black letterboxing, retains frame provenance, rejects recycled frames and bounds the requested tensor size to prevent unbounded memory allocation. The original frame is never modified.
+- A geometry-preserving frame preprocessor now converts full-resolution local angiography frames into the model's normalized FLOAT32 NHWC RGB input. It preserves aspect ratio with black letterboxing, retains frame provenance, rejects recycled frames and bounds the requested tensor size to a maximum of 1,048,576 pixels to prevent unbounded memory allocation. The original frame is never modified.
 - Instrumentation tests cover aspect-ratio preservation, letterbox pixels, RGB normalization, provenance retention, source ownership, and input-size rejection. This is preprocessing infrastructure only; it does not identify vessels or lesions without trained model weights.
 
 ## Current analysis safeguards
