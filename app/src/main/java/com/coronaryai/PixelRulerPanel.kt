@@ -49,7 +49,7 @@ fun PixelRulerPanel(
     onMeasurement: (PixelMeasurementTarget, Double) -> Unit
 ) {
     var target by remember(bitmap) { mutableStateOf(PixelMeasurementTarget.CATHETER) }
-    var points by remember(bitmap) { mutableStateOf(emptyList<Offset>()) }
+    var points by remember(bitmap) { mutableStateOf(emptyList<PixelRulerPoint>()) }
     val distancePixels = if (points.size == 2) {
         hypot(
             (points[1].x - points[0].x).toDouble(),
