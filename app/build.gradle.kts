@@ -35,7 +35,6 @@ dependencies {
  implementation("androidx.room:room-runtime:2.7.2")
  implementation("androidx.room:room-ktx:2.7.2")
  kapt("androidx.room:room-compiler:2.7.2")
- // SQLCipher encrypts the complete Room database; its random passphrase is Keystore-wrapped.
  implementation("net.zetetic:sqlcipher-android:4.17.0@aar")
  implementation("androidx.sqlite:sqlite:2.6.2")
  implementation("androidx.camera:camera-core:1.4.1")
@@ -43,6 +42,7 @@ dependencies {
  implementation("androidx.camera:camera-lifecycle:1.4.1")
  implementation("androidx.camera:camera-view:1.4.1")
  implementation("androidx.camera:camera-video:1.4.1")
+ implementation("org.tensorflow:tensorflow-lite:2.17.0")
  testImplementation("junit:junit:4.13.2")
  debugImplementation("androidx.compose.ui:ui-tooling")
  androidTestImplementation("androidx.test:core:1.6.1")
