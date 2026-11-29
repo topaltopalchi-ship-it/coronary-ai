@@ -33,8 +33,10 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 enum class PixelMeasurementTarget(val label: String) {
-    CATHETER("عرض کاتتر"),
-    VESSEL("قطر رگ")
+    CATHETER("عرض کاتتر برای کالیبراسیون"),
+    VESSEL("قطر رگ"),
+    REFERENCE("قطر مرجع برای تنگی"),
+    MINIMUM_LUMEN("حداقل قطر مجرا")
 }
 
 /**
@@ -65,16 +67,20 @@ fun PixelRulerPanel(
                 "نوع اندازه‌گیری را انتخاب کنید، سپس دو سر قطر را روی همان تصویر لمس کنید. خروجی برحسب پیکسلِ تصویر اصلی است.",
                 style = MaterialTheme.typography.bodySmall
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PixelMeasurementTarget.entries.forEach { option ->
-                    FilterChip(
-                        selected = target == option,
-                        onClick = {
-                            target = option
-                            points = emptyList()
-                        },
-                        label = { Text(option.label) }
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                PixelMeasurementTarget.entries.chunked(2).forEach { options ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        options.forEach { option ->
+                            FilterChip(
+                                selected = target == option,
+                                onClick = {
+                                    target = option
+                                    points = emptyList()
+                                },
+                                label = { Text(option.label) }
+                            )
+                        }
+                    }
                 }
             }
             Canvas(
