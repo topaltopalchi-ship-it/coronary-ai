@@ -90,6 +90,11 @@ fun VideoFrameReviewPanel(
                 "نمونه‌برداری پیش‌فرض هر ۰٫۵ ثانیه؛ در ویدئوهای طولانی فاصله به‌صورت خودکار بیشتر می‌شود تا کل ویدئو پوشش داده شود. حداکثر ۱۲۰ فریم؛ حداکثر ۲۴ تصویر کوچک برای انتخاب.",
                 style = MaterialTheme.typography.bodySmall
             )
+            Text(
+                "هشدار مهم: چرخش فریم‌های استخراج‌شده از ویدئو هنوز روی گوشی‌ها و کدک‌های مختلف اعتبارسنجی نشده است. تا زمان تأیید جهت تصویر، از فریم ویدئو برای اندازه‌گیری میلی‌متری قطر رگ یا تنگی استفاده نکنید.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
             Button(
                 enabled = !extracting && !selecting,
                 onClick = {
