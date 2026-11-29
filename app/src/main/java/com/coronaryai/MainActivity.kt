@@ -52,6 +52,8 @@ private fun CoronaryAiApp() {
         var french by remember { mutableStateOf(CatheterFrench.F6) }
         var catheterPixels by remember { mutableStateOf("") }
         var vesselPixels by remember { mutableStateOf("") }
+        var stenosisReferencePixels by remember { mutableStateOf("") }
+        var stenosisMinimumLumenPixels by remember { mutableStateOf("") }
         var calibration by remember { mutableStateOf<CalibrationResult?>(null) }
         var imageQuality by remember { mutableStateOf(ImageQuality.UNKNOWN) }
         var geometryConfirmed by remember { mutableStateOf(false) }
@@ -86,6 +88,8 @@ private fun CoronaryAiApp() {
                         latestCapturedFrame = frame
                         catheterPixels = ""
                         vesselPixels = ""
+                        stenosisReferencePixels = ""
+                        stenosisMinimumLumenPixels = ""
                         calibration = null
                         measurement = null
                         imageQuality = ImageQuality.UNKNOWN
@@ -99,6 +103,8 @@ private fun CoronaryAiApp() {
                         latestRecordedVideo = videoFile
                         catheterPixels = ""
                         vesselPixels = ""
+                        stenosisReferencePixels = ""
+                        stenosisMinimumLumenPixels = ""
                         calibration = null
                         measurement = null
                         imageQuality = ImageQuality.UNKNOWN
@@ -113,6 +119,8 @@ private fun CoronaryAiApp() {
                     originalCapturedFrame = null
                     catheterPixels = ""
                     vesselPixels = ""
+                        stenosisReferencePixels = ""
+                        stenosisMinimumLumenPixels = ""
                     calibration = null
                     measurement = null
                     imageQuality = ImageQuality.UNKNOWN
@@ -139,6 +147,8 @@ private fun CoronaryAiApp() {
                             latestCapturedFrame = selectedFrame
                             catheterPixels = ""
                             vesselPixels = ""
+                        stenosisReferencePixels = ""
+                        stenosisMinimumLumenPixels = ""
                             calibration = null
                             measurement = null
                             imageQuality = ImageQuality.UNKNOWN
@@ -154,6 +164,8 @@ private fun CoronaryAiApp() {
                             latestCapturedFrame = selectedFrame
                             catheterPixels = ""
                             vesselPixels = ""
+                        stenosisReferencePixels = ""
+                        stenosisMinimumLumenPixels = ""
                             calibration = null
                             measurement = null
                             imageQuality = ImageQuality.UNKNOWN
@@ -190,6 +202,8 @@ private fun CoronaryAiApp() {
                                 latestCapturedFrame = original
                                 catheterPixels = ""
                                 vesselPixels = ""
+                        stenosisReferencePixels = ""
+                        stenosisMinimumLumenPixels = ""
                                 calibration = null
                                 measurement = null
                                 imageQuality = ImageQuality.UNKNOWN
@@ -211,6 +225,12 @@ private fun CoronaryAiApp() {
                                 vesselPixels = String.format(Locale.US, "%.2f", pixels)
                                 measurement = null
                             }
+                            PixelMeasurementTarget.REFERENCE -> {
+                                stenosisReferencePixels = String.format(Locale.US, "%.2f", pixels)
+                            }
+                            PixelMeasurementTarget.MINIMUM_LUMEN -> {
+                                stenosisMinimumLumenPixels = String.format(Locale.US, "%.2f", pixels)
+                            }
                         }
                     }
                     PerspectiveCorrectionPanel(
@@ -225,6 +245,8 @@ private fun CoronaryAiApp() {
                             )
                             catheterPixels = ""
                             vesselPixels = ""
+                        stenosisReferencePixels = ""
+                        stenosisMinimumLumenPixels = ""
                             calibration = null
                             measurement = null
                             imageQuality = ImageQuality.UNKNOWN
@@ -396,7 +418,11 @@ private fun CoronaryAiApp() {
                     frame = latestCapturedFrame,
                     calibration = calibration,
                     imageQuality = imageQuality,
-                    geometryConfirmed = geometryConfirmed
+                    geometryConfirmed = geometryConfirmed,
+                    referencePixels = stenosisReferencePixels,
+                    onReferencePixelsChange = { stenosisReferencePixels = it },
+                    minimumLumenPixels = stenosisMinimumLumenPixels,
+                    onMinimumLumenPixelsChange = { stenosisMinimumLumenPixels = it }
                 )
 
                 ElevatedCard {
