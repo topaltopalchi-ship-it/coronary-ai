@@ -19,23 +19,29 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Chunk-authenticated encrypted media storage.
  *
- * Each independently authenticated AES-GCM chunk can be read at an arbitrary
- * plaintext offset through [openDataSource], without creating a decrypted file.
- * The caller must still delete the camera's original plaintext recording after
- * encrypting it successfully.
+ * Every media file receives a fresh random 256-bit data-encryption key. That
+ * per-file key is wrapped by an Android Keystore AES-GCM key using a fresh
+ * provider-generated IV. Chunk nonces are unique within the per-file key.
+ * This avoids relying on a random 64-bit prefix to prevent nonce reuse across
+ * many files encrypted with one long-lived data key.
  */
 internal object EncryptedMediaStore {
-    private const val KEY_ALIAS = "coronary_ai_media_key_v1"
+    private const val KEY_ALIAS = "coronary_ai_media_wrapping_key_v2"
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
-    private const val HEADER_SIZE = 32
-    private const val NONCE_PREFIX_SIZE = 8
+    private const val BASE_HEADER_SIZE = 32
+    private const val WRAP_IV_SIZE = 12
+    private const val DATA_KEY_SIZE = 32
     private const val TAG_SIZE = 16
     private const val NONCE_SIZE = 12
+    private const val NONCE_PREFIX_SIZE = 8
+    private const val WRAPPED_KEY_SIZE = DATA_KEY_SIZE + TAG_SIZE
+    private const val HEADER_SIZE = BASE_HEADER_SIZE + WRAP_IV_SIZE + WRAPPED_KEY_SIZE
     private const val CHUNK_SIZE = 256 * 1024
     private val MAGIC = "CAIMED01".toByteArray(Charsets.US_ASCII)
     private val random = SecureRandom()
@@ -46,23 +52,63 @@ internal object EncryptedMediaStore {
         require(source.canonicalFile != destination.canonicalFile) { "Source and destination must differ." }
         require(!destination.exists()) { "Encrypted destination already exists." }
         val length = source.length()
-        val chunkCount = (length + CHUNK_SIZE - 1L) / CHUNK_SIZE
+        val chunkCount = 1L + (length - 1L) / CHUNK_SIZE
         require(chunkCount <= Int.MAX_VALUE.toLong()) { "Media file is too large." }
 
-        val noncePrefix = ByteArray(NONCE_PREFIX_SIZE).also(random::nextBytes)
-        val header = ByteBuffer.allocate(HEADER_SIZE).order(ByteOrder.BIG_ENDIAN)
-            .put(MAGIC)
-            .putInt(1)
-            .putInt(CHUNK_SIZE)
-            .putLong(length)
-            .put(noncePrefix)
-            .array()
-        val key = getOrCreateKey()
         val parent = destination.parentFile ?: throw IOException("Encrypted media directory is unavailable.")
         if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create encrypted media directory.")
         val temporary = File(parent, destination.name + ".partial")
         if (temporary.exists() && !temporary.delete()) throw IOException("Could not clear an incomplete encrypted file.")
 
+        val noncePrefix = ByteArray(NONCE_PREFIX_SIZE).also(random::nextBytes)
+        val dataKeyBytes = ByteArray(DATA_KEY_SIZE).also(random::nextBytes)
+        val baseHeader = ByteBuffer.allocate(BASE_HEADER_SIZE).order(ByteOrder.BIG_ENDIAN)
+            .put(MAGIC)
+            .putInt(2)
+            .putInt(CHUNK_SIZE)
+            .putLong(length)
+            .put(noncePrefix)
+            .array()
+        val wrappingCipher = try {
+            Cipher.getInstance(TRANSFORMATION).apply {
+                init(Cipher.ENCRYPT_MODE, getOrCreateWrappingKey())
+                updateAAD(baseHeader)
+            }
+        } catch (error: Exception) {
+            dataKeyBytes.fill(0)
+            noncePrefix.fill(0)
+            baseHeader.fill(0)
+            throw error
+        }
+        val wrapIv = wrappingCipher.iv
+        if (wrapIv == null || wrapIv.size != WRAP_IV_SIZE) {
+            dataKeyBytes.fill(0)
+            noncePrefix.fill(0)
+            baseHeader.fill(0)
+            throw GeneralSecurityException("Android Keystore returned an invalid key-wrapping IV.")
+        }
+        val wrappedDataKey = try {
+            wrappingCipher.doFinal(dataKeyBytes)
+        } catch (error: Exception) {
+            dataKeyBytes.fill(0)
+            noncePrefix.fill(0)
+            baseHeader.fill(0)
+            wrapIv.fill(0)
+            throw error
+        }
+        if (wrappedDataKey.size != WRAPPED_KEY_SIZE) {
+            dataKeyBytes.fill(0)
+            noncePrefix.fill(0)
+            baseHeader.fill(0)
+            wrapIv.fill(0)
+            wrappedDataKey.fill(0)
+            throw GeneralSecurityException("Unexpected wrapped media-key length.")
+        }
+        val header = ByteBuffer.allocate(HEADER_SIZE)
+            .put(baseHeader)
+            .put(wrapIv)
+            .put(wrappedDataKey)
+            .array()
         try {
             BufferedInputStream(FileInputStream(source)).use { input ->
                 BufferedOutputStream(FileOutputStream(temporary)).use { output ->
@@ -82,7 +128,11 @@ internal object EncryptedMediaStore {
                         val authenticatedHeader = aad(header, index, count)
                         try {
                             val cipher = Cipher.getInstance(TRANSFORMATION)
-                            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+                            cipher.init(
+                                Cipher.ENCRYPT_MODE,
+                                SecretKeySpec(dataKeyBytes, "AES"),
+                                GCMParameterSpec(128, iv)
+                            )
                             cipher.updateAAD(authenticatedHeader)
                             val encryptedChunk = cipher.doFinal(chunk, 0, count)
                             try {
@@ -98,7 +148,9 @@ internal object EncryptedMediaStore {
                         totalRead += count
                         index++
                     }
-                    if (index.toLong() != chunkCount || totalRead != length) throw IOException("Source media changed while being encrypted.")
+                    if (index.toLong() != chunkCount || totalRead != length) {
+                        throw IOException("Source media changed while being encrypted.")
+                    }
                     output.flush()
                 }
             }
@@ -106,7 +158,11 @@ internal object EncryptedMediaStore {
             if (!temporary.renameTo(destination)) throw IOException("Could not finalize encrypted media file.")
         } finally {
             if (temporary.exists()) temporary.delete()
+            dataKeyBytes.fill(0)
             noncePrefix.fill(0)
+            baseHeader.fill(0)
+            wrapIv.fill(0)
+            wrappedDataKey.fill(0)
             header.fill(0)
         }
     }
@@ -115,23 +171,23 @@ internal object EncryptedMediaStore {
         require(encryptedFile.isFile && encryptedFile.length() >= HEADER_SIZE) {
             "Encrypted media file is unavailable or truncated."
         }
-        return EncryptedMediaDataSource(encryptedFile, getExistingKey())
+        return EncryptedMediaDataSource(encryptedFile, getExistingWrappingKey())
     }
 
-    private fun getExistingKey(): SecretKey {
+    private fun getExistingWrappingKey(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         if (!store.containsAlias(KEY_ALIAS)) {
-            throw GeneralSecurityException("Encrypted media key is missing; refusing to generate a replacement key.")
+            throw GeneralSecurityException("Media key-wrapping key is missing; refusing to generate a replacement key.")
         }
         return store.getKey(KEY_ALIAS, null) as? SecretKey
-            ?: throw GeneralSecurityException("Encrypted media key is unavailable.")
+            ?: throw GeneralSecurityException("Media key-wrapping key is unavailable.")
     }
 
-    private fun getOrCreateKey(): SecretKey {
+    private fun getOrCreateWrappingKey(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         if (store.containsAlias(KEY_ALIAS)) {
             return store.getKey(KEY_ALIAS, null) as? SecretKey
-                ?: throw GeneralSecurityException("Encrypted media key is unavailable.")
+                ?: throw GeneralSecurityException("Media key-wrapping key is unavailable.")
         }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
         generator.init(
@@ -142,7 +198,7 @@ internal object EncryptedMediaStore {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
-                .setRandomizedEncryptionRequired(false) // Nonces are unique per file: random 64-bit prefix + chunk index.
+                .setRandomizedEncryptionRequired(true)
                 .build()
         )
         return generator.generateKey()
@@ -157,13 +213,14 @@ internal object EncryptedMediaStore {
 
     private class EncryptedMediaDataSource(
         file: File,
-        private val key: SecretKey
+        private val wrappingKey: SecretKey
     ) : MediaDataSource() {
         private val input = RandomAccessFile(file, "r")
         private val header: ByteArray
         private val noncePrefix: ByteArray
         private val chunkSize: Int
         private val plainLength: Long
+        private var dataKeyBytes: ByteArray? = null
         private var cachedIndex = -1
         private var cachedChunk: ByteArray? = null
         private var closed = false
@@ -179,11 +236,8 @@ internal object EncryptedMediaStore {
                 chunkSize = parsed.int
                 plainLength = parsed.long
                 noncePrefix = ByteArray(NONCE_PREFIX_SIZE).also(parsed::get)
-                if (version != 1 || chunkSize != CHUNK_SIZE || plainLength <= 0L) {
+                if (version != 2 || chunkSize != CHUNK_SIZE || plainLength <= 0L) {
                     throw IOException("Encrypted media header contains unsupported values.")
-                }
-                if (plainLength > Long.MAX_VALUE - HEADER_SIZE - TAG_SIZE) {
-                    throw IOException("Encrypted media length is out of range.")
                 }
                 val count = 1L + (plainLength - 1L) / chunkSize
                 if (count > Int.MAX_VALUE.toLong() ||
@@ -193,6 +247,31 @@ internal object EncryptedMediaStore {
                 }
                 val expectedSize = HEADER_SIZE + plainLength + count * TAG_SIZE
                 if (input.length() != expectedSize) throw IOException("Encrypted media file is incomplete.")
+
+                val baseHeader = header.copyOfRange(0, BASE_HEADER_SIZE)
+                val wrapIv = header.copyOfRange(BASE_HEADER_SIZE, BASE_HEADER_SIZE + WRAP_IV_SIZE)
+                val wrappedKey = header.copyOfRange(BASE_HEADER_SIZE + WRAP_IV_SIZE, HEADER_SIZE)
+                val rawDataKey = try {
+                    val cipher = Cipher.getInstance(TRANSFORMATION)
+                    cipher.init(Cipher.DECRYPT_MODE, wrappingKey, GCMParameterSpec(128, wrapIv))
+                    cipher.updateAAD(baseHeader)
+                    cipher.doFinal(wrappedKey)
+                } catch (error: GeneralSecurityException) {
+                    throw IOException("Media key authentication failed; file cannot be opened.", error)
+                } finally {
+                    baseHeader.fill(0)
+                    wrapIv.fill(0)
+                    wrappedKey.fill(0)
+                }
+                try {
+                    if (rawDataKey.size != DATA_KEY_SIZE) {
+                        throw IOException("Unwrapped media key has an invalid length.")
+                    }
+                    dataKeyBytes = rawDataKey
+                } catch (error: Exception) {
+                    rawDataKey.fill(0)
+                    throw error
+                }
             } catch (error: Exception) {
                 input.close()
                 throw error
@@ -225,18 +304,25 @@ internal object EncryptedMediaStore {
         private fun loadChunk(index: Int): ByteArray {
             if (cachedIndex == index) return cachedChunk ?: throw IOException("Cached media chunk is unavailable.")
             cachedChunk?.fill(0)
+            cachedChunk = null
+            cachedIndex = -1
             val start = index.toLong() * chunkSize
             val plainChunkLength = minOf(chunkSize.toLong(), plainLength - start).toInt()
             val encryptedLength = plainChunkLength + TAG_SIZE
             val encrypted = ByteArray(encryptedLength)
-            val fileOffset = HEADER_SIZE.toLong() + index.toLong() * (chunkSize + TAG_SIZE)
-            input.seek(fileOffset)
-            input.readFully(encrypted)
             val iv = nonce(noncePrefix, index)
             val authenticatedHeader = aad(header, index, plainChunkLength)
             val plain = try {
+                val fileOffset = HEADER_SIZE.toLong() + index.toLong() * (chunkSize + TAG_SIZE)
+                input.seek(fileOffset)
+                input.readFully(encrypted)
                 val cipher = Cipher.getInstance(TRANSFORMATION)
-                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+                val keyBytes = dataKeyBytes ?: throw IOException("Media data key is unavailable.")
+                cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    SecretKeySpec(keyBytes, "AES"),
+                    GCMParameterSpec(128, iv)
+                )
                 cipher.updateAAD(authenticatedHeader)
                 cipher.doFinal(encrypted)
             } catch (error: GeneralSecurityException) {
@@ -261,6 +347,8 @@ internal object EncryptedMediaStore {
                 cachedChunk = null
                 noncePrefix.fill(0)
                 header.fill(0)
+                dataKeyBytes?.fill(0)
+                dataKeyBytes = null
                 input.close()
             }
         }

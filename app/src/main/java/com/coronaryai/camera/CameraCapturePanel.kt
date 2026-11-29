@@ -127,7 +127,8 @@ fun CameraCapturePanel(
                             it.setSurfaceProvider(previewView.surfaceProvider)
                         }
                         val capture = ImageCapture.Builder()
-                            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                            // Preserve image detail for later review; capture latency is secondary.
+                            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
                             .build()
                         val recorder = Recorder.Builder()
                             .setQualitySelector(

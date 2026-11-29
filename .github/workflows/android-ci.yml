@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: ["main", "foundation/**", "feature/**", "ci/**"]
+    branches: ["main", "foundation/**", "feature/**", "ci/**", "security/**"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "feature/**", "ci/**", "security/**"]
   workflow_dispatch:
 
 permissions:
@@ -66,7 +66,7 @@ jobs:
           retention-days: 7
 
   instrumentation:
-    name: Encrypted database instrumentation test
+    name: Android instrumentation tests
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -84,7 +84,7 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Run encrypted database instrumentation test
+      - name: Run Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
@@ -95,7 +95,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -wipe-data -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: gradle :app:connectedDebugAndroidTest --stacktrace
 
       - name: Upload instrumentation diagnostics
