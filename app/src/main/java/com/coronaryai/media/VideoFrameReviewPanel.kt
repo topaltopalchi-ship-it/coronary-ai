@@ -266,7 +266,7 @@ fun VideoFrameReviewPanel(
                                                 )
                                             )
                                             selecting = false
-                                            status = "فریم کامل انتخاب شد و برای مرحله کالیبراسیون در دسترس است."
+                                            status = "فریم کامل انتخاب شد؛ خط‌کش پیکسلی در دسترس است، اما کالیبراسیون میلی‌متری تا اعتبارسنجی چرخش غیرفعال می‌ماند."
                                             fullFrame = null
                                         } catch (error: Exception) {
                                             if (!bitmap.isRecycled) bitmap.recycle()
