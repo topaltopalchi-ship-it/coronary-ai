@@ -45,7 +45,7 @@ internal fun DiameterStenosisPanel(
 
     val referenceValue = referencePixels.toDoubleOrNull()
     val lumenValue = minimumLumenPixels.toDoubleOrNull()
-    val canCalculate = frame != null && calibration != null &&
+    val canCalculate = frame?.quantitativeMeasurementAllowed == true && calibration != null &&
         referenceValue?.let { it.isFinite() && it > 0.0 } == true &&
         lumenValue?.let { it.isFinite() && it > 0.0 } == true
 
@@ -59,6 +59,13 @@ internal fun DiameterStenosisPanel(
                 "دو قطر را به‌صورت دستی از همین فریم اندازه‌گیری کنید. هر دو مقدار با کالیبراسیون فعلی و کنترل‌های کیفیت و هندسه محاسبه می‌شوند.",
                 style = MaterialTheme.typography.bodySmall
             )
+            if (frame != null && !frame.quantitativeMeasurementAllowed) {
+                Text(
+                    "محاسبه غیرفعال است: چرخش و هندسه فریم ویدئویی هنوز اعتبارسنجی نشده است.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             OutlinedTextField(
                 value = referencePixels,
                 onValueChange = onReferencePixelsChange,
