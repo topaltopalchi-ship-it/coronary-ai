@@ -4,7 +4,6 @@ Offline-first Android foundation for coronary angiography workflow assistance.
 ## Foundation
 - Kotlin + Jetpack Compose.
 - Local-first architecture; no INTERNET permission or cloud runtime dependency.
-- French catheter calibration model (5F/6F/7F; 6F default).
 - Room case storage configured to use SQLCipher encryption.
 - Database passphrase generated randomly and wrapped with an Android Keystore AES-GCM key.
 - Wrapped passphrase stored in `noBackupFilesDir`; missing keys fail closed.
@@ -24,8 +23,10 @@ The passphrase is installation-specific. If Android Keystore material is invalid
 - Camera capture and local-file selection are separate input paths; a shared frame-processing pipeline is still future work.
 - The camera records silent MP4 clips with a 200 MB limit. After recording, the app encrypts the clip as independently authenticated AES-GCM chunks. Each file receives a fresh random 256-bit data key, wrapped by a dedicated Android Keystore AES-GCM wrapping key with a provider-generated IV; the wrapping-key alias was rotated for format version 2 so it does not reuse the earlier key policy. The authenticated file header binds the wrapped key and media metadata. A seekable `MediaDataSource` reads and authenticates chunks without writing a decrypted video copy. The current encrypted-media format is version 2; version 1 files are not migrated and temporary clips are cleaned at app launch. Interrupted plaintext recordings and incomplete `.partial` outputs are also cleaned at launch. This implementation is under CI/device testing and is not security-certified. User-imported media remains at its original selected URI and is neither copied nor modified; users must protect that external source themselves. Durable case lifecycle, encrypted still-image/cache handling, export/recovery, clinical image processing, and validated analysis remain incomplete.
 
-## Measurement workflow decision\nManual on-image ruler, catheter calibration, manual vessel-diameter entry, and manual stenosis arithmetic have been removed from the app. Philips angiography systems already provide these manual measurement functions. CORONARY AI is intended to focus on automated offline image analysis; automated vessel segmentation and quantitative lesion measurement are not yet implemented.\n\n## Current analysis safeguards
-- A guarded arithmetic diameter-stenosis estimate is calculated from manually reviewed reference and minimum-lumen diameters only when both are estimated in the same frame. It applies no clinical severity thresholds and is not a diagnosis or PCI recommendation.
+## Measurement workflow decision
+Manual on-image ruler, catheter calibration, manual vessel-diameter entry, and manual stenosis arithmetic have been removed from the app. Philips angiography systems already provide these manual measurement functions. CORONARY AI is intended to focus on automated offline image analysis; automated vessel segmentation and quantitative lesion measurement are not yet implemented.
+
+## Current analysis safeguards
 - Preliminary image-quality heuristics use luminance contrast, bright-pixel/glare fraction, and Laplacian edge-energy blur estimates. Selected-frame review uses a bounded 512-pixel preview copy; up to 24 video preview frames also receive preliminary flags. Thresholds are not clinically validated.
 - A coarse temporal frame-change score is displayed during video review but cannot distinguish camera movement, vessel motion, contrast flow, heartbeat, or scene changes.
 - Four-corner projective transform math with convexity validation and inverse mapping is implemented and unit-tested. The Android bitmap correction engine maps the selected quadrilateral into a bounded output bitmap (maximum 3072 px per side); the UI performs correction off the main thread and makes the corrected bitmap the active frame.
