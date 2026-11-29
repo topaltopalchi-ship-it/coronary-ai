@@ -1,8 +1,12 @@
 package com.coronaryai
 
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-data class PixelRulerPoint(val x: Float, val y: Float)
+data class PixelRulerPoint(val x: Float, val y: Float) {
+    fun distanceTo(other: PixelRulerPoint): Double =
+        hypot((other.x - x).toDouble(), (other.y - y).toDouble())
+}
 
 /**
  * Shared fit-center mapping for the image drawn in the ruler and touch input.
