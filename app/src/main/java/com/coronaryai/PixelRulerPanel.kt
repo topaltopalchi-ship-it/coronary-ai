@@ -28,7 +28,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -51,10 +50,7 @@ fun PixelRulerPanel(
     var target by remember(bitmap) { mutableStateOf(PixelMeasurementTarget.CATHETER) }
     var points by remember(bitmap) { mutableStateOf(emptyList<PixelRulerPoint>()) }
     val distancePixels = if (points.size == 2) {
-        hypot(
-            (points[1].x - points[0].x).toDouble(),
-            (points[1].y - points[0].y).toDouble()
-        )
+        points[0].distanceTo(points[1])
     } else null
 
     ElevatedCard {
