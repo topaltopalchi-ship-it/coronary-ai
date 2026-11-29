@@ -32,16 +32,15 @@ internal fun DiameterStenosisPanel(
     frame: CapturedFrame?,
     calibration: CalibrationResult?,
     imageQuality: ImageQuality,
-    geometryConfirmed: Boolean
+    geometryConfirmed: Boolean,
+    referencePixels: String,
+    onReferencePixelsChange: (String) -> Unit,
+    minimumLumenPixels: String,
+    onMinimumLumenPixelsChange: (String) -> Unit
 ) {
-    var referencePixels by remember(
-        frame?.id, frame?.bitmap, calibration, imageQuality, geometryConfirmed
-    ) { mutableStateOf("") }
-    var minimumLumenPixels by remember(
-        frame?.id, frame?.bitmap, calibration, imageQuality, geometryConfirmed
-    ) { mutableStateOf("") }
     var estimate by remember(
-        frame?.id, frame?.bitmap, calibration, imageQuality, geometryConfirmed
+        frame?.id, frame?.bitmap, calibration, imageQuality, geometryConfirmed,
+        referencePixels, minimumLumenPixels
     ) { mutableStateOf<DiameterStenosisEstimate?>(null) }
 
     val referenceValue = referencePixels.toDoubleOrNull()
@@ -62,14 +61,14 @@ internal fun DiameterStenosisPanel(
             )
             OutlinedTextField(
                 value = referencePixels,
-                onValueChange = { referencePixels = it; estimate = null },
+                onValueChange = onReferencePixelsChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("قطر مرجع رگ (px)") },
                 singleLine = true
             )
             OutlinedTextField(
                 value = minimumLumenPixels,
-                onValueChange = { minimumLumenPixels = it; estimate = null },
+                onValueChange = onMinimumLumenPixelsChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("حداقل قطر مجرای رگ (px)") },
                 singleLine = true
