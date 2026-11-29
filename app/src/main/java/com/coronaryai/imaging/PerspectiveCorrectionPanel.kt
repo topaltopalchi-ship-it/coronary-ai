@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -48,6 +49,11 @@ fun PerspectiveCorrectionPanel(
     var correcting by remember(bitmap) { mutableStateOf(false) }
     var error by remember(bitmap) { mutableStateOf<String?>(null) }
     var status by remember(bitmap) { mutableStateOf<String?>(null) }
+    val correctionJob = remember(bitmap) { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(bitmap) {
+        onDispose { correctionJob.value?.cancel() }
+    }
 
     ElevatedCard {
         Column(
@@ -128,6 +134,9 @@ fun PerspectiveCorrectionPanel(
                     val sourceSnapshot = try {
                         check(!bitmap.isRecycled) { "تصویر منبع دیگر در دسترس نیست." }
                         bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                    } catch (memoryError: OutOfMemoryError) {
+                        error = "حافظه کافی برای تهیه نسخه امن تصویر وجود ندارد."
+                        null
                     } catch (exception: Exception) {
                         error = exception.localizedMessage ?: "کپی امن تصویر منبع ناموفق بود."
                         null
@@ -137,7 +146,7 @@ fun PerspectiveCorrectionPanel(
                         return@Button
                     }
 
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    correctionJob.value = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         var correctedOutput: Bitmap? = null
                         try {
                             val corrected = withContext(Dispatchers.Default) {
