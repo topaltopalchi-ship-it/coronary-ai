@@ -199,6 +199,20 @@ private fun CoronaryAiApp() {
                         ) { Text("بازگشت به تصویر اصلی") }
                     }
                     ImageQualityReviewPanel(bitmap = frame.bitmap)
+                    PixelRulerPanel(bitmap = frame.bitmap) { target, pixels ->
+                        when (target) {
+                            PixelMeasurementTarget.CATHETER -> {
+                                catheterPixels = String.format(Locale.US, "%.2f", pixels)
+                                calibration = null
+                                measurement = null
+                                inputError = null
+                            }
+                            PixelMeasurementTarget.VESSEL -> {
+                                vesselPixels = String.format(Locale.US, "%.2f", pixels)
+                                measurement = null
+                            }
+                        }
+                    }
                     PerspectiveCorrectionPanel(
                         bitmap = frame.bitmap,
                         onCorrected = { corrected ->
