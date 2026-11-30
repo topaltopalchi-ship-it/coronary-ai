@@ -57,7 +57,8 @@ data class MultiViewReadiness(
 class OfflineSequenceAnalysisCoordinator(
     private val frameCoordinator: OfflineFrameAnalysisCoordinator,
     private val qualityAssessor: FrameQualityAssessor = FrameQualityAssessor(),
-    private val maxFramesForInference: Int = 12
+    private val maxFramesForInference: Int = 12,
+    private val disposeFrameCoordinator: () -> Unit = { frameCoordinator.close() }
 ) : AutoCloseable {
     private val lifecycleLock = Any()
     private val analysisLock = ReentrantLock()
@@ -81,7 +82,7 @@ class OfflineSequenceAnalysisCoordinator(
                 true
             } else false
         }
-        if (closeDelegate) frameCoordinator.close()
+        if (closeDelegate) disposeFrameCoordinator()
     }
 
     init {
