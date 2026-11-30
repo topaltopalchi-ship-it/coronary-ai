@@ -83,12 +83,12 @@ fun LocalModelPackageInstallPanel(onRuntimeLoaded: (LocalModelRuntime, LocalMode
                         ) {
                             "فقط حافظه محلی و USB پشتیبانی می‌شوند؛ منابع ابری رد شدند."
                         }
-                        val input = context.contentResolver.openInputStream(uri)
-                            ?: error("فایل انتخاب‌شده قابل خواندن نیست.")
-                        LocalModelPackageInstaller.install(
-                            archive = input,
-                            privateModelRoot = File(context.filesDir, "local-models")
-                        )
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            LocalModelPackageInstaller.install(
+                                archive = input,
+                                privateModelRoot = File(context.filesDir, "local-models")
+                            )
+                        } ?: error("فایل انتخاب‌شده قابل خواندن نیست.")
                     }
                     when (installResult) {
                         is LocalModelPackageInstallResult.Installed -> {
