@@ -52,6 +52,24 @@ class DicomCineMetadataTest {
     }
 
     @Test
+    fun requiresZeroAsFirstFrameTimeVectorIncrement() {
+        val result = validMetadata().copy(frameTimeVectorMs = listOf(1.0, 33.3, 33.3)).validate()
+        assertFalse(result.structurallyValid)
+        assertTrue(result.warnings.any { it.contains("first Frame Time Vector") })
+    }
+
+    @Test
+    fun allowsZeroFrameTimeForSingleFrameObjects() {
+        val result = validMetadata().copy(
+            numberOfFrames = 1,
+            frameTimeMs = 0.0,
+            frameTimeVectorMs = emptyList(),
+            frameIncrementPointer = emptyList()
+        ).validate()
+        assertTrue(result.structurallyValid)
+    }
+
+    @Test
     fun doesNotRequirePixelSpacingForStructuralMetadataValidity() {
         val result = validMetadata().validate()
         assertTrue(result.structurallyValid)
