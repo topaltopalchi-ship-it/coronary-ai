@@ -2,6 +2,7 @@ package com.coronaryai.imaging
 
 import java.io.File
 import java.nio.file.Files
+import java.security.MessageDigest
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -11,14 +12,15 @@ class LocalModelPackageContractTest {
         outputShape: List<Int> = listOf(1, 128, 128, 4),
         outputLabels: List<String> = listOf("background", "LAD", "LCX", "RCA"),
         schemaVersion: Int = 1,
-        taskId: String = LocalModelPackageContract.CORONARY_SEGMENTATION_TASK
+        taskId: String = LocalModelPackageContract.CORONARY_SEGMENTATION_TASK,
+        sha256: String = "a".repeat(64)
     ) = LocalModelPackageContract(
         schemaVersion = schemaVersion,
         taskId = taskId,
         modelId = "coronary-segmentation",
         version = "0.1.0",
         artifactFileName = artifactFileName,
-        sha256 = "a".repeat(64),
+        sha256 = sha256,
         inputWidth = 512,
         inputHeight = 512,
         inputColorSpace = "RGB",
@@ -44,16 +46,71 @@ class LocalModelPackageContractTest {
     }
 
     @Test
+    fun verifiesExistingArtifactAgainstItsSha256() {
+        val root = Files.createTempDirectory("coronary-model-package").toFile()
+        val bytes = byteArrayOf(1, 4, 9, 16, 25, 36)
+        try {
+            File(root, "coronary-segmentation.tflite").writeBytes(bytes)
+            val result = contract(sha256 = digest(bytes)).verifyArtifact(root)
+            assertTrue(result is ModelVerificationResult.Verified)
+            val verified = (result as ModelVerificationResult.Verified).model
+            assertEquals(bytes.size.toLong(), verified.fileSizeBytes)
+            assertEquals(digest(bytes), verified.verifiedSha256)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsArtifactWhoseBytesDoNotMatchManifestDigest() {
+        val root = Files.createTempDirectory("coronary-model-package").toFile()
+        val declaredBytes = byteArrayOf(1, 2, 3)
+        try {
+            File(root, "coronary-segmentation.tflite").writeBytes(byteArrayOf(1, 2, 4))
+            val result = contract(sha256 = digest(declaredBytes)).verifyArtifact(root)
+            assertTrue(result is ModelVerificationResult.Rejected)
+            assertTrue((result as ModelVerificationResult.Rejected).reason.contains("SHA-256"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsMissingArtifactAndInvalidManifest() {
+        val root = Files.createTempDirectory("coronary-model-package").toFile()
+        try {
+            val missing = contract().verifyArtifact(root)
+            assertTrue(missing is ModelVerificationResult.Rejected)
+            assertTrue((missing as ModelVerificationResult.Rejected).reason.contains("missing"))
+
+            val invalid = contract(schemaVersion = 99).verifyArtifact(root)
+            assertTrue(invalid is ModelVerificationResult.Rejected)
+            assertTrue((invalid as ModelVerificationResult.Rejected).reason.contains("package"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsArtifactLargerThanConfiguredLimit() {
+        val root = Files.createTempDirectory("coronary-model-package").toFile()
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        try {
+            File(root, "coronary-segmentation.tflite").writeBytes(bytes)
+            val result = contract(sha256 = digest(bytes)).verifyArtifact(root, maxBytes = 3)
+            assertTrue(result is ModelVerificationResult.Rejected)
+            assertTrue((result as ModelVerificationResult.Rejected).reason.contains("size"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsPathTraversalAndNestedArtifactPaths() {
         val root = Files.createTempDirectory("coronary-model-package").toFile()
         try {
             listOf("../outside.tflite", "nested/model.tflite", "/tmp/model.tflite").forEach { name ->
-                try {
-                    contract(artifactFileName = name).toDescriptor(root)
-                    fail("Expected unsafe artifact path to be rejected: $name")
-                } catch (_: IllegalArgumentException) {
-                    // Expected.
-                }
+                assertRejected { contract(artifactFileName = name).toDescriptor(root) }
             }
         } finally {
             root.deleteRecursively()
@@ -93,19 +150,17 @@ class LocalModelPackageContractTest {
     fun rejectsInvalidDigestAndInputContract() {
         val root = Files.createTempDirectory("coronary-model-package").toFile()
         try {
-            assertRejected {
-                contract().copy(sha256 = "not-a-digest").toDescriptor(root)
-            }
-            assertRejected {
-                contract().copy(inputNormalization = "IMAGENET_MEAN_STD").toDescriptor(root)
-            }
-            assertRejected {
-                contract().copy(inputWidth = 8).toDescriptor(root)
-            }
+            assertRejected { contract().copy(sha256 = "not-a-digest").toDescriptor(root) }
+            assertRejected { contract().copy(inputNormalization = "IMAGENET_MEAN_STD").toDescriptor(root) }
+            assertRejected { contract().copy(inputWidth = 8).toDescriptor(root) }
         } finally {
             root.deleteRecursively()
         }
     }
+
+    private fun digest(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
 
     private fun assertRejected(block: () -> Unit) {
         try {

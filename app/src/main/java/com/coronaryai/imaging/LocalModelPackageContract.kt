@@ -25,9 +25,8 @@ data class LocalModelPackageContract(
     val outputSemantics: String
 ) {
     /**
-     * Validates the package metadata and resolves the model artifact strictly inside
-     * [packageDirectory]. The returned descriptor can then be passed to the existing
-     * SHA-256 artifact verifier; it does not load or execute the model.
+     * Validates package metadata and resolves the artifact strictly inside [packageDirectory].
+     * This does not check the artifact bytes or load/execute the model.
      */
     fun toDescriptor(packageDirectory: File): LocalModelDescriptor {
         require(schemaVersion == CURRENT_SCHEMA_VERSION) {
@@ -82,6 +81,25 @@ data class LocalModelPackageContract(
             outputShape = outputShape.toList(),
             outputSemantics = outputSemantics
         )
+    }
+
+    /**
+     * Validates the manifest contract and then verifies that the local artifact exists,
+     * is within [maxBytes], and matches the declared SHA-256. It never loads or runs a model.
+     * A matching digest verifies byte integrity only; it does not authenticate the publisher.
+     */
+    fun verifyArtifact(
+        packageDirectory: File,
+        maxBytes: Long = LocalModelArtifactVerifier.DEFAULT_MAX_MODEL_BYTES
+    ): ModelVerificationResult {
+        val descriptor = try {
+            toDescriptor(packageDirectory)
+        } catch (failure: Exception) {
+            return ModelVerificationResult.Rejected(
+                "Invalid model package: " + (failure.message ?: "contract validation failed")
+            )
+        }
+        return LocalModelArtifactVerifier.verify(descriptor, maxBytes)
     }
 
     companion object {
