@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.coronaryai.camera.CameraCapturePanel
 import com.coronaryai.camera.CapturedFrame
 import com.coronaryai.imaging.ImageQualityReviewPanel
@@ -28,7 +29,6 @@ import com.coronaryai.media.LocalImageReviewPanel
 import com.coronaryai.media.DicomMetadataReviewPanel
 import com.coronaryai.media.DicomNativeFramePreviewPanel
 import com.coronaryai.media.MediaImportPanel
-import com.coronaryai.media.VideoFrameReviewPanel
 import com.coronaryai.media.EncryptedVideoSequenceAnalyzer
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CoronaryAiApp() {
     MaterialTheme(colorScheme = darkColorScheme()) {
+        val context = LocalContext.current
         var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
         var latestImportedMedia by remember { mutableStateOf<LocalMediaAsset?>(null) }
         var latestRecordedVideo by remember { mutableStateOf<File?>(null) }
@@ -64,6 +65,32 @@ private fun CoronaryAiApp() {
 
         DisposableEffect(latestRecordedVideo) {
             onDispose { latestRecordedVideo?.delete() }
+        }
+
+        LaunchedEffect(latestImportedMedia, sequenceCoordinator) {
+            val asset = latestImportedMedia
+            val coordinator = sequenceCoordinator
+            if (asset != null && asset.isVideo && coordinator != null) {
+                isVideoSequenceAnalyzing = true
+                videoSequenceStatus = "ویدئوی انتخاب‌شده به‌صورت خودکار در حال نمونه‌برداری و تحلیل است..."
+                try {
+                    val result = withContext(Dispatchers.Default) {
+                        EncryptedVideoSequenceAnalyzer().analyzeLocal(
+                            context = context,
+                            uri = asset.uri,
+                            sourceId = asset.displayName,
+                            coordinator = coordinator,
+                            maxFrames = 12
+                        )
+                    }
+                    val analysis = result.analysis
+                    videoSequenceStatus = "استخراج خودکار: ${result.extraction.framesDelivered} فریم؛ عبور از مسیر استنتاج: ${analysis.analyzedFrames.size} فریم؛ وضعیت چندنما: ${analysis.multiViewReadiness.status}. خروجی پژوهشی است."
+                } catch (failure: Exception) {
+                    videoSequenceStatus = "تحلیل خودکار ویدئو انجام نشد: " + (failure.message ?: "خطای نامشخص")
+                } finally {
+                    isVideoSequenceAnalyzing = false
+                }
+            }
         }
 
         Scaffold { padding ->
@@ -185,9 +212,15 @@ private fun CoronaryAiApp() {
                         style = MaterialTheme.typography.bodySmall
                     )
                     when {
-                        asset.isVideo -> key(asset.uri) {
-                            VideoFrameReviewPanel(uri = asset.uri) { selectedFrame ->
-                                latestCapturedFrame = selectedFrame
+                        asset.isVideo -> {
+                            ElevatedCard {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("تحلیل خودکار ویدئوی محلی", style = MaterialTheme.typography.titleMedium)
+                                    Text(videoSequenceStatus, style = MaterialTheme.typography.bodySmall)
+                                    if (sequenceCoordinator == null) {
+                                        Text("پس از بارگذاری بسته مدل پژوهشی محلی، همین ویدئو به‌طور خودکار تحلیل می‌شود.")
+                                    }
+                                }
                             }
                         }
                         asset.isDicom -> key(asset.uri) {
