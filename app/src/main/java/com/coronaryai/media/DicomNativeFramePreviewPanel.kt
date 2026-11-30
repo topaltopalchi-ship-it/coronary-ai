@@ -38,8 +38,8 @@ private data class DicomFramePreview(val frameIndex: Int, val bitmap: Bitmap)
 fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFrame>) -> Unit = {}) {
     val context = LocalContext.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
-    val worker = remember { Executors.newSingleThreadExecutor() }
-    val active = remember { AtomicBoolean(true) }
+    val worker = remember(uri) { Executors.newSingleThreadExecutor() }
+    val active = remember(uri) { AtomicBoolean(true) }
     var loading by remember(uri) { mutableStateOf(false) }
     var status by remember(uri) { mutableStateOf<String?>(null) }
     var previews by remember(uri) { mutableStateOf<List<DicomFramePreview>>(emptyList()) }
