@@ -32,9 +32,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Local-only preview bridge: bounded metadata parse -> native Pixel Data reader -> display bitmaps.
  * This is a technical decode preview, not coronary segmentation, QCA, or clinical interpretation.
  */
-@Composable
 private data class DicomFramePreview(val frameIndex: Int, val bitmap: Bitmap)
 
+@Composable
 fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFrame>) -> Unit = {}) {
     val context = LocalContext.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
@@ -53,7 +53,7 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFram
         }
     }
     DisposableEffect(previews) {
-        onDispose { previews.forEach { if (!it.isRecycled) it.recycle() } }
+        onDispose { previews.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() } }
     }
 
     ElevatedCard {
