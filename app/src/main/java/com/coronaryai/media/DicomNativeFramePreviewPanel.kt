@@ -78,8 +78,13 @@ fun DicomNativeFramePreviewPanel(uri: Uri) {
                                     val remaining = DicomPart10Inspector.MAX_HEADER_BYTES - headerOutput.size()
                                     val count = input.read(buffer, 0, minOf(buffer.size, remaining))
                                     if (count < 0) break
-                                    if (count == 0) continue
-                                    headerOutput.write(buffer, 0, count)
+                                    if (count == 0) {
+                                        val single = input.read()
+                                        if (single < 0) break
+                                        headerOutput.write(single)
+                                    } else {
+                                        headerOutput.write(buffer, 0, count)
+                                    }
                                 }
                             } ?: throw IllegalStateException("فایل محلی قابل خواندن نیست.")
 
@@ -152,7 +157,11 @@ fun DicomNativeFramePreviewPanel(uri: Uri) {
 }
 
 private fun DicomNativeFrameReader.Frame.toDisplayBitmap(): Bitmap {
-    val pixelCount = rows * columns
+    val pixelCountLong = rows.toLong() * columns.toLong()
+    require(pixelCountLong in 1L..4_000_000L) {
+        "Frame is too large for a bounded on-device preview."
+    }
+    val pixelCount = pixelCountLong.toInt()
     val output = IntArray(pixelCount)
     val mask = (1 shl bitsStored) - 1
     val signedOffset = 1 shl (bitsStored - 1)
