@@ -59,8 +59,30 @@ class OfflineSequenceAnalysisCoordinator(
     private val qualityAssessor: FrameQualityAssessor = FrameQualityAssessor(),
     private val maxFramesForInference: Int = 12
 ) : AutoCloseable {
-    private val lifecycleLock = ReentrantLock()
+    private val lifecycleLock = Any()
+    private val analysisLock = ReentrantLock()
     private var closed = false
+    private var activeAnalyses = 0
+    private var delegateClosed = false
+
+    private fun beginAnalysis() {
+        synchronized(lifecycleLock) {
+            check(!closed) { "Sequence analysis coordinator is closed." }
+            activeAnalyses += 1
+        }
+    }
+
+    private fun finishAnalysis() {
+        val closeDelegate = synchronized(lifecycleLock) {
+            check(activeAnalyses > 0) { "No active analysis to finish." }
+            activeAnalyses -= 1
+            if (closed && activeAnalyses == 0 && !delegateClosed) {
+                delegateClosed = true
+                true
+            } else false
+        }
+        if (closeDelegate) frameCoordinator.close()
+    }
 
     init {
         require(maxFramesForInference > 0)
@@ -69,8 +91,10 @@ class OfflineSequenceAnalysisCoordinator(
     fun analyze(
         frames: List<SequenceFrameInput>,
         cancellationCheck: () -> Unit = {}
-    ): SequenceAnalysisResult = lifecycleLock.withLock {
-        check(!closed) { "Sequence analysis coordinator is closed." }
+    ): SequenceAnalysisResult {
+        beginAnalysis()
+        try {
+            return analysisLock.withLock {
         cancellationCheck()
         require(frames.isNotEmpty()) { "At least one frame is required" }
         require(frames.all { !it.bitmap.isRecycled }) { "A source frame has been recycled" }
@@ -127,6 +151,10 @@ class OfflineSequenceAnalysisCoordinator(
             temporalSummary = summarizeTemporal(qualityResults.filter { it.usableForReview }, qualityResults.size),
             multiViewReadiness = assessMultiViewReadiness(qualityResults.filter { it.usableForReview })
         )
+            }
+        } finally {
+            finishAnalysis()
+        }
     }
 
     private fun summarizeTemporal(
@@ -218,11 +246,15 @@ class OfflineSequenceAnalysisCoordinator(
     private fun normalizeAngle(angle: Double): Double = ((angle % 360.0) + 360.0) % 360.0
 
     override fun close() {
-        lifecycleLock.withLock {
+        val closeDelegate = synchronized(lifecycleLock) {
             if (closed) return
             closed = true
-            frameCoordinator.close()
+            if (activeAnalyses == 0 && !delegateClosed) {
+                delegateClosed = true
+                true
+            } else false
         }
+        if (closeDelegate) frameCoordinator.close()
     }
 }
 
