@@ -4,12 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,8 +34,8 @@ private fun resultPixelDataSummary(
 fun DicomMetadataReviewPanel(uri: android.net.Uri) {
     val context = LocalContext.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
-    val worker = remember { Executors.newSingleThreadExecutor() }
-    val active = remember { AtomicBoolean(true) }
+    val worker = remember(uri) { Executors.newSingleThreadExecutor() }
+    val active = remember(uri) { AtomicBoolean(true) }
     var loading by remember(uri) { mutableStateOf(false) }
     var result by remember(uri) { mutableStateOf<String?>(null) }
 
@@ -57,11 +57,9 @@ fun DicomMetadataReviewPanel(uri: android.net.Uri) {
                 "متادیتای ابتدایی فایل تا سقف ۱ مگابایت بررسی می‌شود. در حال حاضر فقط بخشی از متادیتای Explicit VR Little Endian خوانده می‌شود؛ Pixel Data و فریم‌های تصویری رمزگشایی نمی‌شوند.",
                 style = MaterialTheme.typography.bodySmall
             )
-            Button(
-                enabled = !loading,
-                onClick = {
+            LaunchedEffect(uri) {
                     loading = true
-                    result = "در حال بررسی سربرگ محلی..."
+                    result = "در حال بررسی خودکار سربرگ محلی..."
                     worker.execute {
                         val inspected = try {
                             val output = ByteArrayOutputStream()
@@ -125,8 +123,7 @@ fun DicomMetadataReviewPanel(uri: android.net.Uri) {
                             }
                         }
                     }
-                }
-            ) { Text("بررسی سربرگ فایل") }
+            }
             result?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium)
             }
