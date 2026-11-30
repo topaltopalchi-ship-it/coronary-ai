@@ -5,9 +5,9 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class DicomGrayscaleTransformTest {
-    private fun meta(c:List<Double> = emptyList(), w:List<Double> = emptyList(), slope:Double=1.0, intercept:Double=0.0, fn:String="LINEAR", lut:Boolean=false)=
+    private fun meta(c:List<Double> = emptyList(), w:List<Double> = emptyList(), slope:Double=1.0, intercept:Double=0.0, fn:String="LINEAR", lut:Boolean=false, modalityLut:Boolean=false)=
         DicomCineMetadata("1.2.840.10008.1.2.1",1,1,1,1,"MONOCHROME2",8,8,0,null,emptyList(),emptyList(),null,null,null,null,null,
-            windowCenters=c,windowWidths=w,rescaleSlope=slope,rescaleIntercept=intercept,voiLutFunction=fn,voiLutSequencePresent=lut)
+            windowCenters=c,windowWidths=w,rescaleSlope=slope,rescaleIntercept=intercept,voiLutFunction=fn,voiLutSequencePresent=lut,modalityLutSequencePresent=modalityLut)
 
     @Test fun linearWindowUsesDICOMThresholds() {
         val m=meta(listOf(128.0),listOf(256.0))
@@ -30,5 +30,6 @@ class DicomGrayscaleTransformTest {
     @Test fun rejectsIncompleteWindowAndUnimplementedLutSequence() {
         assertThrows(IllegalArgumentException::class.java) { DicomGrayscaleTransform.toGray(1,0,255,meta(listOf(1.0)),false) }
         assertThrows(IllegalArgumentException::class.java) { DicomGrayscaleTransform.toGray(1,0,255,meta(lut=true),false) }
+        assertThrows(IllegalArgumentException::class.java) { DicomGrayscaleTransform.toGray(1,0,255,meta(modalityLut=true),false) }
     }
 }

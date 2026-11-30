@@ -87,6 +87,7 @@ object DicomXaStreamMetadataReader {
             var rescaleSlope = 1.0
             var voiLutFunction = "LINEAR"
             var voiLutSequencePresent = false
+            var modalityLutSequencePresent = false
 
             while (true) {
                 ensureBound(stream)
@@ -112,14 +113,15 @@ object DicomXaStreamMetadataReader {
                         primaryAngle, secondaryAngle, acquisitionDateTime,
                         windowCenters = windowCenters, windowWidths = windowWidths,
                         rescaleIntercept = rescaleIntercept, rescaleSlope = rescaleSlope,
-                        voiLutFunction = voiLutFunction, voiLutSequencePresent = voiLutSequencePresent
+                        voiLutFunction = voiLutFunction, voiLutSequencePresent = voiLutSequencePresent,
+                        modalityLutSequencePresent = modalityLutSequencePresent
                     )
                     return Result(metadata, true, true, metadata.validate().warnings, location)
                 }
 
-                if (group == 0x0028 && element == 0x3010) {
-                    require(header.vr == "SQ") { "VOI LUT Sequence has an unexpected VR." }
-                    voiLutSequencePresent = true
+                if (group == 0x0028 && element in setOf(0x3000, 0x3010)) {
+                    require(header.vr == "SQ") { "LUT Sequence has an unexpected VR." }
+                    if (element == 0x3000) modalityLutSequencePresent = true else voiLutSequencePresent = true
                     if (header.length == 0xffffffffL) skipUndefinedSequence(stream) else stream.skipFully(header.length)
                     continue
                 }

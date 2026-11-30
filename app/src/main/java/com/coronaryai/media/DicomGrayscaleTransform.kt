@@ -5,6 +5,7 @@ import kotlin.math.roundToInt
 /** Bounded modality/VOI mapping for technical preview; not diagnostic display. */
 internal object DicomGrayscaleTransform {
     fun toGray(sample: Int, minimumStored: Int, maximumStored: Int, metadata: DicomCineMetadata, monochrome1: Boolean): Int {
+        require(!metadata.modalityLutSequencePresent) { "Modality LUT Sequence is not yet supported." }
         require(!metadata.voiLutSequencePresent) { "VOI LUT Sequence is not yet supported." }
         val value = sample.toDouble() * metadata.rescaleSlope + metadata.rescaleIntercept
         require(value.isFinite()) { "Modality transform is not finite." }

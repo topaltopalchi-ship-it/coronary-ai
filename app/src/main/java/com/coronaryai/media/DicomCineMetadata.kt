@@ -31,7 +31,8 @@ data class DicomCineMetadata(
     val rescaleIntercept: Double = 0.0,
     val rescaleSlope: Double = 1.0,
     val voiLutFunction: String = "LINEAR",
-    val voiLutSequencePresent: Boolean = false
+    val voiLutSequencePresent: Boolean = false,
+    val modalityLutSequencePresent: Boolean = false
 ) {
     /**
      * Returns the source-relative timestamp for a zero-based Cine frame index.

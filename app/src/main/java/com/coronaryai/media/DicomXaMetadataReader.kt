@@ -62,6 +62,7 @@ object DicomXaMetadataReader {
         var rescaleSlope = 1.0
         var voiLutFunction = "LINEAR"
         var voiLutSequencePresent = false
+        var modalityLutSequencePresent = false
         val warnings = mutableListOf<String>()
 
         while (offset < scanEnd) {
@@ -92,7 +93,7 @@ object DicomXaMetadataReader {
                     frameTimeVector, frameIncrementPointer, pixelSpacingRow, pixelSpacingColumn,
                     primaryAngle, secondaryAngle, acquisitionDateTime, warnings,
                     windowCenters, windowWidths, rescaleIntercept, rescaleSlope,
-                    voiLutFunction, voiLutSequencePresent
+                    voiLutFunction, voiLutSequencePresent, modalityLutSequencePresent
                 )
                 return Result(
                     metadata, true, true, metadata.validate().warnings, location
@@ -115,9 +116,9 @@ object DicomXaMetadataReader {
                 length = u16(bytes, offset + 6).toLong()
             }
 
-            if (group == 0x0028 && element == 0x3010) {
-                if (vr != "SQ") return failure("VOI LUT Sequence has an unexpected VR.", warnings)
-                voiLutSequencePresent = true
+            if (group == 0x0028 && element in setOf(0x3000, 0x3010)) {
+                if (vr != "SQ") return failure("LUT Sequence has an unexpected VR.", warnings)
+                if (element == 0x3000) modalityLutSequencePresent = true else voiLutSequencePresent = true
                 if (length == 0xffffffffL) {
                     val sequenceEnd = skipUndefinedLengthSequence(bytes, offset + headerSize, scanEnd)
                         ?: return failure("VOI LUT Sequence is incomplete or invalid.", warnings)
@@ -264,13 +265,13 @@ object DicomXaMetadataReader {
         primaryAngle: Double?, secondaryAngle: Double?, acquisitionDateTime: String?,
         warnings: List<String>, windowCenters: List<Double>, windowWidths: List<Double>,
         rescaleIntercept: Double, rescaleSlope: Double, voiLutFunction: String,
-        voiLutSequencePresent: Boolean
+        voiLutSequencePresent: Boolean, modalityLutSequencePresent: Boolean
     ) = DicomCineMetadata(
         transferSyntaxUid, numberOfFrames, rows, columns, samplesPerPixel, photometric,
         bitsAllocated, bitsStored, pixelRepresentation, frameTime, frameTimeVector,
         frameIncrementPointer, pixelSpacingRow, pixelSpacingColumn, primaryAngle,
         secondaryAngle, acquisitionDateTime, warnings, windowCenters, windowWidths,
-        rescaleIntercept, rescaleSlope, voiLutFunction, voiLutSequencePresent
+        rescaleIntercept, rescaleSlope, voiLutFunction, voiLutSequencePresent, modalityLutSequencePresent
     )
 
     private fun failure(message: String, warnings: List<String> = emptyList()) =
