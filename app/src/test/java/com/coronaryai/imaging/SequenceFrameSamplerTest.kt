@@ -5,8 +5,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SequenceFrameSamplerTest {
-    private fun frame(index: Long, score: Int, usable: Boolean = true) = FrameQualityResult(
-        provenance = FrameProvenance("sequence-a", index, index * 100L, "TEST", 640, 480, 0),
+    private fun frame(
+        index: Long,
+        score: Int,
+        usable: Boolean = true,
+        view: String = "TEST"
+    ) = FrameQualityResult(
+        provenance = FrameProvenance(
+            "sequence-a", index, index * 100L, "TEST", 640, 480, 0, view
+        ),
         meanLuminance = 0.5,
         luminanceStdDev = 0.1,
         laplacianVariance = 0.01,
@@ -38,6 +45,20 @@ class SequenceFrameSamplerTest {
 
     @Test fun keepsAllEligibleFramesWhenUnderLimit() {
         val selected = SequenceFrameSampler.select(listOf(frame(0, 20), frame(1, 30)), 5)
+        assertEquals(2, selected.size)
+    }
+
+    @Test fun reservesRepresentationForEachViewWhenBudgetAllows() {
+        val input = listOf(
+            frame(0, 90, view = "LAO"),
+            frame(1, 70, view = "LAO"),
+            frame(2, 80, view = "RAO"),
+            frame(3, 60, view = "RAO")
+        )
+        val selected = SequenceFrameSampler.select(input, 2)
+        assertEquals(setOf("LAO", "RAO"), selected.map {
+            it.provenance.viewIdentifier
+        }.toSet())
         assertEquals(2, selected.size)
     }
 
