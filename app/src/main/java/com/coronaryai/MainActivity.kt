@@ -18,6 +18,7 @@ import com.coronaryai.camera.CapturedFrame
 import com.coronaryai.imaging.ImageQualityReviewPanel
 import com.coronaryai.imaging.PerspectiveCorrectionPanel
 import com.coronaryai.media.LocalMediaAsset
+import com.coronaryai.media.LocalImageReviewPanel
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.VideoFrameReviewPanel
 import java.io.File
@@ -112,10 +113,20 @@ private fun CoronaryAiApp() {
                         "فایل انتخاب‌شده: ${asset.displayName}",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    if (asset.isVideo) {
-                        key(asset.uri) {
+                    when {
+                        asset.isVideo -> key(asset.uri) {
                             VideoFrameReviewPanel(uri = asset.uri) { selectedFrame ->
                                 latestCapturedFrame = selectedFrame
+                            }
+                        }
+                        asset.isDicom -> Text(
+                            "فایل DICOM شناسایی شد، اما رمزگشایی پیکسل‌های DICOM و Cine در این نسخه هنوز پیاده‌سازی نشده است؛ فایل به‌عنوان تصویر عادی باز نمی‌شود.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        else -> key(asset.uri) {
+                            LocalImageReviewPanel(uri = asset.uri) { selectedFrame ->
+                                latestCapturedFrame = selectedFrame.copy(quantitativeMeasurementAllowed = false)
                             }
                         }
                     }
