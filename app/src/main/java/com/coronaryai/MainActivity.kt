@@ -82,6 +82,7 @@ private fun CoronaryAiApp() {
             frameAnalysisStatus = "فریم به‌صورت خودکار برای تحلیل فنی محلی ارسال شد..."
             try {
                 val result = withContext(Dispatchers.Default) {
+                    val analysisContext = currentCoroutineContext()
                     coordinator.analyze(
                         listOf(
                             SequenceFrameInput(
@@ -100,7 +101,8 @@ private fun CoronaryAiApp() {
                                     rotationDegrees = frame.rotationDegrees
                                 )
                             )
-                        )
+                        ),
+                        cancellationCheck = { analysisContext.ensureActive() }
                     )
                 }
                 val inference = result.analyzedFrames.firstOrNull()?.analysis?.inference
