@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import com.coronaryai.camera.CameraCapturePanel
 import com.coronaryai.camera.CapturedFrame
 import com.coronaryai.imaging.ImageQualityReviewPanel
-import com.coronaryai.imaging.PerspectiveCorrectionPanel
 import com.coronaryai.imaging.LocalModelPackageInstallPanel
 import com.coronaryai.imaging.FrameProvenance
 import com.coronaryai.imaging.OfflineFrameAnalysisCoordinator
@@ -57,8 +56,6 @@ private fun CoronaryAiApp() {
         var isFrameAnalyzing by remember { mutableStateOf(false) }
         var isVideoSequenceAnalyzing by remember { mutableStateOf(false) }
         var videoSequenceStatus by remember { mutableStateOf("پس از بارگذاری مدل پژوهشی، تحلیل چندفریمی ویدئوی رمزگذاری‌شده فعال می‌شود.") }
-        var acquisitionViewId by remember { mutableStateOf("view-1") }
-        var acquisitionAngleText by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
 
         DisposableEffect(sequenceCoordinator) {
@@ -97,31 +94,6 @@ private fun CoronaryAiApp() {
                             "تصویر دوربین از مانیتور، ویدئوی اصلی DICOM دستگاه نیست. به‌علت پرسپکتیو، بزرگ‌نمایی و نبود مقیاس معتبر، اندازه‌گیری میلی‌متری و درصد تنگی از این ورودی غیرفعال است.",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-
-                ElevatedCard {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("مشخصات نمای تصویربرداری", style = MaterialTheme.typography.titleMedium)
-                        OutlinedTextField(
-                            value = acquisitionViewId,
-                            onValueChange = { acquisitionViewId = it.take(40) },
-                            label = { Text("شناسه نما (مثلاً LAO-CRA)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = acquisitionAngleText,
-                            onValueChange = { acquisitionAngleText = it.take(16) },
-                            label = { Text("زاویه C-arm بر حسب درجه (اختیاری)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            "زاویه باید از تنظیم واقعی دستگاه ثبت شود؛ مقدار حدسی وارد نکنید. این اطلاعات فقط برای مرتب‌سازی پژوهشی نماهاست و کالیبراسیون هندسی ایجاد نمی‌کند.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -177,8 +149,8 @@ private fun CoronaryAiApp() {
                                             encryptedFile = video,
                                             sourceId = video.name,
                                             coordinator = coordinator,
-                                            viewIdentifier = acquisitionViewId.trim().ifBlank { "unspecified" },
-                                            acquisitionAngleDegrees = acquisitionAngleText.toDoubleOrNull()?.takeIf { it.isFinite() },
+                                            viewIdentifier = "unspecified",
+                                            acquisitionAngleDegrees = null,
                                             maxFrames = 12
                                         )
                                     }
@@ -281,9 +253,8 @@ private fun CoronaryAiApp() {
                                                             ?: frame.timestampNanos / 1_000_000L,
                                                         sourceKind = frame.sourceKind,
                                                         viewIdentifier = frame.sourceViewIdentifier
-                                                            ?: acquisitionViewId.trim().ifBlank { "unspecified" },
-                                                        acquisitionAngleDegrees = frame.sourcePrimaryAngleDegrees
-                                                            ?: acquisitionAngleText.toDoubleOrNull()?.takeIf { it.isFinite() },
+                                                            ?: "unspecified",
+                                                        acquisitionAngleDegrees = frame.sourcePrimaryAngleDegrees,
                                                         acquisitionSecondaryAngleDegrees = frame.sourceSecondaryAngleDegrees,
                                                         originalWidth = frame.width,
                                                         originalHeight = frame.height,
@@ -314,19 +285,6 @@ private fun CoronaryAiApp() {
                         Text(if (isFrameAnalyzing) "در حال تحلیل..." else "اجرای تحلیل فنی با مدل آفلاین")
                     }
                     Text(frameAnalysisStatus, style = MaterialTheme.typography.bodySmall)
-                    PerspectiveCorrectionPanel(
-                        bitmap = frame.bitmap,
-                        onCorrected = { corrected ->
-                            latestCapturedFrame = frame.copy(
-                                id = frame.id.substringBefore("-perspective-corrected") + "-perspective-corrected",
-                                width = corrected.width,
-                                height = corrected.height,
-                                rotationDegrees = 0,
-                                bitmap = corrected,
-                                quantitativeMeasurementAllowed = false
-                            )
-                        }
-                    )
                 }
 
                 ElevatedCard {
