@@ -1,0 +1,99 @@
+package com.coronaryai.media
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+
+class DicomXaMetadataReaderTest {
+    @Test
+    fun readsSelectedMultiFrameXaMetadataAndStopsBeforePixelData() {
+        val bytes = dataset(
+            element(0x0028, 0x0008, "IS", "3"),
+            element(0x0028, 0x0010, "US", us(512)),
+            element(0x0028, 0x0011, "US", us(512)),
+            element(0x0028, 0x0002, "US", us(1)),
+            element(0x0028, 0x0004, "CS", "MONOCHROME2"),
+            element(0x0028, 0x0100, "US", us(16)),
+            element(0x0028, 0x0101, "US", us(12)),
+            element(0x0028, 0x0103, "US", us(0)),
+            element(0x0018, 0x1063, "DS", "33.3"),
+            element(0x0018, 0x1065, "DS", "0\\33.3\\33.3"),
+            element(0x0028, 0x0030, "DS", "0.2\\0.2"),
+            element(0x0018, 0x1510, "DS", "25.0"),
+            element(0x0018, 0x1511, "DS", "-10.0"),
+            element(0x7fe0, 0x0010, "OW", byteArrayOf(1, 2, 3, 4))
+        )
+        val result = DicomXaMetadataReader.read(bytes, 0, "1.2.840.10008.1.2.1")
+        assertTrue(result.supported)
+        assertTrue(result.stoppedAtPixelData)
+        val metadata = result.metadata
+        assertNotNull(metadata)
+        assertEquals(3, metadata!!.numberOfFrames)
+        assertEquals(512, metadata.rows)
+        assertEquals(512, metadata.columns)
+        assertEquals(listOf(0.0, 33.3, 33.3), metadata.frameTimeVectorMs)
+        assertEquals(0.2, metadata.pixelSpacingRowMm!!, 0.0001)
+        assertEquals(25.0, metadata.primaryAngleDegrees!!, 0.0001)
+    }
+
+    @Test
+    fun rejectsUnsupportedTransferSyntax() {
+        val result = DicomXaMetadataReader.read(byteArrayOf(), 0, "1.2.840.10008.1.2.4.90")
+        assertFalse(result.supported)
+        assertFalse(result.stoppedAtPixelData)
+    }
+
+    @Test
+    fun rejectsUndefinedLengthSequenceInsteadOfGuessingItsBoundary() {
+        val bytes = elementHeader(0x0008, 0x1111, "SQ", 0xffffffffL)
+        val result = DicomXaMetadataReader.read(bytes, 0, "1.2.840.10008.1.2.1")
+        assertFalse(result.supported)
+        assertTrue(result.warnings.any { it.contains("طول نامعین") })
+    }
+
+    private fun dataset(vararg elements: ByteArray): ByteArray =
+        ByteArrayOutputStream().apply { elements.forEach { write(it) } }.toByteArray()
+
+    private fun element(group: Int, element: Int, vr: String, value: String): ByteArray {
+        var data = value.toByteArray(Charsets.US_ASCII)
+        if (data.size % 2 != 0) data += if (vr == "UI") 0.toByte() else ' '.code.toByte()
+        return element(group, element, vr, data)
+    }
+
+    private fun element(group: Int, element: Int, vr: String, value: ByteArray): ByteArray {
+        val header = elementHeader(group, element, vr, value.size.toLong())
+        return header + value
+    }
+
+    private fun elementHeader(group: Int, element: Int, vr: String, length: Long): ByteArray {
+        val longVr = vr in setOf("OB", "OD", "OF", "OL", "OV", "OW", "SQ", "UC", "UR", "UT", "UN")
+        val header = ByteArray(if (longVr) 12 else 8)
+        put16(header, 0, group)
+        put16(header, 2, element)
+        header[4] = vr[0].code.toByte()
+        header[5] = vr[1].code.toByte()
+        if (longVr) {
+            put32(header, 8, length)
+        } else {
+            put16(header, 6, length.toInt())
+        }
+        return header
+    }
+
+    private fun us(value: Int): ByteArray = byteArrayOf(
+        (value and 0xff).toByte(), ((value ushr 8) and 0xff).toByte()
+    )
+
+    private fun put16(bytes: ByteArray, offset: Int, value: Int) {
+        bytes[offset] = (value and 0xff).toByte()
+        bytes[offset + 1] = ((value ushr 8) and 0xff).toByte()
+    }
+
+    private fun put32(bytes: ByteArray, offset: Int, value: Long) {
+        put16(bytes, offset, value.toInt() and 0xffff)
+        put16(bytes, offset + 2, (value ushr 16).toInt() and 0xffff)
+    }
+}
