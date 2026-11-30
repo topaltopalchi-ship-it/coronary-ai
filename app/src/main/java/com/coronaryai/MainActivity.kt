@@ -179,7 +179,7 @@ private fun CoronaryAiApp() {
                 } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                    frameAnalysisStatus = "تحلیل خودکار DICOM انجام نشد: " + (failure.message ?: "خطای نامشخص")
+                    if (generation == analysisGeneration) frameAnalysisStatus = "تحلیل خودکار DICOM انجام نشد: " + (failure.message ?: "خطای نامشخص")
                 } finally {
                     lease.close()
                     if (latestImportedDicomFrames === batch) latestImportedDicomFrames = null
@@ -235,7 +235,7 @@ private fun CoronaryAiApp() {
                 } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                    videoSequenceStatus = "تحلیل خودکار ویدئو انجام نشد: " + (failure.message ?: "خطای نامشخص")
+                    if (generation == analysisGeneration) videoSequenceStatus = "تحلیل خودکار ویدئو انجام نشد: " + (failure.message ?: "خطای نامشخص")
                 } finally {
                     if (generation == analysisGeneration) isVideoSequenceAnalyzing = false
                     // A replaced recording is deleted only after its analysis coroutine exits.
