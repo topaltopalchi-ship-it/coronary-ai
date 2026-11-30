@@ -1,0 +1,82 @@
+package com.coronaryai.syntax
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class SyntaxScoreIInputTest {
+    private fun lesion(
+        stenosis: Int = 75,
+        diameter: Double = 2.5,
+        cto: SyntaxCtoFeatures? = null
+    ) = SyntaxLesionInput(
+        lesionId = "L1",
+        segmentCodes = setOf("6"),
+        stenosisPercent = stenosis,
+        referenceVesselDiameterMm = diameter,
+        chronicTotalOcclusion = cto
+    )
+
+    @Test
+    fun acceptsEligibleNonOcclusiveLesionAndExplicitReview() {
+        val input = SyntaxScoreIInput(
+            dominance = SyntaxCoronaryDominance.RIGHT,
+            leftAndRightSystemsReviewed = true,
+            lesionGroupingConfirmed = true,
+            lesions = listOf(lesion())
+        )
+        assertEquals(1, input.lesions.size)
+    }
+
+    @Test
+    fun rejectsVesselBelowMinimumReferenceDiameter() {
+        assertThrows(IllegalArgumentException::class.java) {
+            lesion(diameter = 1.49)
+        }
+    }
+
+    @Test
+    fun rejectsStenosisBelowFiftyPercent() {
+        assertThrows(IllegalArgumentException::class.java) {
+            lesion(stenosis = 49)
+        }
+    }
+
+    @Test
+    fun requiresCtoMetadataForTotalOcclusion() {
+        assertThrows(IllegalArgumentException::class.java) {
+            lesion(stenosis = 100)
+        }
+    }
+
+    @Test
+    fun acceptsTotalOcclusionWithExplicitCtoFeatures() {
+        val cto = SyntaxCtoFeatures(
+            age = SyntaxCtoAge.UNKNOWN,
+            bluntStump = true,
+            bridgingCollaterals = false,
+            nonVisibleDistalSegments = 1,
+            sideBranchPattern = SyntaxCtoSideBranchPattern.ONLY_BELOW_1_5_MM
+        )
+        assertEquals(100, lesion(stenosis = 100, cto = cto).stenosisPercent)
+    }
+
+    @Test
+    fun rejectsUnsupportedMedinaPattern() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxBifurcationFeatures("0,0,0", angleBelow70Degrees = false)
+        }
+    }
+
+    @Test
+    fun requiresBothCoronarySystemsReviewed() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreIInput(
+                dominance = SyntaxCoronaryDominance.LEFT,
+                leftAndRightSystemsReviewed = false,
+                lesionGroupingConfirmed = true,
+                lesions = listOf(lesion())
+            )
+        }
+    }
+}
