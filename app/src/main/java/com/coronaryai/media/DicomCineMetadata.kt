@@ -42,8 +42,10 @@ data class DicomCineMetadata(
         if (pixelRepresentation != null && pixelRepresentation !in 0..1) {
             issues += "Pixel Representation must be 0 or 1."
         }
-        if (frameTimeMs != null && (!frameTimeMs.isFinite() || frameTimeMs <= 0.0)) {
-            issues += "Frame Time must be a finite positive value."
+        if (frameTimeMs != null &&
+            (!frameTimeMs.isFinite() || frameTimeMs < 0.0 || (numberOfFrames > 1 && frameTimeMs == 0.0))
+        ) {
+            issues += "Frame Time must be non-negative and non-zero for multi-frame data."
         }
         if (frameTimeVectorMs.isNotEmpty()) {
             if (frameTimeVectorMs.size != numberOfFrames) {
@@ -51,6 +53,9 @@ data class DicomCineMetadata(
             }
             if (frameTimeVectorMs.any { !it.isFinite() || it < 0.0 }) {
                 issues += "Frame Time Vector contains an invalid interval."
+            }
+            if (frameTimeVectorMs.firstOrNull() != 0.0) {
+                issues += "The first Frame Time Vector value must be zero."
             }
         }
         if ((pixelSpacingRowMm == null) != (pixelSpacingColumnMm == null)) {
