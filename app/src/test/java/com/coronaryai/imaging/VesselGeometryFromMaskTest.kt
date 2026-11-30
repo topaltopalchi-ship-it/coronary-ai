@@ -38,14 +38,14 @@ class VesselGeometryFromMaskTest {
             skeleton = graph.graph,
             calibration = calibration,
             referenceCenterlineIndices = listOf(2, 3),
-            lesionCenterlineIndices = listOf(path.size / 2)
+            lesionCenterlineIndices = listOf(path.size / 2, path.size / 2 + 1)
         )
         assertTrue(result is VesselGeometryFromMaskResult.Measured)
         val geometry = (result as VesselGeometryFromMaskResult.Measured).geometry
         assertEquals(0.65, geometry.referenceDiameterMillimeters, 0.11)
         assertEquals(0.65, geometry.minimumLumenDiameterMillimeters, 0.11)
         assertEquals(0.0, geometry.diameterStenosisPercent, 1e-6)
-        assertTrue(geometry.lesionLengthMillimeters > 0.0)
+        assertEquals(0.1, geometry.lesionLengthMillimeters, 0.11)
         assertTrue(geometry.researchOnly)
     }
 
@@ -55,7 +55,7 @@ class VesselGeometryFromMaskTest {
         val result = VesselGeometryFromMask.calculate(
             mask, graph.graph, calibration,
             referenceCenterlineIndices = listOf(2, 3),
-            lesionCenterlineIndices = listOf(3)
+            lesionCenterlineIndices = listOf(3, 4)
         )
         assertTrue(result is VesselGeometryFromMaskResult.Rejected)
     }
@@ -66,7 +66,7 @@ class VesselGeometryFromMaskTest {
         val result = VesselGeometryFromMask.calculate(
             mask, graph.graph, calibration,
             referenceCenterlineIndices = listOf(2),
-            lesionCenterlineIndices = listOf(3)
+            lesionCenterlineIndices = listOf(3, 4)
         )
         assertTrue(result is VesselGeometryFromMaskResult.Rejected)
     }
