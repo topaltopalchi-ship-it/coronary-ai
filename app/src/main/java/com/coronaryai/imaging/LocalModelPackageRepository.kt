@@ -30,6 +30,9 @@ object LocalModelPackageRepository {
                 ?: throw IllegalArgumentException("Invalid installed package directory.")
             require(directory.parentFile == root) { "Invalid installed package location." }
             val manifestFile = File(directory, "manifest.json")
+            require(manifestFile.canonicalFile.parentFile == directory) {
+                "Installed model manifest must remain inside its package directory."
+            }
             require(manifestFile.isFile && manifestFile.length() in 1..LocalModelPackageManifestReader.MAX_MANIFEST_BYTES.toLong()) {
                 "Installed model manifest is missing or oversized."
             }
