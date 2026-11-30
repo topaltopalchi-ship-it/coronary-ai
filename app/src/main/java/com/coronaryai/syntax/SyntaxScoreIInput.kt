@@ -19,9 +19,28 @@ data class SyntaxCtoFeatures(
     init { require(nonVisibleDistalSegments >= 0) }
 }
 
+enum class SyntaxBifurcationJunction(val segmentCodes: Set<String>) {
+    LM_LAD_LCX(setOf("5", "6", "11")),
+    LAD_PROX_MID_D1(setOf("6", "7", "9")),
+    LAD_MID_APICAL_D2(setOf("7", "8", "10")),
+    LCX_PROX_DISTAL_OM(setOf("11", "13", "12a")),
+    LCX_DISTAL_LPL(setOf("13", "14", "14a")),
+    RCA_DISTAL_PDA_PL(setOf("3", "4", "16")),
+    LCX_LEFT_DOM_PDA(setOf("13", "14", "15"))
+}
+
+enum class SyntaxTrifurcationJunction(val segmentCodes: Set<String>) {
+    RCA_PDA_PL(setOf("3", "4", "16", "16a")),
+    LM_LAD_LCX_INTERMEDIATE(setOf("5", "6", "11", "12")),
+    LCX_OM_DISTAL(setOf("11", "12a", "12b", "13")),
+    LAD_PROX_MID_D1_D1A(setOf("6", "7", "9", "9a")),
+    LAD_MID_APICAL_D2_D2A(setOf("7", "8", "10", "10a"))
+}
+
 data class SyntaxBifurcationFeatures(
     val medina: String,
-    val angleBelow70Degrees: Boolean
+    val angleBelow70Degrees: Boolean,
+    val junction: SyntaxBifurcationJunction
 ) {
     init {
         require(medina in setOf("1,0,0", "0,1,0", "1,1,0", "1,1,1", "0,0,1", "1,0,1", "0,1,1")) {
@@ -55,7 +74,9 @@ data class SyntaxLesionInput(
     val lesionLengthMm: Double? = null,
     val bifurcation: SyntaxBifurcationFeatures? = null,
     val trifurcationDiseasedSegmentCount: Int? = null,
+    val trifurcationJunction: SyntaxTrifurcationJunction? = null,
     val aortoOstial: Boolean = false,
+    val doubleOstium: Boolean = false,
     val severeProximalTortuosity: Boolean = false,
     val heavyCalcification: Boolean = false,
     val thrombus: Boolean = false,
@@ -69,6 +90,28 @@ data class SyntaxLesionInput(
         require(referenceVesselDiameterMm.isFinite() && referenceVesselDiameterMm >= 1.5)
         require(lesionLengthMm == null || (lesionLengthMm.isFinite() && lesionLengthMm > 0.0))
         require(trifurcationDiseasedSegmentCount == null || trifurcationDiseasedSegmentCount in 1..4)
+        require((trifurcationDiseasedSegmentCount == null) == (trifurcationJunction == null)) {
+            "A trifurcation score requires its recognised anatomical junction"
+        }
+        if (trifurcationJunction != null) {
+            require(segmentCodes.count { it in trifurcationJunction.segmentCodes } ==
+                trifurcationDiseasedSegmentCount) {
+                "Trifurcation count must match diseased segments at the selected junction"
+            }
+        }
+        require(bifurcation == null || segmentCodes.any { it in bifurcation.junction.segmentCodes }) {
+            "Bifurcation lesion segments must involve the selected recognised junction"
+        }
+        require(!doubleOstium || aortoOstial) {
+            "Double-ostium flag is only meaningful for an aorto-ostial lesion"
+        }
+        if (aortoOstial) {
+            val allowedOstialSegments = if (doubleOstium) setOf("1", "5", "6", "11")
+                else setOf("1", "5")
+            require(segmentCodes.any { it in allowedOstialSegments }) {
+                "Aorto-ostial feature is only valid at recognised coronary origins"
+            }
+        }
         require(bifurcation == null || trifurcationDiseasedSegmentCount == null) {
             "A lesion cannot be scored as both bifurcation and trifurcation"
         }
@@ -91,6 +134,14 @@ data class SyntaxScoreIInput(
         require(lesionGroupingConfirmed) { "Lesion grouping must be specialist-confirmed" }
         require(lesions.isNotEmpty()) { "At least one eligible lesion is required" }
         require(lesions.map { it.lesionId }.distinct().size == lesions.size) { "Lesion IDs must be unique" }
+        require(lesions.none { it.bifurcation?.junction == SyntaxBifurcationJunction.LCX_LEFT_DOM_PDA } ||
+            dominance == SyntaxCoronaryDominance.LEFT) {
+            "The 13/14/15 bifurcation junction is specific to left dominance"
+        }
+        require(lesions.none { it.trifurcationJunction == SyntaxTrifurcationJunction.RCA_PDA_PL } ||
+            dominance == SyntaxCoronaryDominance.RIGHT) {
+            "The RCA/PDA/posterolateral trifurcation is not scored in left dominance"
+        }
         require(diffuseSmallVesselSegments.map { it.segmentCode }.distinct().size ==
             diffuseSmallVesselSegments.size) { "Diffuse/small-vessel segment codes must be unique" }
     }
