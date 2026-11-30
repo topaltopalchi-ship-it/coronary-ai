@@ -185,7 +185,9 @@ class SyntaxScoreIInputTest {
                     medina = "1,1,0",
                     angleBelow70Degrees = false,
                     junction = SyntaxBifurcationJunction.LAD_PROX_MID_D1,
-                    distanceFromBifurcationPointMm = 2.0
+                    distanceFromBifurcationPointMm = 2.0,
+                    distalMainVesselDiameterMm = 2.5,
+                    sideBranchDiameterMm = 2.0
                 )
             )
         }
