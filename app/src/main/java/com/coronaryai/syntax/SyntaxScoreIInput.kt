@@ -118,6 +118,8 @@ data class SyntaxLesionInput(
     val trifurcationBranchDiametersMm: List<Double> = emptyList(),
     val aortoOstial: Boolean = false,
     val doubleOstium: Boolean = false,
+    /** Specialist-measured distance from the coronary ostium, required when aorto-ostial is selected. */
+    val aortoOstialDistanceFromOriginMm: Double? = null,
     val severeProximalTortuosity: Boolean = false,
     val heavyCalcification: Boolean = false,
     val thrombus: Boolean = false,
@@ -167,10 +169,20 @@ data class SyntaxLesionInput(
             "Double-ostium flag is only meaningful for an aorto-ostial lesion"
         }
         if (aortoOstial) {
-            val allowedOstialSegments = if (doubleOstium) setOf("1", "5", "6", "11")
+            require(aortoOstialDistanceFromOriginMm != null &&
+                aortoOstialDistanceFromOriginMm.isFinite() &&
+                aortoOstialDistanceFromOriginMm in 0.0..3.0
+            ) {
+                "Aorto-ostial scoring requires a specialist-measured distance within 3 mm of the coronary origin"
+            }
+            val allowedOstialSegments = if (doubleOstium) setOf("6", "11")
                 else setOf("1", "5")
             require(segmentCodes.any { it in allowedOstialSegments }) {
-                "Aorto-ostial feature is only valid at recognised coronary origins"
+                "Aorto-ostial feature is only valid at the recognised coronary origin for the selected ostium pattern"
+            }
+        } else {
+            require(aortoOstialDistanceFromOriginMm == null) {
+                "Ostial distance must only be supplied when an aorto-ostial lesion is selected"
             }
         }
         require(bifurcation == null || trifurcationDiseasedSegmentCount == null) {
