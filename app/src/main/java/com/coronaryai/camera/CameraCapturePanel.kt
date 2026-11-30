@@ -56,7 +56,8 @@ data class CapturedFrame(
     val width: Int,
     val height: Int,
     val rotationDegrees: Int,
-    val timestampNanos: Long,
+    /** Monotonic camera timestamp; null for sources that do not provide this clock. */
+    val timestampNanos: Long?,
     val bitmap: Bitmap,
     val quantitativeMeasurementAllowed: Boolean = false,
     /** Source-relative DICOM Cine frame index; null for camera or ordinary still images. */
@@ -71,7 +72,11 @@ data class CapturedFrame(
     val sourceViewIdentifier: String? = null,
     /** Stable source category used to prevent DICOM metadata being mistaken for camera metadata. */
     val sourceKind: String = "LOCAL_IMAGE"
-)
+) {
+    /** Preserves unknown source timing; DICOM time is never replaced with a synthetic zero. */
+    val analysisTimestampMillis: Long?
+        get() = sourceTimestampMillis ?: if (sourceKind == "DICOM") null else timestampNanos?.div(1_000_000L)
+}
 
 @Composable
 fun CameraCapturePanel(
