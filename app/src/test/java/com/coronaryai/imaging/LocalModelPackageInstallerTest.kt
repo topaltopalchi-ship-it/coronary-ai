@@ -46,7 +46,11 @@ class LocalModelPackageInstallerTest {
             assertTrue(result is LocalModelPackageInstallResult.Installed)
             val model = (result as LocalModelPackageInstallResult.Installed).model
             assertEquals(digest(artifactBytes), model.verifiedSha256)
-            assertArrayEquals(artifactBytes, File(root, "coronary-segmentation-0.1.0/$artifactName").readBytes())
+            val installedDir = File(root, "coronary-segmentation-0.1.0")
+            assertArrayEquals(artifactBytes, File(installedDir, artifactName).readBytes())
+            assertTrue(File(installedDir, "manifest.json").isFile)
+            val reverified = LocalModelPackageRepository.verifyInstalled(installedDir)
+            assertTrue(reverified is ModelVerificationResult.Verified)
             assertTrue(root.listFiles()!!.none { it.name.startsWith(".staging-") })
         } finally { root.deleteRecursively() }
     }
