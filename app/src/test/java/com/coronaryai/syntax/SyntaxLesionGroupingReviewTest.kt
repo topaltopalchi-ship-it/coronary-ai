@@ -50,7 +50,7 @@ class SyntaxLesionGroupingReviewTest {
             specialistDecision = SyntaxLesionGroupingDecision.SEPARATE_LESIONS,
             overrideReason = "Specialist documented anatomical separation"
         )
-        assertEquals(SyntaxLesionGroupingStatus.SPECIALIST_OVERRIDE_REQUIRES_REASON, override.status)
+        assertEquals(SyntaxLesionGroupingStatus.SPECIALIST_CONFIRMED_OVERRIDE, override.status)
         assertTrue(SyntaxLesionGroupingReviewer.allReviewedAndConfirmed(listOf(override)))
     }
 
