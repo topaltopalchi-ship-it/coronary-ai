@@ -63,7 +63,8 @@ data class SyntaxLesionInput(
     val severeProximalTortuosity: Boolean = false,
     val heavyCalcification: Boolean = false,
     val thrombus: Boolean = false,
-    val diffuseDistalSmallVesselDisease: Boolean = false,
+    /** Segment codes meeting the official diffuse-disease definition; one point per segment. */
+    val diffuseDiseaseSegmentCodes: Set<String> = emptySet(),
     val chronicTotalOcclusion: SyntaxCtoFeatures? = null
 ) {
     init {
@@ -84,6 +85,12 @@ data class SyntaxLesionInput(
         require(trifurcationDiseasedSegmentCount == null ||
             trifurcationDiseasedSegmentCount in 1..4) {
             "Trifurcation diseased-segment count must be between 1 and 4"
+        }
+        require(diffuseDiseaseSegmentCodes.all { it.matches(Regex("[0-9]{1,2}[a-z]?")) }) {
+            "Invalid diffuse-disease segment label"
+        }
+        require(bifurcation == null || trifurcationDiseasedSegmentCount == null) {
+            "A lesion cannot be scored as both bifurcation and trifurcation"
         }
         require((stenosisPercent == 100) == (chronicTotalOcclusion != null)) {
             "A 100% occlusion requires CTO features, and CTO features require 100% stenosis"
