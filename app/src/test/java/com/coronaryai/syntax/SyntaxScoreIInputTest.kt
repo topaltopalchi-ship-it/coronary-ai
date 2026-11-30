@@ -148,4 +148,25 @@ class SyntaxScoreIInputTest {
         assertEquals(1, accepted.lesionSeparationReviews.size)
     }
 
+
+    @Test
+    fun rejectsMoreThanTwelveLesionsInOneScore() {
+        val lesions = (1..13).map { index ->
+            SyntaxLesionInput(
+                lesionId = "L$index",
+                segmentCodes = setOf("6"),
+                stenosisPercent = 75,
+                referenceVesselDiameterMm = 2.5
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreIInput(
+                dominance = SyntaxCoronaryDominance.RIGHT,
+                leftAndRightSystemsReviewed = true,
+                lesionGroupingConfirmed = true,
+                lesions = lesions
+            )
+        }
+    }
+
 }
