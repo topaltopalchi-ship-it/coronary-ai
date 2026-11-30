@@ -17,6 +17,9 @@ class SyntaxLesionRuleCalculatorTest {
     ) = SyntaxLesionInput(
         lesionId = "L1",
         segmentCodes = when {
+            bifurcation != null -> bifurcation.junction.medinaSegmentCodes.filterIndexed { index, _ ->
+                bifurcation.medina.split(",")[index] == "1"
+            }.toSet()
             trifurcation != null -> SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE
                 .segmentCodes.toList().take(trifurcation).toSet()
             aortoOstial -> setOf("1")
