@@ -33,8 +33,10 @@ internal object DicomGrayscaleTransform {
             }
         } else {
             require(metadata.windowCenters.isEmpty() && metadata.windowWidths.isEmpty()) { "Window Center/Width pair is incomplete." }
-            val lo=minimumStored*metadata.rescaleSlope+metadata.rescaleIntercept
-            val hi=maximumStored*metadata.rescaleSlope+metadata.rescaleIntercept
+            val endpointA=minimumStored*metadata.rescaleSlope+metadata.rescaleIntercept
+            val endpointB=maximumStored*metadata.rescaleSlope+metadata.rescaleIntercept
+            val lo=minOf(endpointA, endpointB)
+            val hi=maxOf(endpointA, endpointB)
             if (hi==lo) 0 else (((value-lo)/(hi-lo)*255.0).coerceIn(0.0,255.0)).roundToInt()
         }
         return if (monochrome1) 255-gray else gray

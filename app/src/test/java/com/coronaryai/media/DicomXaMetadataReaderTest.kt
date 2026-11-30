@@ -137,6 +137,37 @@ class DicomXaMetadataReaderTest {
         assertTrue(result.warnings.any { it.contains("Sequence") })
     }
 
+    @Test
+    fun readsWindowCenterWidthAndModalityRescaleAttributes() {
+        val bytes = dataset(
+            element(0x0028, 0x1050, "DS", "128\\\\256"),
+            element(0x0028, 0x1051, "DS", "256\\\\512"),
+            element(0x0028, 0x1052, "DS", "-1024"),
+            element(0x0028, 0x1053, "DS", "2"),
+            element(0x0028, 0x1056, "CS", "SIGMOID"),
+            element(0x7fe0, 0x0010, "OW", byteArrayOf(1, 2))
+        )
+        val result = DicomXaMetadataReader.read(bytes, 0, "1.2.840.10008.1.2.1")
+        assertTrue(result.supported)
+        val metadata = result.metadata!!
+        assertEquals(listOf(128.0, 256.0), metadata.windowCenters)
+        assertEquals(listOf(256.0, 512.0), metadata.windowWidths)
+        assertEquals(-1024.0, metadata.rescaleIntercept, 0.0001)
+        assertEquals(2.0, metadata.rescaleSlope, 0.0001)
+        assertEquals("SIGMOID", metadata.voiLutFunction)
+    }
+
+    @Test
+    fun marksVoiLutSequenceAsUnsupportedForRendering() {
+        val bytes = dataset(
+            element(0x0028, 0x3010, "SQ", byteArrayOf()),
+            element(0x7fe0, 0x0010, "OW", byteArrayOf(1, 2))
+        )
+        val result = DicomXaMetadataReader.read(bytes, 0, "1.2.840.10008.1.2.1")
+        assertTrue(result.supported)
+        assertTrue(result.metadata!!.voiLutSequencePresent)
+    }
+
     private fun itemTag(group: Int, element: Int, length: Long): ByteArray =
         ByteArray(8).also {
             put16(it, 0, group)
