@@ -1,0 +1,86 @@
+package com.coronaryai.syntax
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SyntaxLesionRuleCalculatorTest {
+    private fun lesion(
+        stenosis: Int = 75,
+        bifurcation: SyntaxBifurcationFeatures? = null,
+        trifurcation: Int? = null,
+        cto: SyntaxCtoFeatures? = null,
+        length: Double? = null,
+        diffuse: Set<String> = emptySet(),
+        aortoOstial: Boolean = false,
+        tortuosity: Boolean = false,
+        calcification: Boolean = false,
+        thrombus: Boolean = false
+    ) = SyntaxLesionInput(
+        lesionId = "L1",
+        segmentCodes = setOf("6"),
+        stenosisPercent = stenosis,
+        referenceVesselDiameterMm = 2.5,
+        lesionLengthMm = length,
+        bifurcation = bifurcation,
+        trifurcationDiseasedSegmentCount = trifurcation,
+        aortoOstial = aortoOstial,
+        severeProximalTortuosity = tortuosity,
+        heavyCalcification = calcification,
+        thrombus = thrombus,
+        diffuseDiseaseSegmentCodes = diffuse,
+        chronicTotalOcclusion = cto
+    )
+
+    @Test
+    fun significantNonOcclusiveLesionUsesMultiplierTwo() {
+        assertEquals(2, SyntaxLesionRuleCalculator.calculate(lesion()).stenosisMultiplier)
+    }
+
+    @Test
+    fun totalOcclusionUsesMultiplierFiveAndCtoModifiers() {
+        val cto = SyntaxCtoFeatures(
+            age = SyntaxCtoAge.UNKNOWN,
+            bluntStump = true,
+            bridgingCollaterals = true,
+            nonVisibleDistalSegments = 2,
+            sideBranchPattern = SyntaxCtoSideBranchPattern.BOTH_BELOW_AND_AT_LEAST_1_5_MM
+        )
+        val result = SyntaxLesionRuleCalculator.calculate(lesion(stenosis = 100, cto = cto))
+        assertEquals(5, result.stenosisMultiplier)
+        assertEquals(6, result.modifierPoints)
+    }
+
+    @Test
+    fun bifurcationMedinaAndAngleAreAdded() {
+        val result = SyntaxLesionRuleCalculator.calculate(
+            lesion(bifurcation = SyntaxBifurcationFeatures("1,1,1", true))
+        )
+        assertEquals(3, result.modifierPoints)
+    }
+
+    @Test
+    fun trifurcationPointsDependOnDiseasedSegmentCount() {
+        assertEquals(6, SyntaxLesionRuleCalculator.calculate(lesion(trifurcation = 4)).modifierPoints)
+    }
+
+    @Test
+    fun lesionModifiersUseDocumentedThresholds() {
+        val result = SyntaxLesionRuleCalculator.calculate(
+            lesion(
+                length = 20.1,
+                diffuse = setOf("6", "7"),
+                aortoOstial = true,
+                tortuosity = true,
+                calcification = true,
+                thrombus = true
+            )
+        )
+        assertEquals(8, result.modifierPoints)
+    }
+
+    @Test
+    fun exactTwentyMillimetresDoesNotReceiveLengthPoint() {
+        val result = SyntaxLesionRuleCalculator.calculate(lesion(length = 20.0))
+        assertEquals(0, result.modifierPoints)
+    }
+}
