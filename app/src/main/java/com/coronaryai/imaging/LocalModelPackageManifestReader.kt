@@ -124,16 +124,12 @@ object LocalModelPackageManifestReader {
         private fun parseString(): String {
             expect('"')
             val start = position
-            val decoded = StringBuilder()
             while (position < source.length) {
                 val char = source[position++]
                 when {
                     char == '"' -> {
                         val raw = source.substring(start, position - 1)
-                        return JSONObject.quote(raw).let {
-                            // Decode escapes using Android's JSON string parser.
-                            org.json.JSONTokener("\"$raw\"").nextValue() as String
-                        }
+                        return org.json.JSONTokener("\"$raw\"").nextValue() as String
                     }
                     char == '\\' -> {
                         require(position < source.length) { "Incomplete JSON string escape." }
@@ -156,7 +152,7 @@ object LocalModelPackageManifestReader {
         private fun parsePrimitive() {
             val start = position
             while (position < source.length &&
-                source[position] !in charArrayOf(' ', '\\n', '\\r', '\\t', ',', ']', '}')
+                !source[position].isWhitespace() && source[position] !in charArrayOf(',', ']', '}')
             ) position++
             val token = source.substring(start, position)
             val valid = token == "true" || token == "false" || token == "null" ||
@@ -165,7 +161,7 @@ object LocalModelPackageManifestReader {
         }
 
         private fun skipWhitespace() {
-            while (position < source.length && source[position] in charArrayOf(' ', '\\n', '\\r', '\\t')) {
+            while (position < source.length && source[position].isWhitespace()) {
                 position++
             }
         }
