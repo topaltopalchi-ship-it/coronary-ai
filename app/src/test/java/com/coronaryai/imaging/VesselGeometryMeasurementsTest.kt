@@ -25,17 +25,17 @@ class VesselGeometryMeasurementsTest {
             VesselGeometryInput(
                 calibration = calibration,
                 referenceDiameterPairs = listOf(
-                    VesselEdgePair(10.0, 10.0, 50.0, 10.0),
-                    VesselEdgePair(10.0, 20.0, 50.0, 20.0)
+                    VesselEdgePair(10.0, 50.0, 50.0, 50.0, centerlineIndex = 0),
+                    VesselEdgePair(10.0, 80.0, 50.0, 80.0, centerlineIndex = 1)
                 ),
                 lesionLumenDiameterPairs = listOf(
-                    VesselEdgePair(10.0, 30.0, 30.0, 30.0),
-                    VesselEdgePair(10.0, 40.0, 20.0, 40.0)
+                    VesselEdgePair(10.0, 100.0, 30.0, 100.0, centerlineIndex = 2),
+                    VesselEdgePair(10.0, 120.0, 20.0, 120.0, centerlineIndex = 2)
                 ),
                 lesionCenterline = listOf(
-                    VesselCenterlinePoint(10.0, 50.0),
-                    VesselCenterlinePoint(40.0, 50.0),
-                    VesselCenterlinePoint(40.0, 90.0)
+                    VesselCenterlinePoint(30.0, 50.0),
+                    VesselCenterlinePoint(30.0, 80.0),
+                    VesselCenterlinePoint(30.0, 120.0)
                 )
             )
         )!!
@@ -51,8 +51,9 @@ class VesselGeometryMeasurementsTest {
         val result = VesselGeometryMeasurements.calculate(
             VesselGeometryInput(
                 calibration,
-                listOf(VesselEdgePair(10.0, 10.0, 50.0, 10.0)),
-                listOf(VesselEdgePair(10.0, 20.0, 30.0, 20.0)),
+                listOf(VesselEdgePair(20.0, 10.0, 20.0, 50.0, centerlineIndex = 0),
+                    VesselEdgePair(30.0, 10.0, 30.0, 50.0, centerlineIndex = 1)),
+                listOf(VesselEdgePair(40.0, 10.0, 40.0, 30.0, centerlineIndex = 1)),
                 listOf(VesselCenterlinePoint(10.0, 30.0), VesselCenterlinePoint(20.0, 30.0))
             )
         )
@@ -64,11 +65,43 @@ class VesselGeometryMeasurementsTest {
             VesselGeometryInput(
                 calibration,
                 listOf(
-                    VesselEdgePair(10.0, 10.0, 30.0, 10.0),
-                    VesselEdgePair(10.0, 20.0, 30.0, 20.0)
+                    VesselEdgePair(20.0, 10.0, 20.0, 30.0, centerlineIndex = 0),
+                    VesselEdgePair(30.0, 10.0, 30.0, 30.0, centerlineIndex = 1)
                 ),
-                listOf(VesselEdgePair(10.0, 30.0, 40.0, 30.0)),
-                listOf(VesselCenterlinePoint(10.0, 40.0), VesselCenterlinePoint(30.0, 40.0))
+                listOf(VesselEdgePair(40.0, 10.0, 40.0, 40.0, centerlineIndex = 1)),
+                listOf(VesselCenterlinePoint(10.0, 20.0), VesselCenterlinePoint(30.0, 20.0))
+            )
+        )
+        assertNull(result)
+    }
+
+
+    @Test fun rejectsDiameterNotPerpendicularToLocalCenterline() {
+        val result = VesselGeometryMeasurements.calculate(
+            VesselGeometryInput(
+                calibration,
+                listOf(
+                    VesselEdgePair(10.0, 10.0, 50.0, 10.0, centerlineIndex = 0),
+                    VesselEdgePair(10.0, 20.0, 50.0, 20.0, centerlineIndex = 1)
+                ),
+                listOf(VesselEdgePair(10.0, 30.0, 30.0, 30.0, centerlineIndex = 1)),
+                listOf(VesselCenterlinePoint(10.0, 10.0), VesselCenterlinePoint(50.0, 10.0))
+            )
+        )
+        assertNull(result)
+    }
+
+    @Test fun rejectsCrossSectionWithoutCenterlineAssociation() {
+        val result = VesselGeometryMeasurements.calculate(
+            VesselGeometryInput(
+                calibration,
+                listOf(
+                    VesselEdgePair(10.0, 50.0, 50.0, 50.0, centerlineIndex = 0),
+                    VesselEdgePair(10.0, 80.0, 50.0, 80.0, centerlineIndex = 1)
+                ),
+                listOf(VesselEdgePair(10.0, 100.0, 30.0, 100.0)),
+                listOf(VesselCenterlinePoint(30.0, 50.0), VesselCenterlinePoint(30.0, 80.0),
+                    VesselCenterlinePoint(30.0, 120.0))
             )
         )
         assertNull(result)
@@ -80,11 +113,11 @@ class VesselGeometryMeasurementsTest {
             VesselGeometryInput(
                 pending,
                 listOf(
-                    VesselEdgePair(10.0, 10.0, 50.0, 10.0),
-                    VesselEdgePair(10.0, 20.0, 50.0, 20.0)
+                    VesselEdgePair(20.0, 10.0, 20.0, 50.0, centerlineIndex = 0),
+                    VesselEdgePair(30.0, 10.0, 30.0, 50.0, centerlineIndex = 1)
                 ),
-                listOf(VesselEdgePair(10.0, 30.0, 30.0, 30.0)),
-                listOf(VesselCenterlinePoint(10.0, 40.0), VesselCenterlinePoint(20.0, 40.0))
+                listOf(VesselEdgePair(40.0, 10.0, 40.0, 30.0, centerlineIndex = 1)),
+                listOf(VesselCenterlinePoint(10.0, 20.0), VesselCenterlinePoint(20.0, 20.0))
             )
         )
         assertNull(result)
