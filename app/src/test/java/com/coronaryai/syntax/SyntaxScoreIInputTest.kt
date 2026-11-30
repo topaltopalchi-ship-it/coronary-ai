@@ -250,7 +250,7 @@ class SyntaxScoreIInputTest {
                 referenceVesselDiameterMm = 2.5,
                 trifurcationDiseasedSegmentCount = 1,
                 trifurcationJunction = SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE,
-                trifurcationDiseasedSegmentDiametersMm = mapOf("5" to 1.49)
+                trifurcationBranchDiametersMm = listOf(2.5, 1.49, 2.2)
             )
         }
         val accepted = SyntaxLesionInput(
@@ -260,13 +260,13 @@ class SyntaxScoreIInputTest {
             referenceVesselDiameterMm = 2.5,
             trifurcationDiseasedSegmentCount = 2,
             trifurcationJunction = SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE,
-            trifurcationDiseasedSegmentDiametersMm = mapOf("5" to 2.5, "6" to 1.5)
+            trifurcationBranchDiametersMm = listOf(2.5, 1.5, 1.8)
         )
-        assertEquals(2, accepted.trifurcationDiseasedSegmentDiametersMm.size)
+        assertEquals(3, accepted.trifurcationBranchDiametersMm.size)
     }
 
     @Test
-    fun trifurcationRejectsDiameterMapThatDoesNotMatchDiseasedSegments() {
+    fun trifurcationRequiresExactlyThreeMeasuredBranches() {
         assertThrows(IllegalArgumentException::class.java) {
             SyntaxLesionInput(
                 lesionId = "TRI-MISMATCH",
@@ -275,7 +275,7 @@ class SyntaxScoreIInputTest {
                 referenceVesselDiameterMm = 2.5,
                 trifurcationDiseasedSegmentCount = 2,
                 trifurcationJunction = SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE,
-                trifurcationDiseasedSegmentDiametersMm = mapOf("5" to 2.5, "11" to 2.5)
+                trifurcationBranchDiametersMm = listOf(2.5, 2.4)
             )
         }
     }
