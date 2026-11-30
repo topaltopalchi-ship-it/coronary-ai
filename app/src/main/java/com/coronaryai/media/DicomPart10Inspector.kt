@@ -23,7 +23,8 @@ object DicomPart10Inspector {
         val isPart10: Boolean,
         val transferSyntaxUid: String?,
         val support: TransferSyntaxSupport,
-        val message: String
+        val message: String,
+        val datasetOffset: Int? = null
     )
 
     fun inspect(bytes: ByteArray): Result {
@@ -107,7 +108,8 @@ object DicomPart10Inspector {
                 TransferSyntaxSupport.COMPRESSED_OR_ENCAPSULATED -> "Transfer Syntax فشرده شناسایی شد؛ decoder سازگار هنوز متصل نیست."
                 TransferSyntaxSupport.DEFLATED -> "Transfer Syntax از نوع Deflated شناسایی شد؛ پردازش آن هنوز فعال نیست."
                 TransferSyntaxSupport.UNKNOWN -> "Transfer Syntax ناشناخته است؛ پردازش پیکسل متوقف شد."
-            }
+            },
+            offset
         )
     }
 
