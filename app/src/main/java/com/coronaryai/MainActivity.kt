@@ -73,6 +73,7 @@ private fun CoronaryAiApp() {
         }
 
         LaunchedEffect(latestCapturedFrame, sequenceCoordinator) {
+            val generation = analysisGeneration
             val frame = latestCapturedFrame ?: return@LaunchedEffect
             val coordinator = sequenceCoordinator ?: return@LaunchedEffect
             val ownedBitmap = frame.bitmap.copy(Bitmap.Config.ARGB_8888, false)
@@ -107,8 +108,9 @@ private fun CoronaryAiApp() {
                         cancellationCheck = { analysisContext.ensureActive() }
                     )
                 }
+                currentCoroutineContext().ensureActive()
                 val inference = result.analyzedFrames.firstOrNull()?.analysis?.inference
-                researchReportDraft = ResearchReportDraftFactory.create(
+                if (generation == analysisGeneration) researchReportDraft = ResearchReportDraftFactory.create(
                     caseCode = frame.id,
                     createdAt = System.currentTimeMillis().toString(),
                     sequenceStatus = "COMPLETED",
@@ -117,7 +119,7 @@ private fun CoronaryAiApp() {
                     excludedFrameCount = result.temporalSummary.excludedFrameCount,
                     modelIdentifier = inference?.modelId
                 )
-                frameAnalysisStatus = if (inference == null) {
+                if (generation == analysisGeneration) frameAnalysisStatus = if (inference == null) {
                     "فریمی برای استنتاج انتخاب نشد؛ کنترل کیفیت یا ورودی مدل را بررسی کنید."
                 } else {
                     "تحلیل خودکار فنی انجام شد؛ وضعیت استنتاج: ${inference.status}؛ شناسه مدل: ${inference.modelId ?: "نامشخص"}؛ دروازه کیفیت: ${result.qualityGateStatus}. خروجی خام هنوز تفسیر عروقی یا تشخیصی ندارد."
@@ -125,10 +127,10 @@ private fun CoronaryAiApp() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                frameAnalysisStatus = "تحلیل خودکار فریم انجام نشد: " + (failure.message ?: "خطای نامشخص")
+                if (generation == analysisGeneration) frameAnalysisStatus = "تحلیل خودکار فریم انجام نشد: " + (failure.message ?: "خطای نامشخص")
             } finally {
                 if (!ownedBitmap.isRecycled) ownedBitmap.recycle()
-                isFrameAnalyzing = false
+                if (generation == analysisGeneration) isFrameAnalyzing = false
             }
         }
 
