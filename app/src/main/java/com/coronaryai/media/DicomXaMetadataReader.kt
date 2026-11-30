@@ -11,11 +11,19 @@ object DicomXaMetadataReader {
     private const val MAX_METADATA_SCAN_BYTES = 8 * 1024 * 1024
     private val longLengthVr = setOf("OB", "OD", "OF", "OL", "OV", "OW", "SQ", "UC", "UR", "UT", "UN")
 
+    data class PixelDataLocation(
+        val valueOffset: Int,
+        val declaredLength: Long?,
+        val valueRepresentation: String,
+        val undefinedLength: Boolean
+    )
+
     data class Result(
         val metadata: DicomCineMetadata?,
         val supported: Boolean,
         val stoppedAtPixelData: Boolean,
-        val warnings: List<String>
+        val warnings: List<String>,
+        val pixelDataLocation: PixelDataLocation? = null
     )
 
     fun read(
@@ -58,13 +66,29 @@ object DicomXaMetadataReader {
             val group = u16(bytes, offset)
             val element = u16(bytes, offset + 2)
             if (group == 0x7fe0 && element == 0x0010) {
+                val vr = ascii(bytes, offset + 4, 2)
+                if (vr != "OB" && vr != "OW") {
+                    return failure("VR عنصر Pixel Data برای Explicit VR Little Endian پشتیبانی نمی‌شود.", warnings)
+                }
+                if (scanEnd - offset < 12 || bytes[offset + 6] != 0.toByte() || bytes[offset + 7] != 0.toByte()) {
+                    return failure("سربرگ Pixel Data ناقص یا نامعتبر است.", warnings)
+                }
+                val declaredLength = u32(bytes, offset + 8)
+                val location = PixelDataLocation(
+                    valueOffset = offset + 12,
+                    declaredLength = declaredLength.takeUnless { it == 0xffffffffL },
+                    valueRepresentation = vr,
+                    undefinedLength = declaredLength == 0xffffffffL
+                )
                 val metadata = buildMetadata(
                     transferSyntaxUid, numberOfFrames, rows, columns, samplesPerPixel,
                     photometric, bitsAllocated, bitsStored, pixelRepresentation, frameTime,
                     frameTimeVector, frameIncrementPointer, pixelSpacingRow, pixelSpacingColumn,
                     primaryAngle, secondaryAngle, acquisitionDateTime, warnings
                 )
-                return Result(metadata, true, true, metadata.validate().warnings)
+                return Result(
+                    metadata, true, true, metadata.validate().warnings, location
+                )
             }
 
             val vr = ascii(bytes, offset + 4, 2)
