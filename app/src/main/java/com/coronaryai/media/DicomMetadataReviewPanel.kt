@@ -81,25 +81,25 @@ fun DicomMetadataReviewPanel(uri: android.net.Uri) {
                             } else null
                             buildString {
                                 append("Part 10: ${inspected.isPart10}")
-                                append("\\nTransfer Syntax: ${inspected.transferSyntaxUid ?: "نامشخص"}")
-                                append("\\n${inspected.message}")
+                                append("\nTransfer Syntax: ${inspected.transferSyntaxUid ?: "نامشخص"}")
+                                append("\n${inspected.message}")
                                 if (metadataResult?.supported == true) {
                                     val metadata = metadataResult.metadata
                                     if (metadata != null) {
-                                        append("\\n\\nاطلاعات Cine:")
-                                        append("\\nتعداد فریم: ${metadata.numberOfFrames}")
-                                        append("\\nابعاد: ${metadata.columns} × ${metadata.rows}")
-                                        append("\\nSamples per Pixel: ${metadata.samplesPerPixel ?: "نامشخص"}")
-                                        append("\\nPhotometric: ${metadata.photometricInterpretation ?: "نامشخص"}")
-                                        append("\\nFrame Time: ${metadata.frameTimeMs ?: "نامشخص"} ms")
-                                        append("\\nFrame Time Vector: ${metadata.frameTimeVectorMs.size} مقدار")
-                                        append("\\nزاویه‌های دستگاه: ${metadata.primaryAngleDegrees ?: "نامشخص"} / ${metadata.secondaryAngleDegrees ?: "نامشخص"}")
-                                        append("\\nPixel Spacing: ${metadata.pixelSpacingRowMm ?: "نامشخص"} / ${metadata.pixelSpacingColumnMm ?: "نامشخص"}")
-                                        append("\\nاعتبار ساختاری متادیتا: ${metadata.validate().structurallyValid}")
+                                        append("\n\nاطلاعات Cine:")
+                                        append("\nتعداد فریم: ${metadata.numberOfFrames}")
+                                        append("\nابعاد: ${metadata.columns} × ${metadata.rows}")
+                                        append("\nSamples per Pixel: ${metadata.samplesPerPixel ?: "نامشخص"}")
+                                        append("\nPhotometric: ${metadata.photometricInterpretation ?: "نامشخص"}")
+                                        append("\nFrame Time: ${metadata.frameTimeMs ?: "نامشخص"} ms")
+                                        append("\nFrame Time Vector: ${metadata.frameTimeVectorMs.size} مقدار")
+                                        append("\nزاویه‌های دستگاه: ${metadata.primaryAngleDegrees ?: "نامشخص"} / ${metadata.secondaryAngleDegrees ?: "نامشخص"}")
+                                        append("\nPixel Spacing: ${metadata.pixelSpacingRowMm ?: "نامشخص"} / ${metadata.pixelSpacingColumnMm ?: "نامشخص"}")
+                                        append("\nاعتبار ساختاری متادیتا: ${metadata.validate().structurallyValid}")
                                     }
                                 } else if (metadataResult != null) {
-                                    append("\\n\\nخواندن متادیتای Dataset کامل نشد:")
-                                    metadataResult.warnings.forEach { warning -> append("\\n• ").append(warning) }
+                                    append("\n\nخواندن متادیتای Dataset کامل نشد:")
+                                    metadataResult.warnings.forEach { warning -> append("\n• ").append(warning) }
                                 }
                             }
                         } catch (error: Exception) {
