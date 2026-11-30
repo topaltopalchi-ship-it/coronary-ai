@@ -35,6 +35,7 @@ class SyntaxLesionRuleCalculatorTest {
         trifurcationBranchDiametersMm = if (trifurcation == null) emptyList()
             else listOf(2.5, 2.4, 2.2),
         aortoOstial = aortoOstial,
+        aortoOstialDistanceFromOriginMm = if (aortoOstial) 2.0 else null,
         severeProximalTortuosity = tortuosity,
         heavyCalcification = calcification,
         thrombus = thrombus,
