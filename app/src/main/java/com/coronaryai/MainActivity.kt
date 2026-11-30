@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import com.coronaryai.camera.CameraCapturePanel
 import com.coronaryai.camera.CapturedFrame
+import com.coronaryai.camera.DicomFrameBatch
 import com.coronaryai.imaging.ImageQualityReviewPanel
 import com.coronaryai.imaging.LocalModelPackageInstallPanel
 import com.coronaryai.imaging.FrameProvenance
@@ -56,7 +57,7 @@ private fun CoronaryAiApp() {
         val context = LocalContext.current
         var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
         var latestImportedMedia by remember { mutableStateOf<LocalMediaAsset?>(null) }
-        var latestImportedDicomFrames by remember { mutableStateOf<List<CapturedFrame>?>(null) }
+        var latestImportedDicomFrames by remember { mutableStateOf<DicomFrameBatch?>(null) }
         var latestRecordedVideo by remember { mutableStateOf<File?>(null) }
         var sequenceCoordinator by remember { mutableStateOf<OfflineSequenceAnalysisCoordinator?>(null) }
         var frameAnalysisStatus by remember { mutableStateOf("پس از بارگذاری یک بسته مدل محلی، تحلیل فنی فریم فعال می‌شود.") }
@@ -132,9 +133,11 @@ private fun CoronaryAiApp() {
 
         LaunchedEffect(latestImportedMedia, latestImportedDicomFrames, sequenceCoordinator) {
             val asset = latestImportedMedia
-            val frames = latestImportedDicomFrames
+            val batch = latestImportedDicomFrames
             val coordinator = sequenceCoordinator
-            if (asset?.isDicom == true && frames != null && coordinator != null) {
+            if (asset?.isDicom == true && batch != null && coordinator != null) {
+                val lease = batch.acquire()
+                val frames = batch.frames
                 isFrameAnalyzing = true
                 frameAnalysisStatus = "فریم‌های DICOM نگه‌داری‌شده پس از آماده‌شدن مدل، خودکار تحلیل می‌شوند..."
                 try {
@@ -174,7 +177,9 @@ private fun CoronaryAiApp() {
                     frameAnalysisStatus = "تحلیل خودکار DICOM انجام نشد: " + (failure.message ?: "خطای نامشخص")
                 } finally {
                     frames.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
-                    if (latestImportedDicomFrames === frames) latestImportedDicomFrames = null
+                    lease.close()
+                    if (latestImportedDicomFrames === batch) latestImportedDicomFrames = null
+                    batch.closeOwner()
                     isFrameAnalyzing = false
                 }
             }
@@ -270,9 +275,7 @@ private fun CoronaryAiApp() {
 
                 CameraCapturePanel(
                     onFrameCaptured = { frame ->
-                        latestImportedDicomFrames?.forEach { old ->
-                            if (!old.bitmap.isRecycled) old.bitmap.recycle()
-                        }
+                        latestImportedDicomFrames?.closeOwner()
                         latestImportedDicomFrames = null
                         latestImportedMedia = null
                         latestRecordedVideo = null
@@ -281,9 +284,7 @@ private fun CoronaryAiApp() {
                         latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
                     },
                     onVideoRecorded = { videoFile ->
-                        latestImportedDicomFrames?.forEach { old ->
-                            if (!old.bitmap.isRecycled) old.bitmap.recycle()
-                        }
+                        latestImportedDicomFrames?.closeOwner()
                         latestImportedDicomFrames = null
                         latestImportedMedia = null
                         latestCapturedFrame = null
@@ -306,9 +307,7 @@ private fun CoronaryAiApp() {
                 })
 
                 MediaImportPanel { asset ->
-                    latestImportedDicomFrames?.forEach { old ->
-                        if (!old.bitmap.isRecycled) old.bitmap.recycle()
-                    }
+                    latestImportedDicomFrames?.closeOwner()
                     latestImportedDicomFrames = null
                     researchReportDraft = null
                     latestImportedMedia = asset
@@ -347,10 +346,8 @@ private fun CoronaryAiApp() {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 DicomMetadataReviewPanel(uri = asset.uri)
                                 DicomNativeFramePreviewPanel(uri = asset.uri) { dicomFrames ->
-                                    latestImportedDicomFrames?.forEach { old ->
-                                        if (!old.bitmap.isRecycled) old.bitmap.recycle()
-                                    }
-                                    latestImportedDicomFrames = dicomFrames
+                                    latestImportedDicomFrames?.closeOwner()
+                                    latestImportedDicomFrames = DicomFrameBatch(dicomFrames)
                                     frameAnalysisStatus = if (sequenceCoordinator == null) {
                                         "فریم‌های DICOM آماده شدند و تا بارگذاری مدل پژوهشی به‌صورت محلی نگه‌داری می‌شوند."
                                     } else {
