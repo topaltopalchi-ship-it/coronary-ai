@@ -193,8 +193,44 @@ private fun CoronaryAiApp() {
                         asset.isDicom -> key(asset.uri) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 DicomMetadataReviewPanel(uri = asset.uri)
-                                DicomNativeFramePreviewPanel(uri = asset.uri) { selectedFrame ->
-                                    latestCapturedFrame = selectedFrame
+                                DicomNativeFramePreviewPanel(uri = asset.uri) { dicomFrames ->
+                                    val coordinator = sequenceCoordinator
+                                    if (coordinator == null) {
+                                        dicomFrames.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
+                                        frameAnalysisStatus = "فریم‌های DICOM استخراج شدند؛ برای تحلیل خودکار ابتدا بسته مدل پژوهشی محلی را بارگذاری کنید."
+                                    } else {
+                                        isFrameAnalyzing = true
+                                        frameAnalysisStatus = "فریم‌های نمونه DICOM به‌صورت خودکار به موتور تحلیل ارسال شدند..."
+                                        scope.launch {
+                                            try {
+                                                val result = withContext(Dispatchers.Default) {
+                                                    coordinator.analyze(dicomFrames.map { frame ->
+                                                        SequenceFrameInput(
+                                                            bitmap = frame.bitmap,
+                                                            provenance = FrameProvenance(
+                                                                sourceId = asset.displayName,
+                                                                frameIndex = frame.sourceFrameIndex ?: 0L,
+                                                                timestampMillis = frame.sourceTimestampMillis ?: 0L,
+                                                                sourceKind = frame.sourceKind,
+                                                                viewIdentifier = frame.sourceViewIdentifier ?: "DICOM-UNSPECIFIED",
+                                                                acquisitionAngleDegrees = frame.sourcePrimaryAngleDegrees,
+                                                                acquisitionSecondaryAngleDegrees = frame.sourceSecondaryAngleDegrees,
+                                                                originalWidth = frame.width,
+                                                                originalHeight = frame.height,
+                                                                rotationDegrees = frame.rotationDegrees
+                                                            )
+                                                        )
+                                                    })
+                                                }
+                                                frameAnalysisStatus = "تحلیل خودکار نمونه‌های DICOM انجام شد؛ فریم‌های تحلیل‌شده: ${result.analyzedFrames.size}؛ وضعیت چندنما: ${result.multiViewReadiness.status}. خروجی پژوهشی و غیرتشخیصی است."
+                                            } catch (failure: Exception) {
+                                                frameAnalysisStatus = "تحلیل خودکار DICOM انجام نشد: " + (failure.message ?: "خطای نامشخص")
+                                            } finally {
+                                                dicomFrames.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
+                                                isFrameAnalyzing = false
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
