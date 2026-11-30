@@ -189,4 +189,37 @@ class SyntaxScoreIInputTest {
         }
     }
 
+
+    @Test
+    fun leftMainMedinaOrderCanReflectSpecialistSideBranchDesignation() {
+        val feature = SyntaxBifurcationFeatures(
+            medina = "1,0,1",
+            angleBelow70Degrees = false,
+            junction = SyntaxBifurcationJunction.LM_LAD_LCX,
+            distanceFromBifurcationPointMm = 2.0,
+            medinaSegmentOrder = listOf("5", "11", "6")
+        )
+        val input = SyntaxLesionInput(
+            lesionId = "LM-BIF",
+            segmentCodes = setOf("5", "6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 3.5,
+            bifurcation = feature
+        )
+        assertEquals(1, input.segmentCodes.size)
+    }
+
+    @Test
+    fun rejectsUnsupportedMedinaOrderForNonLeftMainJunction() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxBifurcationFeatures(
+                medina = "1,0,0",
+                angleBelow70Degrees = false,
+                junction = SyntaxBifurcationJunction.LAD_PROX_MID_D1,
+                distanceFromBifurcationPointMm = 2.0,
+                medinaSegmentOrder = listOf("6", "9", "7")
+            )
+        }
+    }
+
 }
