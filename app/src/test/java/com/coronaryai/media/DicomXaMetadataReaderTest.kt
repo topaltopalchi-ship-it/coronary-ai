@@ -37,6 +37,7 @@ class DicomXaMetadataReaderTest {
         assertEquals(listOf(0.0, 33.3, 33.3), metadata.frameTimeVectorMs)
         assertEquals(0.2, metadata.pixelSpacingRowMm!!, 0.0001)
         assertEquals(25.0, metadata.primaryAngleDegrees!!, 0.0001)
+        assertEquals(listOf(0x00181065), metadata.frameIncrementPointer)
     }
 
     @Test
