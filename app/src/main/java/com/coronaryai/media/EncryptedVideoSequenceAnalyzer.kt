@@ -1,6 +1,8 @@
 package com.coronaryai.media
 
 import android.graphics.Bitmap
+import android.content.Context
+import android.net.Uri
 import java.io.File
 import com.coronaryai.imaging.FrameProvenance
 import com.coronaryai.imaging.OfflineSequenceAnalysisCoordinator
@@ -23,6 +25,49 @@ data class EncryptedVideoSequenceResult(
 class EncryptedVideoSequenceAnalyzer(
     private val extractor: VideoFrameExtractor = VideoFrameExtractor()
 ) {
+
+    /** Automatically samples a user-selected local video URI into the shared offline engine. */
+    fun analyzeLocal(
+        context: Context,
+        uri: Uri,
+        sourceId: String,
+        coordinator: OfflineSequenceAnalysisCoordinator,
+        intervalMs: Long = VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
+        maxFrames: Int = 12
+    ): EncryptedVideoSequenceResult {
+        require(sourceId.isNotBlank()) { "A stable video source identifier is required." }
+        require(maxFrames in 1..12) { "Sequence analysis accepts at most 12 sampled frames." }
+        val inputs = ArrayList<SequenceFrameInput>(maxFrames)
+        try {
+            val extraction = extractor.extract(
+                context = context,
+                uri = uri,
+                intervalMs = intervalMs,
+                maxFrames = maxFrames
+            ) { timestampMs, extractedBitmap ->
+                val ownedCopy = extractedBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                    ?: throw IllegalStateException("Could not copy an extracted video frame.")
+                inputs += SequenceFrameInput(
+                    bitmap = ownedCopy,
+                    provenance = FrameProvenance(
+                        sourceId = sourceId,
+                        frameIndex = inputs.size.toLong(),
+                        timestampMillis = timestampMs,
+                        sourceKind = "VIDEO_INPUT",
+                        originalWidth = extractedBitmap.width,
+                        originalHeight = extractedBitmap.height,
+                        rotationDegrees = 0,
+                        viewIdentifier = "unspecified"
+                    )
+                )
+                true
+            }
+            require(inputs.isNotEmpty()) { "No decodable frames were extracted from the selected video." }
+            return EncryptedVideoSequenceResult(extraction, coordinator.analyze(inputs))
+        } finally {
+            inputs.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
+        }
+    }
     fun analyze(
         encryptedFile: File,
         sourceId: String,
