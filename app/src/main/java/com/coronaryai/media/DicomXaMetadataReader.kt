@@ -97,30 +97,30 @@ object DicomXaMetadataReader {
 
             try {
                 when (group to element) {
-                    0x0028 to 0x0002 -> samplesPerPixel = readUs(bytes, valueStart, valueLength)
-                    0x0028 to 0x0004 -> photometric = readText(bytes, valueStart, valueLength)
-                    0x0028 to 0x0008 -> numberOfFrames = readText(bytes, valueStart, valueLength).toInt()
-                    0x0028 to 0x0010 -> rows = readUs(bytes, valueStart, valueLength)
-                    0x0028 to 0x0011 -> columns = readUs(bytes, valueStart, valueLength)
-                    0x0028 to 0x0030 -> {
+                    0x0028 to 0x0002 -> { requireVr(vr, "US"); samplesPerPixel = readUs(bytes, valueStart, valueLength) }
+                    0x0028 to 0x0004 -> { requireVr(vr, "CS"); photometric = readText(bytes, valueStart, valueLength) }
+                    0x0028 to 0x0008 -> { requireVr(vr, "IS"); numberOfFrames = readText(bytes, valueStart, valueLength).toInt() }
+                    0x0028 to 0x0010 -> { requireVr(vr, "US"); rows = readUs(bytes, valueStart, valueLength) }
+                    0x0028 to 0x0011 -> { requireVr(vr, "US"); columns = readUs(bytes, valueStart, valueLength) }
+                    0x0028 to 0x0030 -> {\n                        requireVr(vr, "DS")
                         val values = readDecimalValues(bytes, valueStart, valueLength)
                         if (values.size == 2) {
                             pixelSpacingRow = values[0]
                             pixelSpacingColumn = values[1]
                         } else warnings += "Pixel Spacing دارای دو مقدار معتبر نیست."
                     }
-                    0x0028 to 0x0009 -> {
+                    0x0028 to 0x0009 -> {\n                        requireVr(vr, "AT")
                         if (valueLength % 4 != 0) warnings += "Frame Increment Pointer طول نامعتبر دارد."
                         else frameIncrementPointer = (0 until valueLength step 4).map { readU32Int(bytes, valueStart + it) }
                     }
-                    0x0028 to 0x0100 -> bitsAllocated = readUs(bytes, valueStart, valueLength)
-                    0x0028 to 0x0101 -> bitsStored = readUs(bytes, valueStart, valueLength)
-                    0x0028 to 0x0103 -> pixelRepresentation = readUs(bytes, valueStart, valueLength)
-                    0x0018 to 0x1063 -> frameTime = readDecimalValues(bytes, valueStart, valueLength).singleOrNull()
-                    0x0018 to 0x1065 -> frameTimeVector = readDecimalValues(bytes, valueStart, valueLength)
-                    0x0018 to 0x1510 -> primaryAngle = readDecimalValues(bytes, valueStart, valueLength).singleOrNull()
-                    0x0018 to 0x1511 -> secondaryAngle = readDecimalValues(bytes, valueStart, valueLength).singleOrNull()
-                    0x0008 to 0x002a -> acquisitionDateTime = readText(bytes, valueStart, valueLength)
+                    0x0028 to 0x0100 -> { requireVr(vr, "US"); bitsAllocated = readUs(bytes, valueStart, valueLength) }
+                    0x0028 to 0x0101 -> { requireVr(vr, "US"); bitsStored = readUs(bytes, valueStart, valueLength) }
+                    0x0028 to 0x0103 -> { requireVr(vr, "US"); pixelRepresentation = readUs(bytes, valueStart, valueLength) }
+                    0x0018 to 0x1063 -> { requireVr(vr, "DS"); frameTime = readDecimalValues(bytes, valueStart, valueLength).singleOrNull() }
+                    0x0018 to 0x1065 -> { requireVr(vr, "DS"); frameTimeVector = readDecimalValues(bytes, valueStart, valueLength) }
+                    0x0018 to 0x1510 -> { requireVr(vr, "DS"); primaryAngle = readDecimalValues(bytes, valueStart, valueLength).singleOrNull() }
+                    0x0018 to 0x1511 -> { requireVr(vr, "DS"); secondaryAngle = readDecimalValues(bytes, valueStart, valueLength).singleOrNull() }
+                    0x0008 to 0x002a -> { requireVr(vr, "DT"); acquisitionDateTime = readText(bytes, valueStart, valueLength) }
                 }
             } catch (_: RuntimeException) {
                 warnings += "مقدار یکی از ویژگی‌های موردنیاز قابل تفسیر نبود."
@@ -152,6 +152,10 @@ object DicomXaMetadataReader {
         "OB", "OD", "OF", "OL", "OV", "OW", "PN", "SH", "SL", "SQ", "SS", "ST",
         "SV", "TM", "UC", "UI", "UL", "UN", "UR", "US", "UT", "UV"
     )
+
+    private fun requireVr(actual: String, expected: String) {
+        require(actual == expected) { "Unexpected VR for selected DICOM attribute." }
+    }
 
     private fun readUs(data: ByteArray, offset: Int, length: Int): Int {
         require(length == 2)
