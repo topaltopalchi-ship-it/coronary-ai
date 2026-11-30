@@ -33,7 +33,8 @@ class EncryptedVideoSequenceAnalyzer(
         sourceId: String,
         coordinator: OfflineSequenceAnalysisCoordinator,
         intervalMs: Long = VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
-        maxFrames: Int = 12
+        maxFrames: Int = 12,
+        cancellationCheck: () -> Unit = {}
     ): EncryptedVideoSequenceResult {
         require(sourceId.isNotBlank()) { "A stable video source identifier is required." }
         require(maxFrames in 1..12) { "Sequence analysis accepts at most 12 sampled frames." }
@@ -45,6 +46,7 @@ class EncryptedVideoSequenceAnalyzer(
                 intervalMs = intervalMs,
                 maxFrames = maxFrames
             ) { timestampMs, extractedBitmap ->
+                cancellationCheck()
                 val ownedCopy = extractedBitmap.copy(Bitmap.Config.ARGB_8888, false)
                     ?: throw IllegalStateException("Could not copy an extracted video frame.")
                 inputs += SequenceFrameInput(
@@ -63,7 +65,7 @@ class EncryptedVideoSequenceAnalyzer(
                 true
             }
             require(inputs.isNotEmpty()) { "No decodable frames were extracted from the selected video." }
-            return EncryptedVideoSequenceResult(extraction, coordinator.analyze(inputs))
+            return EncryptedVideoSequenceResult(extraction, coordinator.analyze(inputs, cancellationCheck))
         } finally {
             inputs.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
         }
@@ -75,7 +77,8 @@ class EncryptedVideoSequenceAnalyzer(
         viewIdentifier: String = "unspecified",
         acquisitionAngleDegrees: Double? = null,
         intervalMs: Long = VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
-        maxFrames: Int = 12
+        maxFrames: Int = 12,
+        cancellationCheck: () -> Unit = {}
     ): EncryptedVideoSequenceResult {
         require(encryptedFile.isFile && encryptedFile.length() > 0L) {
             "Encrypted video file is unavailable."
@@ -94,6 +97,7 @@ class EncryptedVideoSequenceAnalyzer(
                 intervalMs = intervalMs,
                 maxFrames = maxFrames
             ) { timestampMs, extractedBitmap ->
+                cancellationCheck()
                 val ownedCopy = extractedBitmap.copy(Bitmap.Config.ARGB_8888, false)
                     ?: throw IllegalStateException("Could not copy an extracted video frame.")
                 val index = inputs.size.toLong()
@@ -117,7 +121,7 @@ class EncryptedVideoSequenceAnalyzer(
             require(inputs.isNotEmpty()) { "No decodable frames were extracted from the encrypted video." }
             return EncryptedVideoSequenceResult(
                 extraction = extraction,
-                analysis = coordinator.analyze(inputs)
+                analysis = coordinator.analyze(inputs, cancellationCheck)
             )
         } finally {
             inputs.forEach { frame ->
