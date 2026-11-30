@@ -140,8 +140,8 @@ class DicomXaMetadataReaderTest {
     @Test
     fun readsWindowCenterWidthAndModalityRescaleAttributes() {
         val bytes = dataset(
-            element(0x0028, 0x1050, "DS", "128\\\\256"),
-            element(0x0028, 0x1051, "DS", "256\\\\512"),
+            element(0x0028, 0x1050, "DS", "128\\256"),
+            element(0x0028, 0x1051, "DS", "256\\512"),
             element(0x0028, 0x1052, "DS", "-1024"),
             element(0x0028, 0x1053, "DS", "2"),
             element(0x0028, 0x1056, "CS", "SIGMOID"),
