@@ -77,7 +77,10 @@ class BinaryMaskSkeletonizerTest {
 
 
     @Test fun rejectsDisconnectedForegroundComponents() {
-        val foreground = setOf(3 to 3, 4 to 3, 20 to 18, 21 to 18)
+        val foreground = buildSet {
+            for (y in 3..4) for (x in 3..4) add(x to y)
+            for (y in 18..19) for (x in 20..21) add(x to y)
+        }
         val result = BinaryMaskSkeletonizer.extract(mask(32, 24, foreground), 1)
         assertTrue(result is SkeletonizationResult.Rejected)
         assertTrue((result as SkeletonizationResult.Rejected).reason.contains("disconnected"))
