@@ -81,6 +81,12 @@ object DicomXaStreamMetadataReader {
             var primaryAngle: Double? = null
             var secondaryAngle: Double? = null
             var acquisitionDateTime: String? = null
+            var windowCenters = emptyList<Double>()
+            var windowWidths = emptyList<Double>()
+            var rescaleIntercept = 0.0
+            var rescaleSlope = 1.0
+            var voiLutFunction = "LINEAR"
+            var voiLutSequencePresent = false
 
             while (true) {
                 ensureBound(stream)
@@ -103,11 +109,20 @@ object DicomXaStreamMetadataReader {
                         transferSyntax, numberOfFrames, rows, columns, samplesPerPixel,
                         photometric, bitsAllocated, bitsStored, pixelRepresentation, frameTime,
                         frameTimeVector, frameIncrementPointer, spacingRow, spacingColumn,
-                        primaryAngle, secondaryAngle, acquisitionDateTime
+                        primaryAngle, secondaryAngle, acquisitionDateTime,
+                        windowCenters = windowCenters, windowWidths = windowWidths,
+                        rescaleIntercept = rescaleIntercept, rescaleSlope = rescaleSlope,
+                        voiLutFunction = voiLutFunction, voiLutSequencePresent = voiLutSequencePresent
                     )
                     return Result(metadata, true, true, metadata.validate().warnings, location)
                 }
 
+                if (group == 0x0028 && element == 0x3010) {
+                    require(header.vr == "SQ") { "VOI LUT Sequence has an unexpected VR." }
+                    voiLutSequencePresent = true
+                    if (header.length == 0xffffffffL) skipUndefinedSequence(stream) else stream.skipFully(header.length)
+                    continue
+                }
                 if (header.length == 0xffffffffL) {
                     require(header.vr == "SQ") {
                         "عنصر با طول نامعین غیر از Sequence پیش از Pixel Data دیده شد."
@@ -141,6 +156,11 @@ object DicomXaStreamMetadataReader {
                         0x0028 to 0x0100 -> { require(header.vr == "US" && value.size == 2); bitsAllocated = u16(value, 0) }
                         0x0028 to 0x0101 -> { require(header.vr == "US" && value.size == 2); bitsStored = u16(value, 0) }
                         0x0028 to 0x0103 -> { require(header.vr == "US" && value.size == 2); pixelRepresentation = u16(value, 0) }
+                        0x0028 to 0x1050 -> { require(header.vr == "DS"); windowCenters = text().split('\\').map { it.toDouble() } }
+                        0x0028 to 0x1051 -> { require(header.vr == "DS"); windowWidths = text().split('\\').map { it.toDouble() } }
+                        0x0028 to 0x1052 -> { require(header.vr == "DS"); rescaleIntercept = text().toDouble() }
+                        0x0028 to 0x1053 -> { require(header.vr == "DS"); rescaleSlope = text().toDouble() }
+                        0x0028 to 0x1056 -> { require(header.vr == "CS"); voiLutFunction = text() }
                         0x0018 to 0x1063 -> { require(header.vr == "DS"); frameTime = text().toDouble() }
                         0x0018 to 0x1065 -> { require(header.vr == "DS"); frameTimeVector = text().split('\\').map { it.toDouble() } }
                         0x0018 to 0x1510 -> { require(header.vr == "DS"); primaryAngle = text().toDouble() }
@@ -157,7 +177,7 @@ object DicomXaStreamMetadataReader {
     }
 
     private fun isSelected(group: Int, element: Int): Boolean =
-        (group == 0x0028 && element in setOf(0x0002, 0x0004, 0x0008, 0x0009, 0x0010, 0x0011, 0x0030, 0x0100, 0x0101, 0x0103)) ||
+        (group == 0x0028 && element in setOf(0x0002, 0x0004, 0x0008, 0x0009, 0x0010, 0x0011, 0x0030, 0x0100, 0x0101, 0x0103, 0x1050, 0x1051, 0x1052, 0x1053, 0x1056)) ||
         (group == 0x0018 && element in setOf(0x1063, 0x1065, 0x1510, 0x1511)) ||
         (group == 0x0008 && element == 0x002a)
 

@@ -25,7 +25,13 @@ data class DicomCineMetadata(
     val primaryAngleDegrees: Double?,
     val secondaryAngleDegrees: Double?,
     val acquisitionDateTime: String?,
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    val windowCenters: List<Double> = emptyList(),
+    val windowWidths: List<Double> = emptyList(),
+    val rescaleIntercept: Double = 0.0,
+    val rescaleSlope: Double = 1.0,
+    val voiLutFunction: String = "LINEAR",
+    val voiLutSequencePresent: Boolean = false
 ) {
     /**
      * Returns the source-relative timestamp for a zero-based Cine frame index.
@@ -93,6 +99,12 @@ data class DicomCineMetadata(
         if (primaryAngleDegrees != null && !primaryAngleDegrees.isFinite()) {
             issues += "Primary angle is not finite."
         }
+        if (windowCenters.any { !it.isFinite() }) issues += "Window Center contains a non-finite value."
+        if (windowWidths.any { !it.isFinite() || it <= 0.0 }) issues += "Window Width contains an invalid value."
+        if (windowCenters.isNotEmpty() != windowWidths.isNotEmpty() || (windowCenters.isNotEmpty() && windowCenters.size != windowWidths.size)) issues += "Window Center and Window Width values must be paired."
+        if (!rescaleIntercept.isFinite()) issues += "Rescale Intercept is invalid."
+        if (!rescaleSlope.isFinite() || rescaleSlope == 0.0) issues += "Rescale Slope is invalid."
+        if (voiLutFunction !in setOf("LINEAR", "LINEAR_EXACT", "SIGMOID")) issues += "Unsupported VOI LUT Function."
         if (secondaryAngleDegrees != null && !secondaryAngleDegrees.isFinite()) {
             issues += "Secondary angle is not finite."
         }

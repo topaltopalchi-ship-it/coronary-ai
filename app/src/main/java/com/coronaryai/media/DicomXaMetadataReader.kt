@@ -56,6 +56,12 @@ object DicomXaMetadataReader {
         var primaryAngle: Double? = null
         var secondaryAngle: Double? = null
         var acquisitionDateTime: String? = null
+        var windowCenters = emptyList<Double>()
+        var windowWidths = emptyList<Double>()
+        var rescaleIntercept = 0.0
+        var rescaleSlope = 1.0
+        var voiLutFunction = "LINEAR"
+        var voiLutSequencePresent = false
         val warnings = mutableListOf<String>()
 
         while (offset < scanEnd) {
@@ -84,7 +90,9 @@ object DicomXaMetadataReader {
                     transferSyntaxUid, numberOfFrames, rows, columns, samplesPerPixel,
                     photometric, bitsAllocated, bitsStored, pixelRepresentation, frameTime,
                     frameTimeVector, frameIncrementPointer, pixelSpacingRow, pixelSpacingColumn,
-                    primaryAngle, secondaryAngle, acquisitionDateTime, warnings
+                    primaryAngle, secondaryAngle, acquisitionDateTime, warnings,
+                    windowCenters, windowWidths, rescaleIntercept, rescaleSlope,
+                    voiLutFunction, voiLutSequencePresent
                 )
                 return Result(
                     metadata, true, true, metadata.validate().warnings, location
@@ -107,6 +115,20 @@ object DicomXaMetadataReader {
                 length = u16(bytes, offset + 6).toLong()
             }
 
+            if (group == 0x0028 && element == 0x3010) {
+                if (vr != "SQ") return failure("VOI LUT Sequence has an unexpected VR.", warnings)
+                voiLutSequencePresent = true
+                if (length == 0xffffffffL) {
+                    val sequenceEnd = skipUndefinedLengthSequence(bytes, offset + headerSize, scanEnd)
+                        ?: return failure("VOI LUT Sequence is incomplete or invalid.", warnings)
+                    offset = sequenceEnd
+                } else {
+                    val valueStart = offset + headerSize
+                    if (valueStart.toLong() + length > scanEnd) return failure("VOI LUT Sequence exceeds metadata bounds.", warnings)
+                    offset = valueStart + length.toInt()
+                }
+                continue
+            }
             if (length == 0xffffffffL) {
                 if (vr != "SQ") {
                     return failure(
@@ -151,6 +173,11 @@ object DicomXaMetadataReader {
                     0x0028 to 0x0100 -> { requireVr(vr, "US"); bitsAllocated = readUs(bytes, valueStart, valueLength) }
                     0x0028 to 0x0101 -> { requireVr(vr, "US"); bitsStored = readUs(bytes, valueStart, valueLength) }
                     0x0028 to 0x0103 -> { requireVr(vr, "US"); pixelRepresentation = readUs(bytes, valueStart, valueLength) }
+                    0x0028 to 0x1050 -> { requireVr(vr, "DS"); windowCenters = readDecimalValues(bytes, valueStart, valueLength) }
+                    0x0028 to 0x1051 -> { requireVr(vr, "DS"); windowWidths = readDecimalValues(bytes, valueStart, valueLength) }
+                    0x0028 to 0x1052 -> { requireVr(vr, "DS"); rescaleIntercept = readDecimalValues(bytes, valueStart, valueLength).singleOrNull() ?: throw IllegalArgumentException("Invalid Rescale Intercept.") }
+                    0x0028 to 0x1053 -> { requireVr(vr, "DS"); rescaleSlope = readDecimalValues(bytes, valueStart, valueLength).singleOrNull() ?: throw IllegalArgumentException("Invalid Rescale Slope.") }
+                    0x0028 to 0x1056 -> { requireVr(vr, "CS"); voiLutFunction = readText(bytes, valueStart, valueLength) }
                     0x0018 to 0x1063 -> { requireVr(vr, "DS"); frameTime = readDecimalValues(bytes, valueStart, valueLength).singleOrNull() ?: throw IllegalArgumentException("Invalid Frame Time.") }
                     0x0018 to 0x1065 -> { requireVr(vr, "DS"); frameTimeVector = readDecimalValues(bytes, valueStart, valueLength) }
                     0x0018 to 0x1510 -> { requireVr(vr, "DS"); primaryAngle = readDecimalValues(bytes, valueStart, valueLength).singleOrNull() ?: throw IllegalArgumentException("Invalid Primary Angle.") }
@@ -235,12 +262,15 @@ object DicomXaMetadataReader {
         pixelRepresentation: Int?, frameTime: Double?, frameTimeVector: List<Double>,
         frameIncrementPointer: List<Int>, pixelSpacingRow: Double?, pixelSpacingColumn: Double?,
         primaryAngle: Double?, secondaryAngle: Double?, acquisitionDateTime: String?,
-        warnings: List<String>
+        warnings: List<String>, windowCenters: List<Double>, windowWidths: List<Double>,
+        rescaleIntercept: Double, rescaleSlope: Double, voiLutFunction: String,
+        voiLutSequencePresent: Boolean
     ) = DicomCineMetadata(
         transferSyntaxUid, numberOfFrames, rows, columns, samplesPerPixel, photometric,
         bitsAllocated, bitsStored, pixelRepresentation, frameTime, frameTimeVector,
         frameIncrementPointer, pixelSpacingRow, pixelSpacingColumn, primaryAngle,
-        secondaryAngle, acquisitionDateTime, warnings
+        secondaryAngle, acquisitionDateTime, warnings, windowCenters, windowWidths,
+        rescaleIntercept, rescaleSlope, voiLutFunction, voiLutSequencePresent
     )
 
     private fun failure(message: String, warnings: List<String> = emptyList()) =

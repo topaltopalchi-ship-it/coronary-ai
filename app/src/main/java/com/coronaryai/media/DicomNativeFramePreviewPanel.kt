@@ -97,7 +97,7 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFram
                                 pixelData = parsed.pixelDataLocation!!,
                                 selectedFrameIndices = indices
                             ) { frame ->
-                                generated += DicomFramePreview(frame.index, frame.toDisplayBitmap())
+                                generated += DicomFramePreview(frame.index, frame.toDisplayBitmap(metadata))
                             }
                             "استخراج ${generated.size} فریم نمونه با موفقیت انجام شد. این فقط رمزگشایی فنی پیکسل‌هاست."
                         } catch (error: Exception) {
@@ -178,7 +178,7 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFram
     }
 }
 
-private fun DicomNativeFrameReader.Frame.toDisplayBitmap(): Bitmap {
+private fun DicomNativeFrameReader.Frame.toDisplayBitmap(metadata: DicomCineMetadata): Bitmap {
     // Bound preview memory independently of the source DICOM resolution.
     val maxDimension = 1024
     val scale = maxOf(
@@ -194,33 +194,24 @@ private fun DicomNativeFrameReader.Frame.toDisplayBitmap(): Bitmap {
     }
 
     val output = IntArray(pixelCount.toInt())
-    val mask = (1 shl bitsStored) - 1
-    val signedOffset = 1 shl (bitsStored - 1)
-    val minimum = if (pixelRepresentation == 1) -signedOffset else 0
-    val maximum = if (pixelRepresentation == 1) signedOffset - 1 else mask
-    val range = (maximum - minimum).coerceAtLeast(1)
-    val bytesPerSample = bitsAllocated / 8
-
+    require(!metadata.voiLutSequencePresent) { "VOI LUT Sequence is not supported by this preview renderer." }
+    val minStored = if (pixelRepresentation == 1) -(1 shl (bitsStored - 1)) else 0
+    val maxStored = if (pixelRepresentation == 1) (1 shl (bitsStored - 1)) - 1 else (1 shl bitsStored) - 1
+    val output = IntArray(pixelCount.toInt())
     for (y in 0 until outputRows) {
         val sourceY = (y.toLong() * rows / outputRows).toInt().coerceAtMost(rows - 1)
         for (x in 0 until outputColumns) {
             val sourceX = (x.toLong() * columns / outputColumns).toInt().coerceAtMost(columns - 1)
             val sampleIndex = sourceY * columns + sourceX
             val byteIndex = sampleIndex * bytesPerSample
-            val raw = if (bitsAllocated == 8) {
-                pixelBytes[byteIndex].toInt() and 0xff
-            } else {
-                (pixelBytes[byteIndex].toInt() and 0xff) or
-                    ((pixelBytes[byteIndex + 1].toInt() and 0xff) shl 8)
-            }
-            val stored = raw and mask
-            val sample = if (pixelRepresentation == 1 && (stored and signedOffset) != 0) {
-                stored - (1 shl bitsStored)
-            } else stored
-            var gray = (((sample - minimum).toLong() * 255L) / range).toInt().coerceIn(0, 255)
-            if (photometricInterpretation == "MONOCHROME1") gray = 255 - gray
-            output[y * outputColumns + x] =
-                (0xff shl 24) or (gray shl 16) or (gray shl 8) or gray
+            val raw = if (bitsAllocated == 8) pixelBytes[byteIndex].toInt() and 0xff else
+                (pixelBytes[byteIndex].toInt() and 0xff) or ((pixelBytes[byteIndex + 1].toInt() and 0xff) shl 8)
+            val stored = raw and ((1 shl bitsStored) - 1)
+            val sample = if (pixelRepresentation == 1 && (stored and (1 shl (bitsStored - 1))) != 0)
+                stored - (1 shl bitsStored) else stored
+            output[y * outputColumns + x] = DicomGrayscaleTransform.toGray(
+                sample, minStored, maxStored, metadata, photometricInterpretation == "MONOCHROME1"
+            )
         }
     }
 
