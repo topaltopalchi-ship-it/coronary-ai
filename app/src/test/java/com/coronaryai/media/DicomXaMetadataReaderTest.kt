@@ -45,6 +45,61 @@ class DicomXaMetadataReaderTest {
     }
 
     @Test
+    fun derivesFrameTimestampsFromFrameTimeVectorAndConstantFrameTime() {
+        val vectorMetadata = DicomCineMetadata(
+            transferSyntaxUid = "1.2.840.10008.1.2.1",
+            numberOfFrames = 3,
+            rows = 10,
+            columns = 10,
+            samplesPerPixel = 1,
+            photometricInterpretation = "MONOCHROME2",
+            bitsAllocated = 8,
+            bitsStored = 8,
+            pixelRepresentation = 0,
+            frameTimeMs = 40.0,
+            frameTimeVectorMs = listOf(0.0, 33.3, 40.0),
+            frameIncrementPointer = emptyList(),
+            pixelSpacingRowMm = null,
+            pixelSpacingColumnMm = null,
+            primaryAngleDegrees = 20.0,
+            secondaryAngleDegrees = -5.0,
+            acquisitionDateTime = null
+        )
+        assertEquals(0L, vectorMetadata.frameTimestampMillis(0))
+        assertEquals(33L, vectorMetadata.frameTimestampMillis(1))
+        assertEquals(73L, vectorMetadata.frameTimestampMillis(2))
+        assertEquals(null, vectorMetadata.frameTimestampMillis(3))
+
+        val constantMetadata = vectorMetadata.copy(frameTimeVectorMs = emptyList())
+        assertEquals(80L, constantMetadata.frameTimestampMillis(2))
+    }
+
+    @Test
+    fun rejectsInvalidFrameTimingInsteadOfInventingTimestamps() {
+        val metadata = DicomCineMetadata(
+            transferSyntaxUid = "1.2.840.10008.1.2.1",
+            numberOfFrames = 2,
+            rows = 10,
+            columns = 10,
+            samplesPerPixel = 1,
+            photometricInterpretation = "MONOCHROME2",
+            bitsAllocated = 8,
+            bitsStored = 8,
+            pixelRepresentation = 0,
+            frameTimeMs = null,
+            frameTimeVectorMs = listOf(0.0),
+            frameIncrementPointer = emptyList(),
+            pixelSpacingRowMm = null,
+            pixelSpacingColumnMm = null,
+            primaryAngleDegrees = null,
+            secondaryAngleDegrees = null,
+            acquisitionDateTime = null
+        )
+        assertEquals(null, metadata.frameTimestampMillis(0))
+        assertEquals(null, metadata.frameTimestampMillis(1))
+    }
+
+    @Test
     fun rejectsUnsupportedTransferSyntax() {
         val result = DicomXaMetadataReader.read(byteArrayOf(), 0, "1.2.840.10008.1.2.4.90")
         assertFalse(result.supported)
