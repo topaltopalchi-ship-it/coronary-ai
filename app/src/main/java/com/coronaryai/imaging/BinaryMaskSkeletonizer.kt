@@ -33,7 +33,8 @@ data class BinarySkeletonGraph(
      * Branched, cyclic, or topologically ambiguous graphs are rejected.
      */
     fun orderedSimplePathOrNull(): List<SkeletonPixel>? {
-        if (branchPointCount != 0 || endpointCount != 2) return null
+        // Recompute topology from the actual coordinate set. Stored neighbor counts are
+        // diagnostic metadata and may differ from the no-corner-cut path adjacency.
         val byCoordinate = skeletonPixels.associateBy { it.x to it.y }
         if (byCoordinate.size != skeletonPixels.size) return null
         val neighbors = skeletonPixels.associate { pixel ->
@@ -49,7 +50,8 @@ data class BinarySkeletonGraph(
             }
             (pixel.x to pixel.y) to adjacent
         }
-        if (neighbors.values.any { it.size !in 1..2 }) return null
+        val degrees = neighbors.values.map { it.size }
+        if (degrees.count { it == 1 } != 2 || degrees.any { it !in 1..2 }) return null
         val start = skeletonPixels.singleOrNull { neighbors[it.x to it.y]?.size == 1 } ?: return null
         val ordered = ArrayList<SkeletonPixel>(skeletonPixels.size)
         val visited = HashSet<Pair<Int, Int>>()
