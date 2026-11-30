@@ -8,7 +8,8 @@ package com.coronaryai.imaging
  */
 data class OfflineSegmentationAnalysis(
     val inference: LocalInferenceResult,
-    val segmentation: SegmentationDecodeResult?
+    val segmentation: SegmentationDecodeResult?,
+    val skeletonization: SkeletonizationResult? = null
 ) {
     val researchOnly: Boolean = true
     val clinicalInterpretationAllowed: Boolean = false
@@ -20,7 +21,11 @@ class OfflineSegmentationPipeline(
     fun loadModel(descriptor: LocalModelDescriptor): ModelVerificationResult =
         runtime.load(descriptor)
 
-    fun analyze(input: ModelTensor): OfflineSegmentationAnalysis {
+    fun analyze(
+        input: ModelTensor,
+        targetClassIndex: Int? = null,
+        minimumForegroundPixels: Int = 8
+    ): OfflineSegmentationAnalysis {
         val inference = runtime.infer(input)
         val segmentation = if (
             inference.status == LocalInferenceStatus.OUTPUT_AVAILABLE &&
@@ -30,7 +35,16 @@ class OfflineSegmentationPipeline(
         } else {
             null
         }
-        return OfflineSegmentationAnalysis(inference, segmentation)
+        val skeletonization = if (targetClassIndex != null &&
+            segmentation is SegmentationDecodeResult.Decoded
+        ) {
+            BinaryMaskSkeletonizer.extract(
+                segmentation.mask, targetClassIndex, minimumForegroundPixels
+            )
+        } else {
+            null
+        }
+        return OfflineSegmentationAnalysis(inference, segmentation, skeletonization)
     }
 
     override fun close() = runtime.close()

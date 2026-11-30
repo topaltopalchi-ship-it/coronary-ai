@@ -52,6 +52,8 @@ class OfflineSegmentationPipelineTest {
             assertArrayEquals(intArrayOf(1, 0, 2, 1), mask.classIndexByPixel)
             assertTrue(output.researchOnly)
             assertFalse(output.clinicalInterpretationAllowed)
+            val skeletonized = pipeline.analyze(input, targetClassIndex = 1, minimumForegroundPixels = 1)
+            assertTrue(skeletonized.skeletonization is SkeletonizationResult.Extracted)
             pipeline.close()
         } finally {
             file.delete()
