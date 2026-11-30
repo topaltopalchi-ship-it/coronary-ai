@@ -67,6 +67,8 @@ data class CapturedFrame(
     val sourcePrimaryAngleDegrees: Double? = null,
     /** DICOM C-arm secondary angle from the source header; never inferred from pixels. */
     val sourceSecondaryAngleDegrees: Double? = null,
+    /** Stable identifier derived only from source DICOM view-angle metadata when available. */
+    val sourceViewIdentifier: String? = null,
     /** Stable source category used to prevent DICOM metadata being mistaken for camera metadata. */
     val sourceKind: String = "LOCAL_IMAGE"
 )
