@@ -142,7 +142,8 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> U
                                     sourceTimestampMillis = frameTime,
                                     sourcePrimaryAngleDegrees = metadata?.primaryAngleDegrees,
                                     sourceSecondaryAngleDegrees = metadata?.secondaryAngleDegrees,
-                                    sourceKind = sourceView
+                                    sourceViewIdentifier = sourceView,
+                                    sourceKind = "DICOM"
                                 )
                             )
                         } else {
