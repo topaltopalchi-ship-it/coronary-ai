@@ -113,8 +113,19 @@ class LocalModelPackageInstallerTest {
     fun rejectsOversizedArtifactAndArchive() {
         val root = createTempDirectory("coronary-model-install").toFile()
         try {
-            val tooLarge = LocalModelPackagePackageInstallerPlaceholder
-            assertNotNull(tooLarge)
+            val tooLarge = LocalModelPackageInstaller.install(
+                ByteArrayInputStream(zip(artifactName to artifactBytes)),
+                contract(), root, maxModelBytes = 4
+            )
+            assertTrue(tooLarge is LocalModelPackageInstallResult.Rejected)
+            assertTrue(root.listFiles()!!.isEmpty())
+
+            val archiveLimit = LocalModelPackageInstaller.install(
+                ByteArrayInputStream(zip(artifactName to artifactBytes)),
+                contract(), root, maxArchiveBytes = 10
+            )
+            assertTrue(archiveLimit is LocalModelPackageInstallResult.Rejected)
+            assertTrue(root.listFiles()!!.isEmpty())
         } finally {
             root.deleteRecursively()
         }
