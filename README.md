@@ -51,3 +51,11 @@ Manual on-image ruler, catheter calibration, manual vessel-diameter entry, and m
 
 ## Safety
 Engineering prototype only; not a validated medical device. It does not diagnose disease or recommend treatment for actual patients. All outputs require interventional-cardiologist review. Clinical use requires representative independently annotated datasets, prospective validation, risk management, cybersecurity/privacy review, and applicable regulatory clearance.
+
+
+## Offline inference integration increment
+- Added a generic spatial segmentation decoder for verified local FLOAT32 outputs shaped `[1, height, width, classes]`.
+- The decoder preserves frame provenance and converts each pixel's class scores to a class index using argmax. It intentionally does not assign anatomical labels such as LAD/LCX/RCA, calculate stenosis, or produce clinical interpretations.
+- Added an offline pipeline that connects the existing SHA-256-verified local TensorFlow Lite runtime to the spatial decoder.
+- Added synthetic unit tests for spatial decoding, raw logits, invalid tensor shapes, non-finite values, provenance preservation, and end-to-end pipeline wiring.
+- No trained coronary model weights are included. A real model artifact, its exact input/output contract, representative annotated data, and independent clinical validation are still required before any clinical analysis can be considered.
