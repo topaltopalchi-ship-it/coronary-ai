@@ -48,7 +48,7 @@ class SyntaxLesionRuleCalculatorTest {
             bluntStump = true,
             bridgingCollaterals = true,
             nonVisibleDistalSegments = 2,
-            sideBranchPattern = SyntaxCtoSideBranchPattern.BOTH_BELOW_AND_AT_LEAST_1_5_MM
+            sideBranchPattern = SyntaxCtoSideBranchPattern.ONLY_BELOW_1_5_MM
         )
         val result = SyntaxLesionRuleCalculator.calculate(lesion(stenosis = 100, cto = cto))
         assertEquals(5, result.stenosisMultiplier)
