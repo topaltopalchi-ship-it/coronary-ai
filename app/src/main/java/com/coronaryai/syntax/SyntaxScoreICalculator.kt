@@ -48,7 +48,7 @@ object SyntaxScoreICalculator {
         }
 
         input.diffuseSmallVesselSegments.forEach { observation ->
-            val linkedLesion = input.lesions.single { it.lesionId == observation.distalToLesionId }
+            val linkedLesion = input.lesions.single { it.lesionId == observation.associatedLesionId }
             require(linkedLesion.chronicTotalOcclusion == null) {
                 "Diffuse disease cannot be scored for a vessel with total occlusion"
             }
