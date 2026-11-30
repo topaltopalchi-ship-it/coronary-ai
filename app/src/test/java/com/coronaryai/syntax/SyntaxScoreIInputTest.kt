@@ -106,7 +106,9 @@ class SyntaxScoreIInputTest {
                 medina = "1,0,0",
                 angleBelow70Degrees = false,
                 junction = SyntaxBifurcationJunction.LAD_PROX_MID_D1,
-                distanceFromBifurcationPointMm = 2.0
+                distanceFromBifurcationPointMm = 2.0,
+                distalMainVesselDiameterMm = 2.5,
+                sideBranchDiameterMm = 2.0
             ),
             chronicTotalOcclusion = cto
         )
@@ -197,7 +199,9 @@ class SyntaxScoreIInputTest {
             angleBelow70Degrees = false,
             junction = SyntaxBifurcationJunction.LM_LAD_LCX,
             distanceFromBifurcationPointMm = 2.0,
-            medinaSegmentOrder = listOf("5", "11", "6")
+            medinaSegmentOrder = listOf("5", "11", "6"),
+            distalMainVesselDiameterMm = 2.5,
+            sideBranchDiameterMm = 2.0
         )
         val input = SyntaxLesionInput(
             lesionId = "LM-BIF",
@@ -217,7 +221,9 @@ class SyntaxScoreIInputTest {
                 angleBelow70Degrees = false,
                 junction = SyntaxBifurcationJunction.LAD_PROX_MID_D1,
                 distanceFromBifurcationPointMm = 2.0,
-                medinaSegmentOrder = listOf("6", "9", "7")
+                medinaSegmentOrder = listOf("6", "9", "7"),
+                distalMainVesselDiameterMm = 2.5,
+                sideBranchDiameterMm = 2.0
             )
         }
     }
