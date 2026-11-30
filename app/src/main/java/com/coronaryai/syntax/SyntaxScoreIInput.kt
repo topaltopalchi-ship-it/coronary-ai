@@ -14,17 +14,17 @@ data class SyntaxCtoFeatures(
     val bridgingCollaterals: Boolean,
     /** Number of segments not visualised beyond the occlusion before the first distal segment is seen. */
     val nonVisibleDistalSegments: Int,
+    val sideBranchPattern: SyntaxCtoSideBranchPattern,
     /** Explicit confirmation that a side branch arises at the occlusion site. */
-    val sideBranchAtOcclusion: Boolean,
-    val sideBranchPattern: SyntaxCtoSideBranchPattern
+    val sideBranchAtOcclusion: Boolean = false
 ) {
     init {
         require(nonVisibleDistalSegments >= 0)
         require(
-            sideBranchAtOcclusion ||
-                sideBranchPattern == SyntaxCtoSideBranchPattern.NONE
+            if (sideBranchAtOcclusion) sideBranchPattern != SyntaxCtoSideBranchPattern.NONE
+            else sideBranchPattern == SyntaxCtoSideBranchPattern.NONE
         ) {
-            "A CTO side-branch diameter pattern can only be recorded when a side branch is confirmed at the occlusion"
+            "A CTO side-branch diameter pattern must agree with explicit presence or absence of a branch at the occlusion"
         }
     }
 }
