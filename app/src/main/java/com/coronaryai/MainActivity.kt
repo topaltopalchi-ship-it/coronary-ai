@@ -276,11 +276,15 @@ private fun CoronaryAiApp() {
                                                     bitmap = ownedBitmap,
                                                     provenance = FrameProvenance(
                                                         sourceId = frame.id,
-                                                        frameIndex = 0L,
-                                                        timestampMillis = frame.timestampNanos / 1_000_000L,
-                                                        sourceKind = "SELECTED_LOCAL_FRAME",
-                                                        viewIdentifier = acquisitionViewId.trim().ifBlank { "unspecified" },
-                                                        acquisitionAngleDegrees = acquisitionAngleText.toDoubleOrNull()?.takeIf { it.isFinite() },
+                                                        frameIndex = frame.sourceFrameIndex ?: 0L,
+                                                        timestampMillis = frame.sourceTimestampMillis
+                                                            ?: frame.timestampNanos / 1_000_000L,
+                                                        sourceKind = frame.sourceKind,
+                                                        viewIdentifier = frame.sourceViewIdentifier
+                                                            ?: acquisitionViewId.trim().ifBlank { "unspecified" },
+                                                        acquisitionAngleDegrees = frame.sourcePrimaryAngleDegrees
+                                                            ?: acquisitionAngleText.toDoubleOrNull()?.takeIf { it.isFinite() },
+                                                        acquisitionSecondaryAngleDegrees = frame.sourceSecondaryAngleDegrees,
                                                         originalWidth = frame.width,
                                                         originalHeight = frame.height,
                                                         rotationDegrees = frame.rotationDegrees
