@@ -64,7 +64,7 @@ class SyntaxScoreIInputTest {
     @Test
     fun rejectsUnsupportedMedinaPattern() {
         assertThrows(IllegalArgumentException::class.java) {
-            SyntaxBifurcationFeatures("0,0,0", angleBelow70Degrees = false)
+            SyntaxBifurcationFeatures("0,0,0", angleBelow70Degrees = false, junction = SyntaxBifurcationJunction.LAD_PROX_MID_D1)
         }
     }
 
