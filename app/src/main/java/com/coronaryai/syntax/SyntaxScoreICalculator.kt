@@ -23,6 +23,12 @@ object SyntaxScoreICalculator {
     fun calculate(input: SyntaxScoreIInput): SyntaxScoreIResult {
         require(input.leftAndRightSystemsReviewed)
         require(input.lesionGroupingConfirmed)
+        require(
+            input.lesionSeparationReviews.isEmpty() ||
+                SyntaxLesionGroupingReviewer.allReviewedAndConfirmed(input.lesionSeparationReviews)
+        ) {
+            "Every recorded candidate serial-lesion pair requires a specialist decision before scoring"
+        }
 
         val lesionScores = input.lesions.map { lesion ->
             require(lesion.chronicTotalOcclusion == null || lesion.segmentCodes.size == 1) {
