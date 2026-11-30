@@ -22,6 +22,14 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+private fun resultPixelDataSummary(
+    location: DicomXaMetadataReader.PixelDataLocation?
+): String? {
+    location ?: return null
+    val length = if (location.undefinedLength) "نامعین" else location.declaredLength?.toString() ?: "نامشخص"
+    return "VR=${location.valueRepresentation}، offset=${location.valueOffset}، length=$length بایت؛ بدون رمزگشایی"
+}
+
 @Composable
 fun DicomMetadataReviewPanel(uri: android.net.Uri) {
     val context = LocalContext.current
@@ -96,6 +104,9 @@ fun DicomMetadataReviewPanel(uri: android.net.Uri) {
                                         append("\nزاویه‌های دستگاه: ${metadata.primaryAngleDegrees ?: "نامشخص"} / ${metadata.secondaryAngleDegrees ?: "نامشخص"}")
                                         append("\nPixel Spacing: ${metadata.pixelSpacingRowMm ?: "نامشخص"} / ${metadata.pixelSpacingColumnMm ?: "نامشخص"}")
                                         append("\nاعتبار ساختاری متادیتا: ${metadata.validate().structurallyValid}")
+                                        resultPixelDataSummary(metadataResult.pixelDataLocation)?.let { summary ->
+                                            append("\nPixel Data: ").append(summary)
+                                        }
                                     }
                                 } else if (metadataResult != null) {
                                     append("\n\nخواندن متادیتای Dataset کامل نشد:")
