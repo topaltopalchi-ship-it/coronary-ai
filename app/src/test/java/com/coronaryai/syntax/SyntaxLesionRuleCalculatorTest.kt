@@ -12,6 +12,8 @@ class SyntaxLesionRuleCalculatorTest {
         length: Double? = null,
         aortoOstial: Boolean = false,
         tortuosity: Boolean = false,
+        bendsAtLeast90: Int = if (tortuosity) 1 else 0,
+        bends45To89: Int = 0,
         calcification: Boolean = false,
         thrombus: Boolean = false
     ) = SyntaxLesionInput(
@@ -36,7 +38,8 @@ class SyntaxLesionRuleCalculatorTest {
             else listOf(2.5, 2.4, 2.2),
         aortoOstial = aortoOstial,
         aortoOstialDistanceFromOriginMm = if (aortoOstial) 2.0 else null,
-        severeProximalTortuosity = tortuosity,
+        proximalBendsAtLeast90Degrees = bendsAtLeast90,
+        proximalBends45To89Degrees = bends45To89,
         heavyCalcification = calcification,
         thrombus = thrombus,
         chronicTotalOcclusion = cto
@@ -91,6 +94,23 @@ class SyntaxLesionRuleCalculatorTest {
             )
         )
         assertEquals(7, result.modifierPoints)
+    }
+
+
+    @Test
+    fun severeTortuosityRequiresOneNinetyDegreeBendOrThreeModerateBends() {
+        val oneSevereBend = SyntaxLesionRuleCalculator.calculate(
+            lesion(tortuosity = false, bendsAtLeast90 = 1)
+        )
+        val twoModerateBends = SyntaxLesionRuleCalculator.calculate(
+            lesion(tortuosity = false, bends45To89 = 2)
+        )
+        val threeModerateBends = SyntaxLesionRuleCalculator.calculate(
+            lesion(tortuosity = false, bends45To89 = 3)
+        )
+        assertEquals(2, oneSevereBend.modifierPoints)
+        assertEquals(0, twoModerateBends.modifierPoints)
+        assertEquals(2, threeModerateBends.modifierPoints)
     }
 
     @Test
