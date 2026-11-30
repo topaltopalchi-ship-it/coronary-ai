@@ -57,6 +57,8 @@ private fun CoronaryAiApp() {
         var isFrameAnalyzing by remember { mutableStateOf(false) }
         var isVideoSequenceAnalyzing by remember { mutableStateOf(false) }
         var videoSequenceStatus by remember { mutableStateOf("پس از بارگذاری مدل پژوهشی، تحلیل چندفریمی ویدئوی رمزگذاری‌شده فعال می‌شود.") }
+        var acquisitionViewId by remember { mutableStateOf("view-1") }
+        var acquisitionAngleText by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
 
         DisposableEffect(sequenceCoordinator) {
@@ -95,6 +97,31 @@ private fun CoronaryAiApp() {
                             "تصویر دوربین از مانیتور، ویدئوی اصلی DICOM دستگاه نیست. به‌علت پرسپکتیو، بزرگ‌نمایی و نبود مقیاس معتبر، اندازه‌گیری میلی‌متری و درصد تنگی از این ورودی غیرفعال است.",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
+                ElevatedCard {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("مشخصات نمای تصویربرداری", style = MaterialTheme.typography.titleMedium)
+                        OutlinedTextField(
+                            value = acquisitionViewId,
+                            onValueChange = { acquisitionViewId = it.take(40) },
+                            label = { Text("شناسه نما (مثلاً LAO-CRA)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = acquisitionAngleText,
+                            onValueChange = { acquisitionAngleText = it.take(16) },
+                            label = { Text("زاویه C-arm بر حسب درجه (اختیاری)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "زاویه باید از تنظیم واقعی دستگاه ثبت شود؛ مقدار حدسی وارد نکنید. این اطلاعات فقط برای مرتب‌سازی پژوهشی نماهاست و کالیبراسیون هندسی ایجاد نمی‌کند.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -150,7 +177,8 @@ private fun CoronaryAiApp() {
                                             encryptedFile = video,
                                             sourceId = video.name,
                                             coordinator = coordinator,
-                                            viewIdentifier = "unspecified",
+                                            viewIdentifier = acquisitionViewId.trim().ifBlank { "unspecified" },
+                                            acquisitionAngleDegrees = acquisitionAngleText.toDoubleOrNull()?.takeIf { it.isFinite() },
                                             maxFrames = 12
                                         )
                                     }
@@ -251,6 +279,8 @@ private fun CoronaryAiApp() {
                                                         frameIndex = 0L,
                                                         timestampMillis = frame.timestampNanos / 1_000_000L,
                                                         sourceKind = "SELECTED_LOCAL_FRAME",
+                                                        viewIdentifier = acquisitionViewId.trim().ifBlank { "unspecified" },
+                                                        acquisitionAngleDegrees = acquisitionAngleText.toDoubleOrNull()?.takeIf { it.isFinite() },
                                                         originalWidth = frame.width,
                                                         originalHeight = frame.height,
                                                         rotationDegrees = frame.rotationDegrees
