@@ -58,7 +58,17 @@ data class CapturedFrame(
     val rotationDegrees: Int,
     val timestampNanos: Long,
     val bitmap: Bitmap,
-    val quantitativeMeasurementAllowed: Boolean = false
+    val quantitativeMeasurementAllowed: Boolean = false,
+    /** Source-relative DICOM Cine frame index; null for camera or ordinary still images. */
+    val sourceFrameIndex: Long? = null,
+    /** Source-relative DICOM acquisition time; null when the source has no valid timing metadata. */
+    val sourceTimestampMillis: Long? = null,
+    /** DICOM C-arm primary angle from the source header; never inferred from pixels. */
+    val sourcePrimaryAngleDegrees: Double? = null,
+    /** DICOM C-arm secondary angle from the source header; never inferred from pixels. */
+    val sourceSecondaryAngleDegrees: Double? = null,
+    /** Stable source category used to prevent DICOM metadata being mistaken for camera metadata. */
+    val sourceKind: String = "LOCAL_IMAGE"
 )
 
 @Composable
