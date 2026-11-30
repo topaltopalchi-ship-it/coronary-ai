@@ -155,7 +155,9 @@ private fun CoronaryAiApp() {
                         asset.isDicom -> key(asset.uri) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 DicomMetadataReviewPanel(uri = asset.uri)
-                                DicomNativeFramePreviewPanel(uri = asset.uri)
+                                DicomNativeFramePreviewPanel(uri = asset.uri) { selectedFrame ->
+                                    latestCapturedFrame = selectedFrame
+                                }
                             }
                         }
                         else -> key(asset.uri) {
