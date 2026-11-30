@@ -23,10 +23,11 @@ import java.io.File
  * Loading checks tensor metadata but does not run inference or enable clinical interpretation.
  */
 @Composable
-fun LocalModelPackageInstallPanel() {
+fun LocalModelPackageInstallPanel(onRuntimeLoaded: (LocalModelRuntime, LocalModelDescriptor) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val runtime = remember { LocalModelRuntime(TensorFlowLiteLocalEngine(numThreads = 2)) }
+    val latestOnRuntimeLoaded by rememberUpdatedState(onRuntimeLoaded)
     var busy by remember { mutableStateOf(false) }
     var status by remember {
         mutableStateOf("بسته مدل پژوهشی را از حافظه گوشی یا USB انتخاب کنید.")
@@ -114,10 +115,12 @@ fun LocalModelPackageInstallPanel() {
                             LocalModelPackageRepository.loadIntoRuntime(File(path), runtime)
                         }
                         runtimeStatus = when (loadResult) {
-                            is ModelVerificationResult.Verified ->
+                            is ModelVerificationResult.Verified -> {
+                                latestOnRuntimeLoaded(runtime, loadResult.model.descriptor)
                                 "مدل ${loadResult.model.descriptor.modelId} نسخه " +
                                     "${loadResult.model.descriptor.version} در موتور محلی بارگذاری شد؛ " +
-                                    "هیچ استنتاجی اجرا نشده است."
+                                    "موتور پژوهشی برای تحلیل فنی فریم آماده است، اما خروجی تشخیصی فعال نیست."
+                            }
                             is ModelVerificationResult.Rejected ->
                                 "بارگذاری رد شد: ${loadResult.reason}"
                         }
