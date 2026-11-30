@@ -355,19 +355,29 @@ private fun CoronaryAiApp() {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 DicomMetadataReviewPanel(uri = asset.uri)
                                 DicomNativeFramePreviewPanel(uri = asset.uri) { dicomFrames ->
-                                    latestImportedDicomFrames?.closeOwner()
-                                    latestImportedDicomFrames = DicomFrameBatch(dicomFrames)
-                                    frameAnalysisStatus = if (sequenceCoordinator == null) {
-                                        "فریم‌های DICOM آماده شدند و تا بارگذاری مدل پژوهشی به‌صورت محلی نگه‌داری می‌شوند."
+                                    if (latestImportedMedia?.uri == asset.uri) {
+                                        latestImportedDicomFrames?.closeOwner()
+                                        latestImportedDicomFrames = DicomFrameBatch(dicomFrames)
+                                        frameAnalysisStatus = if (sequenceCoordinator == null) {
+                                            "فریم‌های DICOM آماده شدند و تا بارگذاری مدل پژوهشی به‌صورت محلی نگه‌داری می‌شوند."
+                                        } else {
+                                            "فریم‌های DICOM برای تحلیل خودکار به موتور محلی تحویل شدند."
+                                        }
                                     } else {
-                                        "فریم‌های DICOM برای تحلیل خودکار به موتور محلی تحویل شدند."
+                                        dicomFrames.forEach { frame ->
+                                            if (!frame.bitmap.isRecycled) frame.bitmap.recycle()
+                                        }
                                     }
                                 }
                             }
                         }
                         else -> key(asset.uri) {
                             LocalImageReviewPanel(uri = asset.uri) { selectedFrame ->
-                                latestCapturedFrame = selectedFrame.copy(quantitativeMeasurementAllowed = false)
+                                if (latestImportedMedia?.uri == asset.uri) {
+                                    latestCapturedFrame = selectedFrame.copy(quantitativeMeasurementAllowed = false)
+                                } else if (!selectedFrame.bitmap.isRecycled) {
+                                    selectedFrame.bitmap.recycle()
+                                }
                             }
                         }
                     }
