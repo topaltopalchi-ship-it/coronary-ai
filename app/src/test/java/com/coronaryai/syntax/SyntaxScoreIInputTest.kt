@@ -105,7 +105,8 @@ class SyntaxScoreIInputTest {
             bifurcation = SyntaxBifurcationFeatures(
                 medina = "1,0,0",
                 angleBelow70Degrees = false,
-                junction = SyntaxBifurcationJunction.LAD_PROX_MID_D1
+                junction = SyntaxBifurcationJunction.LAD_PROX_MID_D1,
+                distanceFromBifurcationPointMm = 2.0
             ),
             chronicTotalOcclusion = cto
         )
