@@ -148,4 +148,30 @@ class DicomNativeFrameReaderTest {
             ) { }
         }
     }
+    @Test
+    fun rejectsMetadataTransferSyntaxMismatch() {
+        assertThrows(IllegalArgumentException::class.java) {
+            DicomNativeFrameReader.readSelectedFrames(
+                ByteArrayInputStream(ByteArray(32)),
+                "1.2.840.10008.1.2.1",
+                metadata().copy(transferSyntaxUid = "1.2.840.10008.1.2"),
+                location(0, 12),
+                setOf(0)
+            ) { }
+        }
+    }
+
+    @Test
+    fun rejectsExcessiveFrameCountBeforeReadingStream() {
+        assertThrows(IllegalArgumentException::class.java) {
+            DicomNativeFrameReader.readSelectedFrames(
+                ByteArrayInputStream(ByteArray(0)),
+                "1.2.840.10008.1.2.1",
+                metadata(frames = DicomNativeFrameReader.MAX_FRAME_COUNT + 1),
+                location(0, 1),
+                setOf(0)
+            ) { }
+        }
+    }
+
 }
