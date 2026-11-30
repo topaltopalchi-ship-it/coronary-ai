@@ -84,6 +84,45 @@ class SyntaxScoreICalculatorTest {
     }
 
     @Test
+    fun diffuseSmallVesselPointsAreGlobalAndRequireSeventyFivePercentLength() {
+        val result = SyntaxScoreICalculator.calculate(
+            SyntaxScoreIInput(
+                dominance = SyntaxCoronaryDominance.RIGHT,
+                leftAndRightSystemsReviewed = true,
+                lesionGroupingConfirmed = true,
+                lesions = listOf(lesion("L1", setOf("6"))),
+                diffuseSmallVesselSegments = listOf(
+                    SyntaxDiffuseSmallVesselSegment("7", 75.0),
+                    SyntaxDiffuseSmallVesselSegment("8", 74.9),
+                    SyntaxDiffuseSmallVesselSegment("12a", 100.0)
+                )
+            )
+        )
+        assertEquals(2, result.diffuseSmallVesselPoints)
+        assertEquals(6.0 + 2.0, result.totalScore, 0.0001)
+    }
+
+    @Test
+    fun diffuseSmallVesselPointsAreNotRepeatedForEachLesion() {
+        val result = SyntaxScoreICalculator.calculate(
+            SyntaxScoreIInput(
+                dominance = SyntaxCoronaryDominance.RIGHT,
+                leftAndRightSystemsReviewed = true,
+                lesionGroupingConfirmed = true,
+                lesions = listOf(
+                    lesion("L1", setOf("6")),
+                    lesion("L2", setOf("7"))
+                ),
+                diffuseSmallVesselSegments = listOf(
+                    SyntaxDiffuseSmallVesselSegment("8", 80.0)
+                )
+            )
+        )
+        assertEquals(1, result.diffuseSmallVesselPoints)
+        assertEquals(13.0, result.totalScore, 0.0001)
+    }
+
+    @Test
     fun ctoCannotIncludeDistalSegmentsInLesionSegmentSet() {
         val cto = SyntaxCtoFeatures(
             age = SyntaxCtoAge.UNKNOWN,
