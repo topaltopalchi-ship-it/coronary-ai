@@ -121,6 +121,30 @@ class SyntaxScoreICalculatorTest {
         assertEquals(13.0, result.totalScore, 0.0001)
     }
 
+
+    @Test
+    fun diffuseDiseaseIsNotScoredForTotalOcclusionVessel() {
+        val cto = SyntaxCtoFeatures(
+            age = SyntaxCtoAge.UNKNOWN,
+            bluntStump = false,
+            bridgingCollaterals = false,
+            nonVisibleDistalSegments = 0,
+            sideBranchPattern = SyntaxCtoSideBranchPattern.NONE
+        )
+        val input = SyntaxScoreIInput(
+            dominance = SyntaxCoronaryDominance.RIGHT,
+            leftAndRightSystemsReviewed = true,
+            lesionGroupingConfirmed = true,
+            lesions = listOf(lesion("CTO", setOf("6"), 100, cto)),
+            diffuseSmallVesselSegments = listOf(
+                SyntaxDiffuseSmallVesselSegment("7", 80.0, "CTO")
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreICalculator.calculate(input)
+        }
+    }
+
     @Test
     fun ctoCannotIncludeDistalSegmentsInLesionSegmentSet() {
         val cto = SyntaxCtoFeatures(
