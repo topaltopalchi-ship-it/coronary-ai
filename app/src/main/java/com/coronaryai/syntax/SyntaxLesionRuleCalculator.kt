@@ -35,7 +35,7 @@ object SyntaxLesionRuleCalculator {
             if (bifurcation.angleBelow70Degrees) details["bifurcation_angle_below_70"] = 1
         }
         if (lesion.aortoOstial) details["aorto_ostial"] = 1
-        if (lesion.severeProximalTortuosity) details["severe_proximal_tortuosity"] = 2
+        if (lesion.hasSevereProximalTortuosity) details["severe_proximal_tortuosity"] = 2
         if ((lesion.lesionLengthMm ?: 0.0) > 20.0) details["lesion_length_over_20_mm"] = 1
         if (lesion.heavyCalcification) details["heavy_calcification"] = 2
         if (lesion.thrombus) details["thrombus"] = 1
