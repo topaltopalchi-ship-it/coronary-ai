@@ -21,6 +21,7 @@ class DicomXaMetadataReaderTest {
             element(0x0028, 0x0103, "US", us(0)),
             element(0x0018, 0x1063, "DS", "33.3"),
             element(0x0018, 0x1065, "DS", "0\\33.3\\33.3"),
+            element(0x0028, 0x0009, "AT", byteArrayOf(0x18, 0x00, 0x65, 0x10)),
             element(0x0028, 0x0030, "DS", "0.2\\0.2"),
             element(0x0018, 0x1510, "DS", "25.0"),
             element(0x0018, 0x1511, "DS", "-10.0"),
