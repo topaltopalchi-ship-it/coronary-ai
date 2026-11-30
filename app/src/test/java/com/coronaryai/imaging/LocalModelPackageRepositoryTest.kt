@@ -3,6 +3,7 @@ package com.coronaryai.imaging
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -43,7 +44,7 @@ class LocalModelPackageRepositoryTest {
     }
 
     @Test fun rediscoversAndLoadsOnlyReverifiedPackageIntoRuntime() {
-        val root = createTempDirectory("model-repository").toFile()
+        val root = Files.createTempDirectory("model-repository").toFile()
         val engine = RecordingEngine()
         val runtime = LocalModelRuntime(engine)
         try {
@@ -63,7 +64,7 @@ class LocalModelPackageRepositoryTest {
     }
 
     @Test fun rejectsTamperedArtifactBeforeRuntimeLoad() {
-        val root = createTempDirectory("model-repository").toFile()
+        val root = Files.createTempDirectory("model-repository").toFile()
         val engine = RecordingEngine()
         val runtime = LocalModelRuntime(engine)
         try {
