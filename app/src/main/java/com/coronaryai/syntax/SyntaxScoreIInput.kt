@@ -19,14 +19,16 @@ data class SyntaxCtoFeatures(
     init { require(nonVisibleDistalSegments >= 0) }
 }
 
-enum class SyntaxBifurcationJunction(val segmentCodes: Set<String>) {
-    LM_LAD_LCX(setOf("5", "6", "11")),
-    LAD_PROX_MID_D1(setOf("6", "7", "9")),
-    LAD_MID_APICAL_D2(setOf("7", "8", "10")),
-    LCX_PROX_DISTAL_OM(setOf("11", "13", "12a")),
-    LCX_DISTAL_LPL(setOf("13", "14", "14a")),
-    RCA_DISTAL_PDA_PL(setOf("3", "4", "16")),
-    LCX_LEFT_DOM_PDA(setOf("13", "14", "15"))
+enum class SyntaxBifurcationJunction(val medinaSegmentCodes: List<String>) {
+    LM_LAD_LCX(listOf("5", "6", "11")),
+    LAD_PROX_MID_D1(listOf("6", "7", "9")),
+    LAD_MID_APICAL_D2(listOf("7", "8", "10")),
+    LCX_PROX_DISTAL_OM(listOf("11", "13", "12a")),
+    LCX_DISTAL_LPL(listOf("13", "14", "14a")),
+    RCA_DISTAL_PDA_PL(listOf("3", "4", "16")),
+    LCX_LEFT_DOM_PDA(listOf("13", "14", "15"));
+
+    val segmentCodes: Set<String> get() = medinaSegmentCodes.toSet()
 }
 
 enum class SyntaxTrifurcationJunction(val segmentCodes: Set<String>) {
@@ -107,6 +109,14 @@ data class SyntaxLesionInput(
         }
         require(bifurcation == null || segmentCodes.any { it in bifurcation.junction.segmentCodes }) {
             "Bifurcation lesion segments must involve the selected recognised junction"
+        }
+        bifurcation?.let { feature ->
+            val medinaBits = feature.medina.split(",").map { it == "1" }
+            require(medinaBits.size == 3 && medinaBits.indices.all { index ->
+                medinaBits[index] == (feature.junction.medinaSegmentCodes[index] in segmentCodes)
+            }) {
+                "Medina triplet must match the diseased proximal main, distal main and side-branch segments"
+            }
         }
         require(!doubleOstium || aortoOstial) {
             "Double-ostium flag is only meaningful for an aorto-ostial lesion"
