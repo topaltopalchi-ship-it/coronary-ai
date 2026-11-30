@@ -154,6 +154,20 @@ class SyntaxScoreIInputTest {
 
 
 
+
+    @Test
+    fun rejectsNegativeProximalBendCounts() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionInput(
+                lesionId = "BAD-BENDS",
+                segmentCodes = setOf("6"),
+                stenosisPercent = 75,
+                referenceVesselDiameterMm = 2.5,
+                proximalBendsAtLeast90Degrees = -1
+            )
+        }
+    }
+
     @Test
     fun aortoOstialRequiresMeasuredDistanceWithinThreeMillimetres() {
         assertThrows(IllegalArgumentException::class.java) {
