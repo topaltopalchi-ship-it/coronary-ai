@@ -57,6 +57,7 @@ object DicomNativeFrameReader {
         }
         require(metadata.samplesPerPixel == 1) { "Only single-sample monochrome images are supported." }
         val photometric = metadata.photometricInterpretation
+            ?: throw IllegalArgumentException("Photometric Interpretation is missing.")
         require(photometric == "MONOCHROME1" || photometric == "MONOCHROME2") {
             "Only MONOCHROME1 and MONOCHROME2 are supported."
         }
