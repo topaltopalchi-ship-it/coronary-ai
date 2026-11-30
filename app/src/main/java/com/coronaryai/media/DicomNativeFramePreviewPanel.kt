@@ -115,27 +115,35 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFram
                                 loading = false
                                 if (generated.isNotEmpty() && parsedMetadata != null) {
                                     val metadata = parsedMetadata!!
-                                    val frames = generated.map { preview ->
-                                        val ownedCopy = preview.bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                                            ?: throw IllegalStateException("کپی فریم DICOM برای موتور تحلیل ناموفق بود.")
-                                        val sourceView = "DICOM-P${metadata.primaryAngleDegrees ?: "NA"}-S${metadata.secondaryAngleDegrees ?: "NA"}"
-                                        CapturedFrame(
-                                            id = "dicom-frame-${preview.frameIndex}",
-                                            width = ownedCopy.width,
-                                            height = ownedCopy.height,
-                                            rotationDegrees = 0,
-                                            timestampNanos = (metadata.frameTimestampMillis(preview.frameIndex) ?: 0L) * 1_000_000L,
-                                            bitmap = ownedCopy,
-                                            quantitativeMeasurementAllowed = false,
-                                            sourceFrameIndex = preview.frameIndex.toLong(),
-                                            sourceTimestampMillis = metadata.frameTimestampMillis(preview.frameIndex),
-                                            sourcePrimaryAngleDegrees = metadata.primaryAngleDegrees,
-                                            sourceSecondaryAngleDegrees = metadata.secondaryAngleDegrees,
-                                            sourceViewIdentifier = sourceView,
-                                            sourceKind = "DICOM"
-                                        )
+                                    val ownedFrames = mutableListOf<CapturedFrame>()
+                                    try {
+                                        generated.forEach { preview ->
+                                            val ownedCopy = preview.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                                ?: throw IllegalStateException("کپی فریم DICOM برای موتور تحلیل ناموفق بود.")
+                                            val sourceView = "DICOM-P${metadata.primaryAngleDegrees ?: "NA"}-S${metadata.secondaryAngleDegrees ?: "NA"}"
+                                            val timestamp = metadata.frameTimestampMillis(preview.frameIndex)
+                                            ownedFrames += CapturedFrame(
+                                                id = "dicom-frame-${preview.frameIndex}",
+                                                width = ownedCopy.width,
+                                                height = ownedCopy.height,
+                                                rotationDegrees = 0,
+                                                timestampNanos = (timestamp ?: 0L) * 1_000_000L,
+                                                bitmap = ownedCopy,
+                                                quantitativeMeasurementAllowed = false,
+                                                sourceFrameIndex = preview.frameIndex.toLong(),
+                                                sourceTimestampMillis = timestamp,
+                                                sourcePrimaryAngleDegrees = metadata.primaryAngleDegrees,
+                                                sourceSecondaryAngleDegrees = metadata.secondaryAngleDegrees,
+                                                sourceViewIdentifier = sourceView,
+                                                sourceKind = "DICOM"
+                                            )
+                                        }
+                                        // Ownership transfers to the callback only after all frame copies succeed.
+                                        onFramesExtracted(ownedFrames.toList())
+                                    } catch (error: Exception) {
+                                        ownedFrames.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
+                                        status = "ارسال فریم‌ها به موتور تحلیل انجام نشد: ${error.localizedMessage ?: "خطای نامشخص"}"
                                     }
-                                    onFramesExtracted(frames)
                                 }
                             } else {
                                 generated.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
