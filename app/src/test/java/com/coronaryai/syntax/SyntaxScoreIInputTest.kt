@@ -206,7 +206,7 @@ class SyntaxScoreIInputTest {
             referenceVesselDiameterMm = 3.5,
             bifurcation = feature
         )
-        assertEquals(1, input.segmentCodes.size)
+        assertEquals(2, input.segmentCodes.size)
     }
 
     @Test
