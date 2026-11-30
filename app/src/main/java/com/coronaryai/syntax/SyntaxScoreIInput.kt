@@ -12,11 +12,21 @@ data class SyntaxCtoFeatures(
     val age: SyntaxCtoAge,
     val bluntStump: Boolean,
     val bridgingCollaterals: Boolean,
-    /** Count of segments not visible before the first distal segment is visualised. */
+    /** Number of segments not visualised beyond the occlusion before the first distal segment is seen. */
     val nonVisibleDistalSegments: Int,
+    /** Explicit confirmation that a side branch arises at the occlusion site. */
+    val sideBranchAtOcclusion: Boolean,
     val sideBranchPattern: SyntaxCtoSideBranchPattern
 ) {
-    init { require(nonVisibleDistalSegments >= 0) }
+    init {
+        require(nonVisibleDistalSegments >= 0)
+        require(
+            sideBranchAtOcclusion ||
+                sideBranchPattern == SyntaxCtoSideBranchPattern.NONE
+        ) {
+            "A CTO side-branch diameter pattern can only be recorded when a side branch is confirmed at the occlusion"
+        }
+    }
 }
 
 enum class SyntaxBifurcationJunction(val medinaSegmentCodes: List<String>) {
@@ -202,8 +212,11 @@ data class SyntaxLesionInput(
             "A 100% occlusion requires CTO features, and CTO features require 100% stenosis"
         }
         chronicTotalOcclusion?.let { cto ->
-            if (cto.sideBranchPattern == SyntaxCtoSideBranchPattern.BOTH_BELOW_AND_AT_LEAST_1_5_MM ||
-                cto.sideBranchPattern == SyntaxCtoSideBranchPattern.ONLY_AT_LEAST_1_5_MM
+            if (cto.sideBranchAtOcclusion &&
+                cto.sideBranchPattern in setOf(
+                    SyntaxCtoSideBranchPattern.BOTH_BELOW_AND_AT_LEAST_1_5_MM,
+                    SyntaxCtoSideBranchPattern.ONLY_AT_LEAST_1_5_MM
+                )
             ) {
                 require(bifurcation != null) {
                     "A CTO with a side branch at least 1.5 mm requires specialist review of the recognised bifurcation"
