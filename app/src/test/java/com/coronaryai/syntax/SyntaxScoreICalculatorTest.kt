@@ -29,6 +29,42 @@ class SyntaxScoreICalculatorTest {
     )
 
     @Test
+    fun lesionScoreRejectsModifierBreakdownThatDoesNotMatchTotal() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionScore(
+                lesionId = "AUDIT-FAIL",
+                segmentWeights = mapOf("6" to 3.5),
+                stenosisMultiplier = 2,
+                weightedSegmentPoints = 7.0,
+                modifierPoints = 2,
+                modifierDetails = mapOf("heavy_calcification" to 1),
+                totalPoints = 9.0
+            )
+        }
+    }
+
+    @Test
+    fun overallScoreRejectsTotalThatDoesNotMatchAuditedComponents() {
+        val lesionScore = SyntaxLesionScore(
+            lesionId = "AUDIT-OK",
+            segmentWeights = mapOf("6" to 3.5),
+            stenosisMultiplier = 2,
+            weightedSegmentPoints = 7.0,
+            modifierPoints = 1,
+            modifierDetails = mapOf("thrombus" to 1),
+            totalPoints = 8.0
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreIResult(
+                dominance = SyntaxCoronaryDominance.RIGHT,
+                lesionScores = listOf(lesionScore),
+                diffuseSmallVesselPoints = 1,
+                totalScore = 8.0
+            )
+        }
+    }
+
+    @Test
     fun rightDominanceUsesRightCoronaryAndCircumflexWeights() {
         assertEquals(1.0, SyntaxSegmentWeightTable.weight("4", SyntaxCoronaryDominance.RIGHT)!!, 0.0)
         assertEquals(0.5, SyntaxSegmentWeightTable.weight("16b", SyntaxCoronaryDominance.RIGHT)!!, 0.0)
