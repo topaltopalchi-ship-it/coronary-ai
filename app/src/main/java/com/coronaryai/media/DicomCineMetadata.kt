@@ -27,6 +27,29 @@ data class DicomCineMetadata(
     val acquisitionDateTime: String?,
     val warnings: List<String> = emptyList()
 ) {
+    /**
+     * Returns the source-relative timestamp for a zero-based Cine frame index.
+     * Frame Time Vector entries are treated as successive frame intervals (first entry zero);
+     * constant Frame Time is used only when no vector is present. Null means timing is absent
+     * or cannot be represented safely. This is acquisition timing metadata, not physiology.
+     */
+    fun frameTimestampMillis(frameIndex: Int): Long? {
+        if (frameIndex !in 0 until numberOfFrames) return null
+        val elapsed = if (frameTimeVectorMs.isNotEmpty()) {
+            if (frameTimeVectorMs.size != numberOfFrames ||
+                frameTimeVectorMs.any { !it.isFinite() || it < 0.0 } ||
+                frameTimeVectorMs.firstOrNull() != 0.0
+            ) return null
+            frameTimeVectorMs.take(frameIndex + 1).sum()
+        } else {
+            val interval = frameTimeMs ?: return null
+            if (!interval.isFinite() || interval < 0.0) return null
+            interval * frameIndex
+        }
+        if (!elapsed.isFinite() || elapsed < 0.0 || elapsed > Long.MAX_VALUE.toDouble()) return null
+        return elapsed.toLong()
+    }
+
     fun validate(): Validation {
         val issues = mutableListOf<String>()
         if (transferSyntaxUid.isBlank()) issues += "Transfer Syntax UID is missing."
