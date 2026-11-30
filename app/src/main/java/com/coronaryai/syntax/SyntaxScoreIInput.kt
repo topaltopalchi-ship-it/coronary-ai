@@ -261,8 +261,7 @@ data class SyntaxScoreIInput(
         require(diffuseSmallVesselSegments.map { it.segmentCode }.distinct().size ==
             diffuseSmallVesselSegments.size) { "Diffuse/small-vessel segment codes must be unique" }
         require(diffuseSmallVesselSegments.all { observation ->
-            CoronarySegmentAnatomyRegistry.lookup(observation.segmentCode, dominance)
-                is CoronarySegmentLookup.Accepted
+            CoronarySegmentAnatomyRegistry.lookup(observation.segmentCode, dominance) is CoronarySegmentLookup.Accepted
         }) {
             "Diffuse/small-vessel segment must be recognised under the confirmed coronary dominance"
         }
