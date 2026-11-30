@@ -13,7 +13,9 @@ import java.security.MessageDigest
 data class FrameProvenance(
     val sourceId: String, val frameIndex: Long, val timestampMillis: Long?,
     val sourceKind: String, val originalWidth: Int, val originalHeight: Int,
-    val rotationDegrees: Int
+    val rotationDegrees: Int,
+    val viewIdentifier: String = "unspecified",
+    val acquisitionAngleDegrees: Double? = null
 )
 
 data class ModelTensor(
