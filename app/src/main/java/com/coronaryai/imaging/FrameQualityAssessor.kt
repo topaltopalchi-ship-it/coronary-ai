@@ -130,10 +130,10 @@ class FrameQualityAssessor(
     )
 
     private fun sampleWidth(bitmap: Bitmap): Int =
-        (bitmap.width / samplingStep(bitmap)).coerceAtLeast(1)
+        ((bitmap.width + samplingStep(bitmap) - 1) / samplingStep(bitmap)).coerceAtLeast(1)
 
     private fun sampleHeight(bitmap: Bitmap): Int =
-        (bitmap.height / samplingStep(bitmap)).coerceAtLeast(1)
+        ((bitmap.height + samplingStep(bitmap) - 1) / samplingStep(bitmap)).coerceAtLeast(1)
 
     private fun samplingStep(bitmap: Bitmap): Int =
         maxOf(1, maxOf(bitmap.width, bitmap.height) / maxSampleSide)
