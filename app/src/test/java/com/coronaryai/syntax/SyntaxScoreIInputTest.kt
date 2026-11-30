@@ -230,4 +230,54 @@ class SyntaxScoreIInputTest {
         }
     }
 
+    @Test
+    fun trifurcationRequiresMeasuredDiameterForEveryDiseasedSegment() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionInput(
+                lesionId = "TRI-MISSING",
+                segmentCodes = setOf("5"),
+                stenosisPercent = 75,
+                referenceVesselDiameterMm = 2.5,
+                trifurcationDiseasedSegmentCount = 1,
+                trifurcationJunction = SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionInput(
+                lesionId = "TRI-SMALL",
+                segmentCodes = setOf("5"),
+                stenosisPercent = 75,
+                referenceVesselDiameterMm = 2.5,
+                trifurcationDiseasedSegmentCount = 1,
+                trifurcationJunction = SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE,
+                trifurcationDiseasedSegmentDiametersMm = mapOf("5" to 1.49)
+            )
+        }
+        val accepted = SyntaxLesionInput(
+            lesionId = "TRI-VALID",
+            segmentCodes = setOf("5", "6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5,
+            trifurcationDiseasedSegmentCount = 2,
+            trifurcationJunction = SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE,
+            trifurcationDiseasedSegmentDiametersMm = mapOf("5" to 2.5, "6" to 1.5)
+        )
+        assertEquals(2, accepted.trifurcationDiseasedSegmentDiametersMm.size)
+    }
+
+    @Test
+    fun trifurcationRejectsDiameterMapThatDoesNotMatchDiseasedSegments() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionInput(
+                lesionId = "TRI-MISMATCH",
+                segmentCodes = setOf("5", "6"),
+                stenosisPercent = 75,
+                referenceVesselDiameterMm = 2.5,
+                trifurcationDiseasedSegmentCount = 2,
+                trifurcationJunction = SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE,
+                trifurcationDiseasedSegmentDiametersMm = mapOf("5" to 2.5, "11" to 2.5)
+            )
+        }
+    }
+
 }
