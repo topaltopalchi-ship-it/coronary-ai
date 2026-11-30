@@ -2,6 +2,8 @@ package com.coronaryai.imaging
 
 import android.graphics.Bitmap
 import kotlin.math.abs
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 data class SequenceFrameInput(
     val bitmap: Bitmap,
@@ -57,6 +59,9 @@ class OfflineSequenceAnalysisCoordinator(
     private val qualityAssessor: FrameQualityAssessor = FrameQualityAssessor(),
     private val maxFramesForInference: Int = 12
 ) : AutoCloseable {
+    private val lifecycleLock = ReentrantLock()
+    private var closed = false
+
     init {
         require(maxFramesForInference > 0)
     }
@@ -64,7 +69,8 @@ class OfflineSequenceAnalysisCoordinator(
     fun analyze(
         frames: List<SequenceFrameInput>,
         cancellationCheck: () -> Unit = {}
-    ): SequenceAnalysisResult {
+    ): SequenceAnalysisResult = lifecycleLock.withLock {
+        check(!closed) { "Sequence analysis coordinator is closed." }
         cancellationCheck()
         require(frames.isNotEmpty()) { "At least one frame is required" }
         require(frames.all { !it.bitmap.isRecycled }) { "A source frame has been recycled" }
@@ -115,7 +121,7 @@ class OfflineSequenceAnalysisCoordinator(
             ).also { cancellationCheck() }
         }
 
-        return SequenceAnalysisResult(
+        SequenceAnalysisResult(
             qualityAssessments = qualityResults,
             analyzedFrames = analyzed,
             temporalSummary = summarizeTemporal(qualityResults.filter { it.usableForReview }, qualityResults.size),
@@ -211,7 +217,13 @@ class OfflineSequenceAnalysisCoordinator(
 
     private fun normalizeAngle(angle: Double): Double = ((angle % 360.0) + 360.0) % 360.0
 
-    override fun close() = frameCoordinator.close()
+    override fun close() {
+        lifecycleLock.withLock {
+            if (closed) return
+            closed = true
+            frameCoordinator.close()
+        }
+    }
 }
 
 enum class SequenceQualityGateStatus {
