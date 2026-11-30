@@ -40,7 +40,7 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
         loading = true
         status = "در حال خواندن خودکار تصویر محلی..."
         try {
-            decoded = withContext(Dispatchers.IO) {
+            val loadedBitmap = withContext(Dispatchers.IO) {
                 require(Build.VERSION.SDK_INT >= 28) {
                     "خواندن تصویر به Android 9 یا بالاتر نیاز دارد."
                 }
@@ -58,20 +58,21 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                     }
                 }
             }
-            bitmap = decoded
-            val frameBitmap = decoded.copy(Bitmap.Config.ARGB_8888, false)
+            decoded = loadedBitmap
+            val frameBitmap = loadedBitmap.copy(Bitmap.Config.ARGB_8888, false)
                 ?: error("کپی امن تصویر برای تحلیل ناموفق بود.")
             onFrameSelected(
                 CapturedFrame(
                     id = "local-image-${uri.lastPathSegment ?: "selected"}",
-                    width = decoded.width,
-                    height = decoded.height,
+                    width = loadedBitmap.width,
+                    height = loadedBitmap.height,
                     rotationDegrees = 0,
                     timestampNanos = 0L,
                     bitmap = frameBitmap,
                     quantitativeMeasurementAllowed = false
                 )
             )
+            bitmap = loadedBitmap
             status = "تصویر به‌صورت خودکار بارگذاری و برای تحلیل فنی ارسال شد؛ اندازه‌گیری کمی از این ورودی فعال نیست."
             decoded = null // The displayed bitmap is now owned by this composable.
         } catch (error: Exception) {
