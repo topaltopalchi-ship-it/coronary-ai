@@ -69,6 +69,12 @@ object LocalModelPackageInstaller {
                 } catch (failure: Exception) {
                     throw IOException("Invalid model manifest: " + (failure.message ?: "parse failed"))
                 }
+                // Retain the exact manifest beside the artifact so installed packages
+                // can be re-verified after app restarts.
+                FileOutputStream(File(staging, "manifest.json")).use { manifestOutput ->
+                    manifestOutput.write(manifestBytes)
+                    manifestOutput.fd.sync()
+                }
 
                 val artifactEntry = input.nextEntry
                     ?: throw IOException("Package is missing its model artifact")
