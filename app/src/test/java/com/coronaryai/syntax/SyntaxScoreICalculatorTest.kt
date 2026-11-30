@@ -142,4 +142,22 @@ class SyntaxScoreICalculatorTest {
         org.junit.Assert.assertTrue(result.researchOnly)
         org.junit.Assert.assertTrue(result.requiresSpecialistConfirmation)
     }
+    @Test
+    fun calculatorRejectsPendingSerialLesionReview() {
+        val l1 = lesion("L1", setOf("6"))
+        val l2 = lesion("L2", setOf("7"))
+        val input = SyntaxScoreIInput(
+            dominance = SyntaxCoronaryDominance.RIGHT,
+            leftAndRightSystemsReviewed = true,
+            lesionGroupingConfirmed = true,
+            lesions = listOf(l1, l2),
+            lesionSeparationReviews = listOf(
+                SyntaxLesionSeparationReview("L1", "L2", 3.0)
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreICalculator.calculate(input)
+        }
+    }
+
 }
