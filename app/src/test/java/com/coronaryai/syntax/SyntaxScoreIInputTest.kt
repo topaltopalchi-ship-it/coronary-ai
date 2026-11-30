@@ -152,6 +152,28 @@ class SyntaxScoreIInputTest {
     }
 
 
+
+    @Test
+    fun diffuseSmallVesselObservationMustReferenceKnownProximalLesion() {
+        val knownLesion = SyntaxLesionInput(
+            lesionId = "L1",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreIInput(
+                dominance = SyntaxCoronaryDominance.RIGHT,
+                leftAndRightSystemsReviewed = true,
+                lesionGroupingConfirmed = true,
+                lesions = listOf(knownLesion),
+                diffuseSmallVesselSegments = listOf(
+                    SyntaxDiffuseSmallVesselSegment("8", 80.0, "UNKNOWN")
+                )
+            )
+        }
+    }
+
     @Test
     fun rejectsMoreThanTwelveLesionsInOneScore() {
         val lesions = (1..13).map { index ->
