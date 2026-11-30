@@ -8,7 +8,9 @@ data class VesselEdgePair(
     val firstXPixel: Double,
     val firstYPixel: Double,
     val secondXPixel: Double,
-    val secondYPixel: Double
+    val secondYPixel: Double,
+    /** Index of the reviewed centerline point corresponding to this cross-section. */
+    val centerlineIndex: Int? = null
 )
 
 data class VesselCenterlinePoint(val xPixel: Double, val yPixel: Double)
@@ -40,6 +42,39 @@ data class VesselGeometryResult(
 }
 
 object VesselGeometryMeasurements {
+    /** Maximum deviation from a true perpendicular cross-section. */
+    const val MAX_CROSS_SECTION_DEVIATION_DEGREES = 20.0
+
+    private val maximumAbsoluteDotProductRatio: Double
+        get() = kotlin.math.sin(Math.toRadians(MAX_CROSS_SECTION_DEVIATION_DEGREES))
+
+    /**
+     * Confirms that each measured diameter is tied to a centerline point and its
+     * edge-to-edge vector is perpendicular to the local centerline tangent in mm space.
+     * Pixel-space angles are not used because calibration may be anisotropic.
+     */
+    private fun crossSectionIsPerpendicular(
+        pair: VesselEdgePair,
+        centerline: List<VesselCenterlinePoint>,
+        calibration: MetricCalibration
+    ): Boolean {
+        val index = pair.centerlineIndex ?: return false
+        if (index !in centerline.indices) return false
+        val tangentStart = centerline[if (index == 0) 0 else index - 1]
+        val tangentEnd = centerline[if (index == centerline.lastIndex) index else index + 1]
+        val tangentX = (tangentEnd.xPixel - tangentStart.xPixel) * calibration.millimetersPerPixelX
+        val tangentY = (tangentEnd.yPixel - tangentStart.yPixel) * calibration.millimetersPerPixelY
+        val edgeX = (pair.secondXPixel - pair.firstXPixel) * calibration.millimetersPerPixelX
+        val edgeY = (pair.secondYPixel - pair.firstYPixel) * calibration.millimetersPerPixelY
+        val tangentLength = kotlin.math.hypot(tangentX, tangentY)
+        val edgeLength = kotlin.math.hypot(edgeX, edgeY)
+        if (!tangentLength.isFinite() || !edgeLength.isFinite() ||
+            tangentLength <= 0.0 || edgeLength <= 0.0
+        ) return false
+        val normalizedDot = kotlin.math.abs(tangentX * edgeX + tangentY * edgeY) /
+            (tangentLength * edgeLength)
+        return normalizedDot.isFinite() && normalizedDot <= maximumAbsoluteDotProductRatio
+    }
     /**
      * Requires at least two explicitly selected reference cross-sections, one lesion lumen
      * cross-section, and a reviewed centerline with at least two points.
@@ -51,6 +86,12 @@ object VesselGeometryMeasurements {
         if (input.referenceDiameterPairs.size < 2 ||
             input.lesionLumenDiameterPairs.isEmpty() ||
             input.lesionCenterline.size < 2
+        ) return null
+
+        val allCrossSections = input.referenceDiameterPairs + input.lesionLumenDiameterPairs
+        if (allCrossSections.any { pair ->
+                !crossSectionIsPerpendicular(pair, input.lesionCenterline, calibration)
+            }
         ) return null
 
         val referenceDiameters = input.referenceDiameterPairs.map { pair ->
