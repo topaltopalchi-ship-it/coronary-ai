@@ -112,4 +112,40 @@ class SyntaxScoreIInputTest {
         assertEquals(100, reviewed.stenosisPercent)
     }
 
+    @Test
+    fun syntaxInputValidatesSerialLesionReviewReferences() {
+        val first = SyntaxLesionInput(
+            lesionId = "L1", segmentCodes = setOf("6"), stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5
+        )
+        val second = SyntaxLesionInput(
+            lesionId = "L2", segmentCodes = setOf("7"), stenosisPercent = 80,
+            referenceVesselDiameterMm = 2.5
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreIInput(
+                dominance = SyntaxCoronaryDominance.RIGHT,
+                leftAndRightSystemsReviewed = true,
+                lesionGroupingConfirmed = true,
+                lesions = listOf(first, second),
+                lesionSeparationReviews = listOf(
+                    SyntaxLesionSeparationReview("L1", "UNKNOWN", 4.0)
+                )
+            )
+        }
+        val accepted = SyntaxScoreIInput(
+            dominance = SyntaxCoronaryDominance.RIGHT,
+            leftAndRightSystemsReviewed = true,
+            lesionGroupingConfirmed = true,
+            lesions = listOf(first, second),
+            lesionSeparationReviews = listOf(
+                SyntaxLesionSeparationReview(
+                    "L1", "L2", 4.0,
+                    specialistDecision = SyntaxLesionGroupingDecision.SEPARATE_LESIONS
+                )
+            )
+        )
+        assertEquals(1, accepted.lesionSeparationReviews.size)
+    }
+
 }
