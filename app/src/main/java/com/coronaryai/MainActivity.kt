@@ -93,8 +93,7 @@ private fun CoronaryAiApp() {
                                 provenance = FrameProvenance(
                                     sourceId = frame.id,
                                     frameIndex = frame.sourceFrameIndex ?: 0L,
-                                    timestampMillis = frame.sourceTimestampMillis
-                                        ?: frame.timestampNanos / 1_000_000L,
+                                    timestampMillis = frame.analysisTimestampMillis,
                                     sourceKind = frame.sourceKind,
                                     viewIdentifier = frame.sourceViewIdentifier ?: "unspecified",
                                     acquisitionAngleDegrees = frame.sourcePrimaryAngleDegrees,
@@ -153,7 +152,7 @@ private fun CoronaryAiApp() {
                                 provenance = FrameProvenance(
                                     sourceId = asset.displayName,
                                     frameIndex = frame.sourceFrameIndex ?: 0L,
-                                    timestampMillis = frame.sourceTimestampMillis ?: 0L,
+                                    timestampMillis = frame.analysisTimestampMillis,
                                     sourceKind = frame.sourceKind,
                                     viewIdentifier = frame.sourceViewIdentifier ?: "DICOM-UNSPECIFIED",
                                     acquisitionAngleDegrees = frame.sourcePrimaryAngleDegrees,
