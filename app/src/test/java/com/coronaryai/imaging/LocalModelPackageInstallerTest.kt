@@ -3,6 +3,7 @@ package com.coronaryai.imaging
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -40,7 +41,7 @@ class LocalModelPackageInstallerTest {
     )
 
     @Test fun installsManifestBoundArtifact() {
-        val root = createTempDirectory("model-install").toFile()
+        val root = Files.createTempDirectory("model-install").toFile()
         try {
             val result = install(root)
             assertTrue(result is LocalModelPackageInstallResult.Installed)
@@ -56,7 +57,7 @@ class LocalModelPackageInstallerTest {
     }
 
     @Test fun rejectsMissingOrMisorderedManifest() {
-        val root = createTempDirectory("model-install").toFile()
+        val root = Files.createTempDirectory("model-install").toFile()
         try {
             val result = LocalModelPackageInstaller.install(
                 ByteArrayInputStream(zip(artifactName to artifactBytes)), root
@@ -68,7 +69,7 @@ class LocalModelPackageInstallerTest {
 
     @Test fun rejectsTraversalAndUnexpectedArtifactNames() {
         listOf("../escape.tflite", "nested/$artifactName", "notes.txt").forEach { name ->
-            val root = createTempDirectory("model-install").toFile()
+            val root = Files.createTempDirectory("model-install").toFile()
             try {
                 val result = LocalModelPackageInstaller.install(
                     ByteArrayInputStream(zip("manifest.json" to manifest(), name to artifactBytes)), root
@@ -81,7 +82,7 @@ class LocalModelPackageInstallerTest {
     }
 
     @Test fun rejectsExtraEntries() {
-        val root = createTempDirectory("model-install").toFile()
+        val root = Files.createTempDirectory("model-install").toFile()
         try {
             val result = LocalModelPackageInstaller.install(
                 ByteArrayInputStream(zip(
@@ -95,7 +96,7 @@ class LocalModelPackageInstallerTest {
     }
 
     @Test fun rejectsDigestMismatchAndCleansStaging() {
-        val root = createTempDirectory("model-install").toFile()
+        val root = Files.createTempDirectory("model-install").toFile()
         try {
             val altered = byteArrayOf(9, 9, 9)
             val result = LocalModelPackageInstaller.install(
@@ -107,7 +108,7 @@ class LocalModelPackageInstallerTest {
     }
 
     @Test fun rejectsOversizedArtifactAndArchive() {
-        val root = createTempDirectory("model-install").toFile()
+        val root = Files.createTempDirectory("model-install").toFile()
         try {
             val archive = zip("manifest.json" to manifest(), artifactName to artifactBytes)
             val tooLarge = LocalModelPackageInstaller.install(ByteArrayInputStream(archive), root, maxModelBytes = 4)
@@ -120,7 +121,7 @@ class LocalModelPackageInstallerTest {
     }
 
     @Test fun refusesToOverwriteInstalledVersion() {
-        val root = createTempDirectory("model-install").toFile()
+        val root = Files.createTempDirectory("model-install").toFile()
         try {
             val target = File(root, "coronary-segmentation-0.1.0")
             assertTrue(target.mkdir())
