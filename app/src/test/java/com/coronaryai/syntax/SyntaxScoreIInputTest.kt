@@ -153,6 +153,64 @@ class SyntaxScoreIInputTest {
 
 
 
+
+    @Test
+    fun aortoOstialRequiresMeasuredDistanceWithinThreeMillimetres() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionInput(
+                lesionId = "OSTIAL-MISSING",
+                segmentCodes = setOf("5"),
+                stenosisPercent = 75,
+                referenceVesselDiameterMm = 3.5,
+                aortoOstial = true
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionInput(
+                lesionId = "OSTIAL-FAR",
+                segmentCodes = setOf("5"),
+                stenosisPercent = 75,
+                referenceVesselDiameterMm = 3.5,
+                aortoOstial = true,
+                aortoOstialDistanceFromOriginMm = 3.01
+            )
+        }
+        val accepted = SyntaxLesionInput(
+            lesionId = "OSTIAL-VALID",
+            segmentCodes = setOf("5"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 3.5,
+            aortoOstial = true,
+            aortoOstialDistanceFromOriginMm = 3.0
+        )
+        assertEquals(true, accepted.aortoOstial)
+    }
+
+    @Test
+    fun doubleOstiumAortoOstialUsesLeftCoronarySegmentsOnly() {
+        val accepted = SyntaxLesionInput(
+            lesionId = "DOUBLE-OSTIUM",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 3.0,
+            aortoOstial = true,
+            doubleOstium = true,
+            aortoOstialDistanceFromOriginMm = 2.0
+        )
+        assertEquals(true, accepted.doubleOstium)
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionInput(
+                lesionId = "WRONG-DOUBLE-OSTIUM",
+                segmentCodes = setOf("1"),
+                stenosisPercent = 75,
+                referenceVesselDiameterMm = 3.0,
+                aortoOstial = true,
+                doubleOstium = true,
+                aortoOstialDistanceFromOriginMm = 2.0
+            )
+        }
+    }
+
     @Test
     fun diffuseSmallVesselObservationMustReferenceKnownProximalLesion() {
         val knownLesion = SyntaxLesionInput(
