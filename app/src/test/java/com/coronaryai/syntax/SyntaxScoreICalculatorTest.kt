@@ -92,14 +92,13 @@ class SyntaxScoreICalculatorTest {
                 lesionGroupingConfirmed = true,
                 lesions = listOf(lesion("L1", setOf("6"))),
                 diffuseSmallVesselSegments = listOf(
-                    SyntaxDiffuseSmallVesselSegment("7", 75.0),
-                    SyntaxDiffuseSmallVesselSegment("8", 74.9),
-                    SyntaxDiffuseSmallVesselSegment("12a", 100.0)
+                    SyntaxDiffuseSmallVesselSegment("7", 75.0, "L1"),
+                    SyntaxDiffuseSmallVesselSegment("8", 74.9, "L1")
                 )
             )
         )
-        assertEquals(2, result.diffuseSmallVesselPoints)
-        assertEquals(9.0, result.totalScore, 0.0001)
+        assertEquals(1, result.diffuseSmallVesselPoints)
+        assertEquals(8.0, result.totalScore, 0.0001)
     }
 
     @Test
@@ -114,7 +113,7 @@ class SyntaxScoreICalculatorTest {
                     lesion("L2", setOf("7"))
                 ),
                 diffuseSmallVesselSegments = listOf(
-                    SyntaxDiffuseSmallVesselSegment("8", 80.0)
+                    SyntaxDiffuseSmallVesselSegment("8", 80.0, "L1")
                 )
             )
         )
