@@ -118,6 +118,15 @@ data class SyntaxLesionInput(
         require((stenosisPercent == 100) == (chronicTotalOcclusion != null)) {
             "A 100% occlusion requires CTO features, and CTO features require 100% stenosis"
         }
+        chronicTotalOcclusion?.let { cto ->
+            if (cto.sideBranchPattern == SyntaxCtoSideBranchPattern.BOTH_BELOW_AND_AT_LEAST_1_5_MM ||
+                cto.sideBranchPattern == SyntaxCtoSideBranchPattern.ONLY_AT_LEAST_1_5_MM
+            ) {
+                require(bifurcation != null) {
+                    "A CTO with a side branch at least 1.5 mm requires specialist review of the recognised bifurcation"
+                }
+            }
+        }
     }
 }
 
