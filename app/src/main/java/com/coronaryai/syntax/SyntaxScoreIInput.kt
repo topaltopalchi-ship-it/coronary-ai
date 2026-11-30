@@ -120,7 +120,10 @@ data class SyntaxLesionInput(
     val doubleOstium: Boolean = false,
     /** Specialist-measured distance from the coronary ostium, required when aorto-ostial is selected. */
     val aortoOstialDistanceFromOriginMm: Double? = null,
-    val severeProximalTortuosity: Boolean = false,
+    /** Count of bends of at least 90 degrees proximal to the lesion. */
+    val proximalBendsAtLeast90Degrees: Int = 0,
+    /** Count of bends from 45 degrees inclusive to below 90 degrees proximal to the lesion. */
+    val proximalBends45To89Degrees: Int = 0,
     val heavyCalcification: Boolean = false,
     val thrombus: Boolean = false,
     val chronicTotalOcclusion: SyntaxCtoFeatures? = null
@@ -131,6 +134,9 @@ data class SyntaxLesionInput(
         require(segmentCodes.all { it.matches(Regex("[0-9]{1,2}[a-z]?")) })
         require(stenosisPercent in 50..100)
         require(referenceVesselDiameterMm.isFinite() && referenceVesselDiameterMm >= 1.5)
+        require(proximalBendsAtLeast90Degrees >= 0 && proximalBends45To89Degrees >= 0) {
+            "Proximal coronary bend counts cannot be negative"
+        }
         require(lesionLengthMm == null || (lesionLengthMm.isFinite() && lesionLengthMm > 0.0))
         require(trifurcationDiseasedSegmentCount == null || trifurcationDiseasedSegmentCount in 1..4)
         require((trifurcationDiseasedSegmentCount == null) == (trifurcationJunction == null)) {
