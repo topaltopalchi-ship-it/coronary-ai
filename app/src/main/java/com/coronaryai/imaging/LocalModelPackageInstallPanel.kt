@@ -17,14 +17,35 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Local-only SAF ZIP import. The verified model is not loaded or executed. */
+/**
+ * Local-only model package import and explicit research-runtime load.
+ * Loading checks tensor metadata but does not run inference or enable clinical interpretation.
+ */
 @Composable
 fun LocalModelPackageInstallPanel() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val runtime = remember { LocalModelRuntime(TensorFlowLiteLocalEngine(numThreads = 2)) }
     var busy by remember { mutableStateOf(false) }
     var status by remember {
         mutableStateOf("بسته مدل پژوهشی را از حافظه گوشی یا USB انتخاب کنید.")
+    }
+    var runtimeStatus by remember { mutableStateOf("هیچ مدلی در موتور بارگذاری نشده است.") }
+    var selectedPackagePath by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(runtime) {
+        onDispose { runtime.close() }
+    }
+
+    LaunchedEffect(Unit) {
+        val existing = withContext(Dispatchers.IO) {
+            LocalModelPackageRepository.listVerified(File(context.filesDir, "local-models"))
+        }
+        selectedPackagePath = existing.firstOrNull()?.file?.parentFile?.absolutePath
+        if (existing.isNotEmpty()) {
+            status = "یک بسته نصب‌شده با موفقیت دوباره بررسی شد: " +
+                "${existing.first().descriptor.modelId} نسخه ${existing.first().descriptor.version}"
+        }
     }
 
     val picker = rememberLauncherForActivityResult(
@@ -34,7 +55,7 @@ fun LocalModelPackageInstallPanel() {
             scope.launch {
                 busy = true
                 status = "در حال بررسی بسته محلی..."
-                status = withContext(Dispatchers.IO) {
+                val outcome = withContext(Dispatchers.IO) {
                     try {
                         require(uri.scheme == "content" &&
                             uri.authority in LOCAL_DOCUMENT_AUTHORITIES
@@ -48,16 +69,21 @@ fun LocalModelPackageInstallPanel() {
                             privateModelRoot = File(context.filesDir, "local-models")
                         )) {
                             is LocalModelPackageInstallResult.Installed ->
-                                "بسته ${installResult.model.descriptor.modelId} نسخه " +
-                                    "${installResult.model.descriptor.version} نصب و SHA-256 آن تأیید شد. " +
-                                    "مدل هنوز بارگذاری یا اجرا نشده است."
+                                Pair(
+                                    "بسته ${installResult.model.descriptor.modelId} نسخه " +
+                                        "${installResult.model.descriptor.version} نصب و SHA-256 آن تأیید شد. " +
+                                        "برای بارگذاری پژوهشی، دکمه بعدی را بزنید.",
+                                    installResult.model.file.parentFile?.absolutePath
+                                )
                             is LocalModelPackageInstallResult.Rejected ->
-                                "بسته رد شد: ${installResult.reason}"
+                                Pair("بسته رد شد: ${installResult.reason}", null)
                         }
                     } catch (failure: Exception) {
-                        "نصب انجام نشد: " + (failure.message ?: "خطای نامشخص")
+                        Pair("نصب انجام نشد: " + (failure.message ?: "خطای نامشخص"), null)
                     }
                 }
+                status = outcome.first
+                if (outcome.second != null) selectedPackagePath = outcome.second
                 busy = false
             }
         }
@@ -65,10 +91,10 @@ fun LocalModelPackageInstallPanel() {
 
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("نصب بسته مدل آفلاین", style = MaterialTheme.typography.titleMedium)
+            Text("نصب و مدیریت مدل آفلاین", style = MaterialTheme.typography.titleMedium)
             Text(
-                "قالب ZIP شامل manifest.json و فایل TFLite است. فقط منابع محلی مجازند؛ " +
-                    "نصب موفق به‌معنی اعتبارسنجی بالینی یا فعال شدن تشخیص نیست.",
+                "قالب ZIP شامل manifest.json و فایل TFLite است. فقط منابع محلی مجازند. " +
+                    "بارگذاری مدل صرفاً آزمون سازگاری فنی است؛ تشخیص و تفسیر بالینی فعال نیست.",
                 style = MaterialTheme.typography.bodySmall
             )
             Button(
@@ -77,7 +103,32 @@ fun LocalModelPackageInstallPanel() {
             ) {
                 Text(if (busy) "در حال بررسی..." else "انتخاب بسته از حافظه یا USB")
             }
+            Button(
+                onClick = {
+                    val path = selectedPackagePath ?: return@Button
+                    scope.launch {
+                        busy = true
+                        runtimeStatus = "در حال بررسی و بارگذاری مدل..."
+                        val loadResult = withContext(Dispatchers.IO) {
+                            LocalModelPackageRepository.loadIntoRuntime(File(path), runtime)
+                        }
+                        runtimeStatus = when (loadResult) {
+                            is ModelVerificationResult.Verified ->
+                                "مدل ${loadResult.model.descriptor.modelId} نسخه " +
+                                    "${loadResult.model.descriptor.version} در موتور محلی بارگذاری شد؛ " +
+                                    "هیچ استنتاجی اجرا نشده است."
+                            is ModelVerificationResult.Rejected ->
+                                "بارگذاری رد شد: ${loadResult.reason}"
+                        }
+                        busy = false
+                    }
+                },
+                enabled = !busy && selectedPackagePath != null
+            ) {
+                Text("بارگذاری فنی مدل پژوهشی")
+            }
             Text(status, style = MaterialTheme.typography.bodySmall)
+            Text(runtimeStatus, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
