@@ -67,21 +67,31 @@ private fun CoronaryAiApp() {
             onDispose { latestRecordedVideo?.delete() }
         }
 
-        LaunchedEffect(latestImportedMedia, sequenceCoordinator) {
+        LaunchedEffect(latestImportedMedia, latestRecordedVideo, sequenceCoordinator) {
             val asset = latestImportedMedia
             val coordinator = sequenceCoordinator
-            if (asset != null && asset.isVideo && coordinator != null) {
+            val recorded = latestRecordedVideo
+            if (coordinator != null && ((asset != null && asset.isVideo) || recorded != null)) {
                 isVideoSequenceAnalyzing = true
-                videoSequenceStatus = "ویدئوی انتخاب‌شده به‌صورت خودکار در حال نمونه‌برداری و تحلیل است..."
+                videoSequenceStatus = "ویدئو به‌صورت خودکار در حال نمونه‌برداری و تحلیل است..."
                 try {
                     val result = withContext(Dispatchers.Default) {
-                        EncryptedVideoSequenceAnalyzer().analyzeLocal(
-                            context = context,
-                            uri = asset.uri,
-                            sourceId = asset.displayName,
-                            coordinator = coordinator,
-                            maxFrames = 12
-                        )
+                        if (recorded != null) {
+                            EncryptedVideoSequenceAnalyzer().analyze(
+                                encryptedFile = recorded,
+                                sourceId = recorded.name,
+                                coordinator = coordinator,
+                                maxFrames = 12
+                            )
+                        } else {
+                            EncryptedVideoSequenceAnalyzer().analyzeLocal(
+                                context = context,
+                                uri = asset!!.uri,
+                                sourceId = asset.displayName,
+                                coordinator = coordinator,
+                                maxFrames = 12
+                            )
+                        }
                     }
                     val analysis = result.analysis
                     videoSequenceStatus = "استخراج خودکار: ${result.extraction.framesDelivered} فریم؛ عبور از مسیر استنتاج: ${analysis.analyzedFrames.size} فریم؛ وضعیت چندنما: ${analysis.multiViewReadiness.status}. خروجی پژوهشی است."
@@ -159,49 +169,11 @@ private fun CoronaryAiApp() {
                 }
 
                 latestRecordedVideo?.let { video ->
-                    Text(
-                        "ویدئوی رمزگذاری‌شده آماده بازبینی فریم: ${video.name} | ${video.length() / 1024} KB",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Button(
-                        enabled = sequenceCoordinator != null && !isVideoSequenceAnalyzing,
-                        onClick = {
-                            val coordinator = sequenceCoordinator ?: return@Button
-                            isVideoSequenceAnalyzing = true
-                            videoSequenceStatus = "در حال استخراج و تحلیل حداکثر ۱۲ فریم منتخب..."
-                            scope.launch {
-                                try {
-                                    val result = withContext(Dispatchers.Default) {
-                                        EncryptedVideoSequenceAnalyzer().analyze(
-                                            encryptedFile = video,
-                                            sourceId = video.name,
-                                            coordinator = coordinator,
-                                            viewIdentifier = "unspecified",
-                                            acquisitionAngleDegrees = null,
-                                            maxFrames = 12
-                                        )
-                                    }
-                                    val analysis = result.analysis
-                                    val usable = analysis.qualityAssessments.count { it.usableForReview }
-                                    videoSequenceStatus = "فریم استخراج‌شده: " + result.extraction.framesDelivered +
-                                        "؛ فریم قابل بازبینی کیفیتی: " + usable +
-                                        "؛ فریم‌های عبورکرده از مسیر استنتاج: " + analysis.analyzedFrames.size +
-                                        "؛ وضعیت چندنما: " + analysis.multiViewReadiness.status +
-                                        ". این نتیجه پژوهشی است و تشخیص یا اندازه‌گیری بالینی نیست."
-                                } catch (failure: Exception) {
-                                    videoSequenceStatus = "تحلیل توالی انجام نشد: " + (failure.message ?: "خطای نامشخص")
-                                } finally {
-                                    isVideoSequenceAnalyzing = false
-                                }
-                            }
-                        }
-                    ) {
-                        Text(if (isVideoSequenceAnalyzing) "در حال تحلیل توالی..." else "تحلیل چندفریمی ویدئو با موتور آفلاین")
-                    }
-                    Text(videoSequenceStatus, style = MaterialTheme.typography.bodySmall)
-                    key(video.absolutePath) {
-                        VideoFrameReviewPanel(encryptedFile = video) { selectedFrame ->
-                            latestCapturedFrame = selectedFrame
+                    ElevatedCard {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("تحلیل خودکار ویدئوی ضبط‌شده", style = MaterialTheme.typography.titleMedium)
+                            Text("فایل رمزگذاری‌شده محلی: ${video.name}")
+                            Text(videoSequenceStatus, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
