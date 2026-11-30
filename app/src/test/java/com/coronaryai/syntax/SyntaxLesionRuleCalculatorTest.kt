@@ -57,11 +57,32 @@ class SyntaxLesionRuleCalculatorTest {
             bluntStump = true,
             bridgingCollaterals = true,
             nonVisibleDistalSegments = 2,
-            sideBranchPattern = SyntaxCtoSideBranchPattern.ONLY_BELOW_1_5_MM
+            sideBranchPattern = SyntaxCtoSideBranchPattern.ONLY_BELOW_1_5_MM,
+            sideBranchAtOcclusion = true
         )
         val result = SyntaxLesionRuleCalculator.calculate(lesion(stenosis = 100, cto = cto))
         assertEquals(5, result.stenosisMultiplier)
         assertEquals(6, result.modifierPoints)
+    }
+
+
+    @Test
+    fun ctoSideBranchModifierRequiresPresenceAtOcclusionAndUsesOfficialSizeRules() {
+        fun modifier(pattern: SyntaxCtoSideBranchPattern): Int {
+            val cto = SyntaxCtoFeatures(
+                age = SyntaxCtoAge.THREE_MONTHS_OR_LESS,
+                bluntStump = false,
+                bridgingCollaterals = false,
+                nonVisibleDistalSegments = 0,
+                sideBranchPattern = pattern,
+                sideBranchAtOcclusion = true
+            )
+            return SyntaxLesionRuleCalculator.calculate(lesion(stenosis = 100, cto = cto))
+                .modifierDetails["cto_side_branch"] ?: 0
+        }
+        assertEquals(1, modifier(SyntaxCtoSideBranchPattern.ONLY_BELOW_1_5_MM))
+        assertEquals(1, modifier(SyntaxCtoSideBranchPattern.BOTH_BELOW_AND_AT_LEAST_1_5_MM))
+        assertEquals(0, modifier(SyntaxCtoSideBranchPattern.ONLY_AT_LEAST_1_5_MM))
     }
 
     @Test
