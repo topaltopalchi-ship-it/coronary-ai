@@ -255,7 +255,7 @@ class OfflineSequenceAnalysisCoordinator(
                 true
             } else false
         }
-        if (closeDelegate) frameCoordinator.close()
+        if (closeDelegate) disposeFrameCoordinator()
     }
 }
 
