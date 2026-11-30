@@ -195,6 +195,7 @@ private fun DicomNativeFrameReader.Frame.toDisplayBitmap(metadata: DicomCineMeta
 
     require(!metadata.modalityLutSequencePresent) { "Modality LUT Sequence is not supported by this preview renderer." }
     require(!metadata.voiLutSequencePresent) { "VOI LUT Sequence is not supported by this preview renderer." }
+    val bytesPerSample = bitsAllocated / 8
     val minStored = if (pixelRepresentation == 1) -(1 shl (bitsStored - 1)) else 0
     val maxStored = if (pixelRepresentation == 1) (1 shl (bitsStored - 1)) - 1 else (1 shl bitsStored) - 1
     val output = IntArray(pixelCount.toInt())
