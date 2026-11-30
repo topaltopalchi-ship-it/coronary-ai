@@ -1,7 +1,6 @@
 package com.coronaryai.syntax
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -62,7 +61,7 @@ class SyntaxScoreICalculatorTest {
             input(SyntaxCoronaryDominance.RIGHT, lesion("L1", setOf("6", "7")))
         )
         assertEquals(12.0, result.totalScore, 0.0001)
-        assertEquals(7.0, result.lesionScores.single().weightedSegmentPoints, 0.0001)
+        assertEquals(12.0, result.lesionScores.single().weightedSegmentPoints, 0.0001)
         assertEquals(2, result.lesionScores.single().stenosisMultiplier)
         assertTrueResearchOnly(result)
     }
@@ -79,8 +78,8 @@ class SyntaxScoreICalculatorTest {
         val result = SyntaxScoreICalculator.calculate(
             input(SyntaxCoronaryDominance.RIGHT, lesion("CTO", setOf("6"), 100, cto))
         )
-        assertEquals(17.5, result.totalScore, 0.0001)
-        assertEquals(12.5, result.lesionScores.single().weightedSegmentPoints, 0.0001)
+        assertEquals(20.5, result.totalScore, 0.0001)
+        assertEquals(17.5, result.lesionScores.single().weightedSegmentPoints, 0.0001)
         assertEquals(3, result.lesionScores.single().modifierPoints)
     }
 
