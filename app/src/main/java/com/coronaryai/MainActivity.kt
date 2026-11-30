@@ -67,10 +67,6 @@ private fun CoronaryAiApp() {
             onDispose { sequenceCoordinator?.close() }
         }
 
-        DisposableEffect(latestRecordedVideo) {
-            onDispose { latestRecordedVideo?.delete() }
-        }
-
         LaunchedEffect(latestCapturedFrame, sequenceCoordinator) {
             val frame = latestCapturedFrame ?: return@LaunchedEffect
             val coordinator = sequenceCoordinator ?: return@LaunchedEffect
@@ -215,6 +211,11 @@ private fun CoronaryAiApp() {
                     videoSequenceStatus = "تحلیل خودکار ویدئو انجام نشد: " + (failure.message ?: "خطای نامشخص")
                 } finally {
                     isVideoSequenceAnalyzing = false
+                    // A replaced recording is deleted only after its analysis coroutine exits.
+                    // Cache cleanup on the next launch handles a recording left by app shutdown.
+                    if (recorded != null && latestRecordedVideo != recorded) {
+                        recorded.delete()
+                    }
                 }
             }
         }
