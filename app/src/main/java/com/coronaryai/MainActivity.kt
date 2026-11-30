@@ -176,7 +176,6 @@ private fun CoronaryAiApp() {
             } catch (failure: Exception) {
                     frameAnalysisStatus = "تحلیل خودکار DICOM انجام نشد: " + (failure.message ?: "خطای نامشخص")
                 } finally {
-                    frames.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
                     lease.close()
                     if (latestImportedDicomFrames === batch) latestImportedDicomFrames = null
                     batch.closeOwner()
