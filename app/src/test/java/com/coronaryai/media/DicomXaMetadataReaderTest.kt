@@ -38,6 +38,9 @@ class DicomXaMetadataReaderTest {
         assertEquals(0.2, metadata.pixelSpacingRowMm!!, 0.0001)
         assertEquals(25.0, metadata.primaryAngleDegrees!!, 0.0001)
         assertEquals(listOf(0x00181065), metadata.frameIncrementPointer)
+        assertEquals(4L, result.pixelDataLocation?.declaredLength)
+        assertEquals("OW", result.pixelDataLocation?.valueRepresentation)
+        assertFalse(result.pixelDataLocation?.undefinedLength ?: true)
     }
 
     @Test
