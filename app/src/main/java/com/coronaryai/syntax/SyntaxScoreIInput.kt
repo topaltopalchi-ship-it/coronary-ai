@@ -144,6 +144,7 @@ data class SyntaxScoreIInput(
         require(leftAndRightSystemsReviewed) { "Both left and right coronary systems must be reviewed" }
         require(lesionGroupingConfirmed) { "Lesion grouping must be specialist-confirmed" }
         require(lesions.isNotEmpty()) { "At least one eligible lesion is required" }
+        require(lesions.size <= 12) { "SYNTAX I accepts no more than 12 lesions in one score" }
         require(lesions.map { it.lesionId }.distinct().size == lesions.size) { "Lesion IDs must be unique" }
         require(lesions.none { it.bifurcation?.junction == SyntaxBifurcationJunction.LCX_LEFT_DOM_PDA } ||
             dominance == SyntaxCoronaryDominance.LEFT) {
