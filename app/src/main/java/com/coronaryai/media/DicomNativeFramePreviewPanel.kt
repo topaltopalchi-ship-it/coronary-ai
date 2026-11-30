@@ -125,7 +125,7 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFram
                                                 width = ownedCopy.width,
                                                 height = ownedCopy.height,
                                                 rotationDegrees = 0,
-                                                timestampNanos = (timestamp ?: 0L) * 1_000_000L,
+                                                timestampNanos = null,
                                                 bitmap = ownedCopy,
                                                 quantitativeMeasurementAllowed = false,
                                                 sourceFrameIndex = preview.frameIndex.toLong(),
