@@ -61,6 +61,9 @@ object BinaryMaskSkeletonizer {
         if (foregroundCount < minimumForegroundPixels) {
             return SkeletonizationResult.Rejected("Target class has insufficient foreground pixels")
         }
+        if (!isSingleEightConnectedComponent(binary, mask.width, mask.height)) {
+            return SkeletonizationResult.Rejected("Target class contains disconnected foreground components")
+        }
 
         var iterations = 0
         var changed: Boolean
@@ -89,6 +92,42 @@ object BinaryMaskSkeletonizer {
         return SkeletonizationResult.Extracted(
             BinarySkeletonGraph(mask.width, mask.height, targetClassIndex, pixels, iterations)
         )
+    }
+
+    /**
+     * A single connected foreground component is required before thinning.
+     * Eight-connectivity is used so diagonal pixel contacts are not discarded.
+     */
+    private fun isSingleEightConnectedComponent(
+        image: BooleanArray,
+        width: Int,
+        height: Int
+    ): Boolean {
+        val first = image.indexOfFirst { it }
+        if (first < 0) return false
+        val visited = BooleanArray(image.size)
+        val queue = IntArray(image.size)
+        var head = 0
+        var tail = 0
+        queue[tail++] = first
+        visited[first] = true
+        while (head < tail) {
+            val current = queue[head++]
+            val x = current % width
+            val y = current / width
+            for (dy in -1..1) for (dx in -1..1) {
+                if (dx == 0 && dy == 0) continue
+                val nx = x + dx
+                val ny = y + dy
+                if (nx !in 0 until width || ny !in 0 until height) continue
+                val next = ny * width + nx
+                if (image[next] && !visited[next]) {
+                    visited[next] = true
+                    queue[tail++] = next
+                }
+            }
+        }
+        return tail == image.count { it }
     }
 
     private fun thinSubIteration(
