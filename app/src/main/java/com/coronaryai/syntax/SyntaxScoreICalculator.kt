@@ -48,6 +48,10 @@ object SyntaxScoreICalculator {
         }
 
         input.diffuseSmallVesselSegments.forEach { observation ->
+            val linkedLesion = input.lesions.single { it.lesionId == observation.distalToLesionId }
+            require(linkedLesion.chronicTotalOcclusion == null) {
+                "Diffuse disease cannot be scored for a vessel with total occlusion"
+            }
             require(SyntaxSegmentWeightTable.weight(observation.segmentCode, input.dominance) != null) {
                 "Diffuse/small-vessel segment ${observation.segmentCode} is not valid for ${input.dominance} dominance"
             }
