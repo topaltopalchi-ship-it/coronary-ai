@@ -33,6 +33,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * This is a technical decode preview, not coronary segmentation, QCA, or clinical interpretation.
  */
 @Composable
+private data class DicomFramePreview(val frameIndex: Int, val bitmap: Bitmap)
+
 fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit = {}) {
     val context = LocalContext.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
@@ -40,7 +42,8 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> U
     val active = remember { AtomicBoolean(true) }
     var loading by remember(uri) { mutableStateOf(false) }
     var status by remember(uri) { mutableStateOf<String?>(null) }
-    var previews by remember(uri) { mutableStateOf<List<Bitmap>>(emptyList()) }
+    var previews by remember(uri) { mutableStateOf<List<DicomFramePreview>>(emptyList()) }
+    var sourceMetadata by remember(uri) { mutableStateOf<DicomCineMetadata?>(null) }
 
     DisposableEffect(worker) {
         active.set(true)
@@ -69,7 +72,8 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> U
                     loading = true
                     status = "در حال خواندن متادیتا و استخراج فریم‌ها..."
                     worker.execute {
-                        val generated = mutableListOf<Bitmap>()
+                        val generated = mutableListOf<DicomFramePreview>()
+                        var parsedMetadata: DicomCineMetadata? = null
                         val outcome = try {
                             val parsed = context.contentResolver.openInputStream(uri)?.use { input ->
                                 DicomXaStreamMetadataReader.read(input)
@@ -78,6 +82,7 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> U
                                 parsed.warnings.joinToString(" ").ifBlank { "متادیتا یا محل Pixel Data قابل خواندن نیست." }
                             }
                             val metadata = parsed.metadata!!
+                            parsedMetadata = metadata
                             val validation = metadata.validate()
                             require(validation.structurallyValid) {
                                 validation.warnings.joinToString(" ").ifBlank { "متادیتای DICOM معتبر نیست." }
@@ -89,21 +94,22 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> U
                                 pixelData = parsed.pixelDataLocation!!,
                                 selectedFrameIndices = indices
                             ) { frame ->
-                                generated += frame.toDisplayBitmap()
+                                generated += DicomFramePreview(frame.index, frame.toDisplayBitmap())
                             }
                             "استخراج ${generated.size} فریم نمونه با موفقیت انجام شد. این فقط رمزگشایی فنی پیکسل‌هاست."
                         } catch (error: Exception) {
-                            generated.forEach { if (!it.isRecycled) it.recycle() }
+                            generated.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
                             generated.clear()
                             "استخراج انجام نشد: ${error.localizedMessage ?: "ساختار یا فرمت فایل پشتیبانی نمی‌شود."}"
                         }
                         mainExecutor.execute {
                             if (active.get()) {
                                 previews = generated.toList()
+                                sourceMetadata = parsedMetadata
                                 status = outcome
                                 loading = false
                             } else {
-                                generated.forEach { if (!it.isRecycled) it.recycle() }
+                                generated.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
                             }
                         }
                     }
@@ -111,21 +117,32 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> U
             ) { Text(if (loading) "در حال استخراج..." else "استخراج فریم‌های نمونه") }
 
             status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            previews.forEachIndexed { index, bitmap ->
-                Text("فریم نمونه ${index + 1}", style = MaterialTheme.typography.labelLarge)
+            previews.forEach { preview ->
+                val bitmap = preview.bitmap
+                val metadata = sourceMetadata
+                val frameTime = metadata?.frameTimestampMillis(preview.frameIndex)
+                Text("فریم DICOM شماره ${preview.frameIndex + 1}", style = MaterialTheme.typography.labelLarge)
                 Button(
                     onClick = {
                         val ownedCopy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
                         if (ownedCopy != null) {
+                            val sourceView = metadata?.let {
+                                "DICOM-P${it.primaryAngleDegrees ?: "NA"}-S${it.secondaryAngleDegrees ?: "NA"}"
+                            } ?: "DICOM-UNSPECIFIED"
                             onFrameSelected(
                                 CapturedFrame(
-                                    id = "dicom-preview-frame-${index + 1}",
+                                    id = "dicom-frame-${preview.frameIndex}",
                                     width = ownedCopy.width,
                                     height = ownedCopy.height,
                                     rotationDegrees = 0,
                                     timestampNanos = System.nanoTime(),
                                     bitmap = ownedCopy,
-                                    quantitativeMeasurementAllowed = false
+                                    quantitativeMeasurementAllowed = false,
+                                    sourceFrameIndex = preview.frameIndex.toLong(),
+                                    sourceTimestampMillis = frameTime,
+                                    sourcePrimaryAngleDegrees = metadata?.primaryAngleDegrees,
+                                    sourceSecondaryAngleDegrees = metadata?.secondaryAngleDegrees,
+                                    sourceKind = sourceView
                                 )
                             )
                         } else {
@@ -133,6 +150,12 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> U
                         }
                     }
                 ) { Text("ارسال این فریم به موتور تحلیل فنی") }
+                Text(
+                    "زمان منبع: ${frameTime?.let { "$it ms" } ?: "در فایل موجود نیست"}؛ " +
+                        "Primary: ${metadata?.primaryAngleDegrees ?: "ناموجود"}°؛ " +
+                        "Secondary: ${metadata?.secondaryAngleDegrees ?: "ناموجود"}°",
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Image(
                     bitmap = bitmap.asImageBitmap(),
                     contentDescription = "پیش‌نمایش فریم خام DICOM",
