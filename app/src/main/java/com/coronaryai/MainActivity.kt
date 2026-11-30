@@ -35,6 +35,8 @@ import com.coronaryai.domain.ResearchReportDraftFactory
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -135,6 +137,7 @@ private fun CoronaryAiApp() {
                 frameAnalysisStatus = "فریم‌های DICOM نگه‌داری‌شده پس از آماده‌شدن مدل، خودکار تحلیل می‌شوند..."
                 try {
                     val result = withContext(Dispatchers.Default) {
+                        val analysisContext = currentCoroutineContext()
                         coordinator.analyze(frames.map { frame ->
                             SequenceFrameInput(
                                 bitmap = frame.bitmap,
@@ -151,7 +154,7 @@ private fun CoronaryAiApp() {
                                     rotationDegrees = frame.rotationDegrees
                                 )
                             )
-                        })
+                        }, cancellationCheck = { analysisContext.ensureActive() })
                     }
                     researchReportDraft = ResearchReportDraftFactory.create(
                         caseCode = asset.displayName,
@@ -184,12 +187,15 @@ private fun CoronaryAiApp() {
                 videoSequenceStatus = "ویدئو به‌صورت خودکار در حال نمونه‌برداری و تحلیل است..."
                 try {
                     val result = withContext(Dispatchers.Default) {
+                        val analysisContext = currentCoroutineContext()
+                        val cancellationCheck = { analysisContext.ensureActive() }
                         if (recorded != null) {
                             EncryptedVideoSequenceAnalyzer().analyze(
                                 encryptedFile = recorded,
                                 sourceId = recorded.name,
                                 coordinator = coordinator,
-                                maxFrames = 12
+                                maxFrames = 12,
+                                cancellationCheck = cancellationCheck
                             )
                         } else {
                             EncryptedVideoSequenceAnalyzer().analyzeLocal(
@@ -197,7 +203,8 @@ private fun CoronaryAiApp() {
                                 uri = asset!!.uri,
                                 sourceId = asset.displayName,
                                 coordinator = coordinator,
-                                maxFrames = 12
+                                maxFrames = 12,
+                                cancellationCheck = cancellationCheck
                             )
                         }
                     }
