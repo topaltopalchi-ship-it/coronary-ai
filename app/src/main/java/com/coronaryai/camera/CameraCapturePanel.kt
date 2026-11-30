@@ -58,7 +58,7 @@ data class CapturedFrame(
     val rotationDegrees: Int,
     val timestampNanos: Long,
     val bitmap: Bitmap,
-    val quantitativeMeasurementAllowed: Boolean = true
+    val quantitativeMeasurementAllowed: Boolean = false
 )
 
 @Composable
