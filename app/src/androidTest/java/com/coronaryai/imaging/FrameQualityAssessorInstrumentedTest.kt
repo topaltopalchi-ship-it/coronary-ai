@@ -43,10 +43,16 @@ class FrameQualityAssessorInstrumentedTest {
 
     @Test fun flagsInterframeMotionWithoutAutomaticallyRejectingFrame() {
         val previous = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.BLACK)
+            eraseColor(Color.rgb(128, 128, 128))
         }
         val current = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.WHITE)
+            val pixels = IntArray(96 * 96) { index ->
+                val x = index % 96
+                val y = index / 96
+                if ((x + y) % 2 == 0) Color.rgb(20, 20, 20)
+                else Color.rgb(236, 236, 236)
+            }
+            setPixels(pixels, 0, 96, 0, 0, 96, 96)
         }
         try {
             val result = FrameQualityAssessor().assess(
