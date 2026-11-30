@@ -70,6 +70,62 @@ private fun CoronaryAiApp() {
             onDispose { latestRecordedVideo?.delete() }
         }
 
+        LaunchedEffect(latestCapturedFrame, sequenceCoordinator) {
+            val frame = latestCapturedFrame ?: return@LaunchedEffect
+            val coordinator = sequenceCoordinator ?: return@LaunchedEffect
+            val ownedBitmap = frame.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            if (ownedBitmap == null) {
+                frameAnalysisStatus = "کپی امن فریم برای تحلیل ناموفق بود."
+                return@LaunchedEffect
+            }
+            isFrameAnalyzing = true
+            frameAnalysisStatus = "فریم به‌صورت خودکار برای تحلیل فنی محلی ارسال شد..."
+            try {
+                val result = withContext(Dispatchers.Default) {
+                    coordinator.analyze(
+                        listOf(
+                            SequenceFrameInput(
+                                bitmap = ownedBitmap,
+                                provenance = FrameProvenance(
+                                    sourceId = frame.id,
+                                    frameIndex = frame.sourceFrameIndex ?: 0L,
+                                    timestampMillis = frame.sourceTimestampMillis
+                                        ?: frame.timestampNanos / 1_000_000L,
+                                    sourceKind = frame.sourceKind,
+                                    viewIdentifier = frame.sourceViewIdentifier ?: "unspecified",
+                                    acquisitionAngleDegrees = frame.sourcePrimaryAngleDegrees,
+                                    acquisitionSecondaryAngleDegrees = frame.sourceSecondaryAngleDegrees,
+                                    originalWidth = frame.width,
+                                    originalHeight = frame.height,
+                                    rotationDegrees = frame.rotationDegrees
+                                )
+                            )
+                        )
+                    )
+                }
+                val inference = result.analyzedFrames.firstOrNull()?.analysis?.inference
+                researchReportDraft = ResearchReportDraftFactory.create(
+                    caseCode = frame.id,
+                    createdAt = System.currentTimeMillis().toString(),
+                    sequenceStatus = "COMPLETED",
+                    qualityGateStatus = result.qualityGateStatus.name,
+                    analyzedFrameCount = result.analyzedFrames.size,
+                    excludedFrameCount = result.temporalSummary.excludedFrameCount,
+                    modelIdentifier = inference?.modelId
+                )
+                frameAnalysisStatus = if (inference == null) {
+                    "فریمی برای استنتاج انتخاب نشد؛ کنترل کیفیت یا ورودی مدل را بررسی کنید."
+                } else {
+                    "تحلیل خودکار فنی انجام شد؛ وضعیت استنتاج: ${inference.status}؛ شناسه مدل: ${inference.modelId ?: "نامشخص"}؛ دروازه کیفیت: ${result.qualityGateStatus}. خروجی خام هنوز تفسیر عروقی یا تشخیصی ندارد."
+                }
+            } catch (failure: Exception) {
+                frameAnalysisStatus = "تحلیل خودکار فریم انجام نشد: " + (failure.message ?: "خطای نامشخص")
+            } finally {
+                if (!ownedBitmap.isRecycled) ownedBitmap.recycle()
+                isFrameAnalyzing = false
+            }
+        }
+
         LaunchedEffect(latestImportedMedia, latestRecordedVideo, sequenceCoordinator) {
             val asset = latestImportedMedia
             val coordinator = sequenceCoordinator
@@ -307,63 +363,10 @@ private fun CoronaryAiApp() {
                         contentScale = ContentScale.Fit
                     )
                     ImageQualityReviewPanel(bitmap = frame.bitmap)
-                    Button(
-                        enabled = sequenceCoordinator != null && !isFrameAnalyzing,
-                        onClick = {
-                            val coordinator = sequenceCoordinator ?: return@Button
-                            val ownedBitmap = frame.bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                            if (ownedBitmap == null) {
-                                frameAnalysisStatus = "کپی امن فریم برای تحلیل ناموفق بود."
-                                return@Button
-                            }
-                            isFrameAnalyzing = true
-                            frameAnalysisStatus = "در حال اجرای استنتاج فنی محلی..."
-                            scope.launch {
-                                try {
-                                    val result = withContext(Dispatchers.Default) {
-                                        coordinator.analyze(
-                                            listOf(
-                                                SequenceFrameInput(
-                                                    bitmap = ownedBitmap,
-                                                    provenance = FrameProvenance(
-                                                        sourceId = frame.id,
-                                                        frameIndex = frame.sourceFrameIndex ?: 0L,
-                                                        timestampMillis = frame.sourceTimestampMillis
-                                                            ?: frame.timestampNanos / 1_000_000L,
-                                                        sourceKind = frame.sourceKind,
-                                                        viewIdentifier = frame.sourceViewIdentifier
-                                                            ?: "unspecified",
-                                                        acquisitionAngleDegrees = frame.sourcePrimaryAngleDegrees,
-                                                        acquisitionSecondaryAngleDegrees = frame.sourceSecondaryAngleDegrees,
-                                                        originalWidth = frame.width,
-                                                        originalHeight = frame.height,
-                                                        rotationDegrees = frame.rotationDegrees
-                                                    )
-                                                )
-                                            )
-                                        )
-                                    }
-                                    val inference = result.analyzedFrames.firstOrNull()?.analysis?.inference
-                                    frameAnalysisStatus = if (inference == null) {
-                                        "فریمی برای استنتاج انتخاب نشد؛ کنترل کیفیت یا ورودی مدل را بررسی کنید."
-                                    } else {
-                                        "وضعیت استنتاج: " + inference.status +
-                                            "؛ شناسه مدل: " + (inference.modelId ?: "نامشخص") +
-                                            "؛ شکل خروجی خام: " + inference.outputShape.joinToString("×") +
-                                            ". این خروجی هنوز تفسیر عروقی یا تشخیصی ندارد."
-                                    }
-                                } catch (failure: Exception) {
-                                    frameAnalysisStatus = "تحلیل فنی انجام نشد: " + (failure.message ?: "خطای نامشخص")
-                                } finally {
-                                    if (!ownedBitmap.isRecycled) ownedBitmap.recycle()
-                                    isFrameAnalyzing = false
-                                }
-                            }
-                        }
-                    ) {
-                        Text(if (isFrameAnalyzing) "در حال تحلیل..." else "اجرای تحلیل فنی با مدل آفلاین")
-                    }
-                    Text(frameAnalysisStatus, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        if (isFrameAnalyzing) "تحلیل خودکار در حال اجراست..." else frameAnalysisStatus,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
 
                 ElevatedCard {
