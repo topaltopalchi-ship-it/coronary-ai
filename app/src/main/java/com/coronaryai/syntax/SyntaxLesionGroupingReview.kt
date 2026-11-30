@@ -6,7 +6,7 @@ enum class SyntaxLesionGroupingStatus {
     AWAITING_SPECIALIST_DECISION,
     SPECIALIST_CONFIRMED_RULE,
     SPECIALIST_CONFIRMED_BOUNDARY_CASE,
-    SPECIALIST_OVERRIDE_REQUIRES_REASON
+    SPECIALIST_CONFIRMED_OVERRIDE
 }
 
 /**
@@ -49,7 +49,7 @@ data class SyntaxLesionSeparationReview(
             specialistDecision == null -> SyntaxLesionGroupingStatus.AWAITING_SPECIALIST_DECISION
             recommendedDecision == null -> SyntaxLesionGroupingStatus.SPECIALIST_CONFIRMED_BOUNDARY_CASE
             specialistDecision == recommendedDecision -> SyntaxLesionGroupingStatus.SPECIALIST_CONFIRMED_RULE
-            else -> SyntaxLesionGroupingStatus.SPECIALIST_OVERRIDE_REQUIRES_REASON
+            else -> SyntaxLesionGroupingStatus.SPECIALIST_CONFIRMED_OVERRIDE
         }
 }
 
