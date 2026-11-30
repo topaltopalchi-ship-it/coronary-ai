@@ -52,12 +52,42 @@ class DicomXaMetadataReaderTest {
     }
 
     @Test
-    fun rejectsUndefinedLengthSequenceInsteadOfGuessingItsBoundary() {
-        val bytes = elementHeader(0x0008, 0x1111, "SQ", 0xffffffffL)
+    fun safelySkipsNestedUndefinedLengthSequencesBeforePixelData() {
+        val nestedAttribute = element(0x0008, 0x0060, "CS", "XA")
+        val nestedItem = itemTag(0xfffe, 0xe000, nestedAttribute.size.toLong()) + nestedAttribute
+        val nestedSequence = elementHeader(0x0008, 0x2222, "SQ", 0xffffffffL) +
+            nestedItem +
+            itemTag(0xfffe, 0xe0dd, 0L)
+        val outerItem = itemTag(0xfffe, 0xe000, 0xffffffffL) +
+            nestedSequence +
+            itemTag(0xfffe, 0xe00d, 0L)
+        val bytes = dataset(
+            elementHeader(0x0008, 0x1111, "SQ", 0xffffffffL),
+            outerItem,
+            itemTag(0xfffe, 0xe0dd, 0L),
+            element(0x7fe0, 0x0010, "OW", byteArrayOf(1, 2))
+        )
+        val result = DicomXaMetadataReader.read(bytes, 0, "1.2.840.10008.1.2.1")
+        assertTrue(result.supported)
+        assertTrue(result.stoppedAtPixelData)
+        assertEquals(2L, result.pixelDataLocation?.declaredLength)
+    }
+
+    @Test
+    fun rejectsTruncatedUndefinedLengthSequence() {
+        val bytes = elementHeader(0x0008, 0x1111, "SQ", 0xffffffffL) +
+            itemTag(0xfffe, 0xe000, 0xffffffffL)
         val result = DicomXaMetadataReader.read(bytes, 0, "1.2.840.10008.1.2.1")
         assertFalse(result.supported)
-        assertTrue(result.warnings.any { it.contains("طول نامعین") })
+        assertTrue(result.warnings.any { it.contains("Sequence") })
     }
+
+    private fun itemTag(group: Int, element: Int, length: Long): ByteArray =
+        ByteArray(8).also {
+            put16(it, 0, group)
+            put16(it, 2, element)
+            put32(it, 4, length)
+        }
 
     private fun dataset(vararg elements: ByteArray): ByteArray =
         ByteArrayOutputStream().apply { elements.forEach { write(it) } }.toByteArray()
