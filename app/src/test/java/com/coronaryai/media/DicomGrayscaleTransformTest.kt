@@ -22,7 +22,7 @@ class DicomGrayscaleTransformTest {
     @Test fun modalityRescalePrecedesVoiAndMonochromeOneInvertsAfterward() {
         val m=meta(listOf(20.0),listOf(20.0),2.0,-20.0)
         assertEquals(134,DicomGrayscaleTransform.toGray(20,0,255,m,false))
-        assertEquals(127,DicomGrayscaleTransform.toGray(20,0,255,m,true))
+        assertEquals(121,DicomGrayscaleTransform.toGray(20,0,255,m,true))
     }
     @Test fun storedRangeFallbackRemainsAvailableWithoutWindowMetadata() {
         assertEquals(128,DicomGrayscaleTransform.toGray(128,0,255,meta(),false))
