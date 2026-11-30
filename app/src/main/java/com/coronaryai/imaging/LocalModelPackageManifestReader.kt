@@ -22,7 +22,9 @@ object LocalModelPackageManifestReader {
         val decoder = StandardCharsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT)
-        val json = JSONObject(decoder.decode(ByteBuffer.wrap(bytes)).toString())
+        val source = decoder.decode(ByteBuffer.wrap(bytes)).toString()
+        DuplicateKeyGuard(source).validate()
+        val json = JSONObject(source)
         require(json.keys().asSequence().toSet() == REQUIRED_KEYS) {
             "Manifest fields do not match schema version 1."
         }
@@ -65,5 +67,117 @@ object LocalModelPackageManifestReader {
             outputLabels = labels,
             outputSemantics = string("outputSemantics")
         )
+    }
+
+    /** Rejects duplicate keys at every object depth before JSONObject can overwrite them. */
+    private class DuplicateKeyGuard(private val source: String) {
+        private var position = 0
+
+        fun validate() {
+            skipWhitespace()
+            require(peek() == '{') { "Manifest root must be a JSON object." }
+            parseObject()
+            skipWhitespace()
+            require(position == source.length) { "Unexpected content after manifest JSON." }
+        }
+
+        private fun parseObject() {
+            expect('{')
+            skipWhitespace()
+            if (consume('}')) return
+            val keys = mutableSetOf<String>()
+            while (true) {
+                skipWhitespace()
+                val key = parseString()
+                require(keys.add(key)) { "Manifest contains a duplicate JSON key." }
+                skipWhitespace()
+                expect(':')
+                parseValue()
+                skipWhitespace()
+                if (consume('}')) return
+                expect(',')
+            }
+        }
+
+        private fun parseArray() {
+            expect('[')
+            skipWhitespace()
+            if (consume(']')) return
+            while (true) {
+                parseValue()
+                skipWhitespace()
+                if (consume(']')) return
+                expect(',')
+            }
+        }
+
+        private fun parseValue() {
+            skipWhitespace()
+            when (peek()) {
+                '{' -> parseObject()
+                '[' -> parseArray()
+                '"' -> parseString()
+                else -> parsePrimitive()
+            }
+        }
+
+        private fun parseString(): String {
+            expect('"')
+            val start = position
+            val decoded = StringBuilder()
+            while (position < source.length) {
+                val char = source[position++]
+                when {
+                    char == '"' -> {
+                        val raw = source.substring(start, position - 1)
+                        return JSONObject.quote(raw).let {
+                            // Decode escapes using Android's JSON string parser.
+                            org.json.JSONTokener("\"$raw\"").nextValue() as String
+                        }
+                    }
+                    char == '\\' -> {
+                        require(position < source.length) { "Incomplete JSON string escape." }
+                        val escape = source[position++]
+                        if (escape == 'u') {
+                            require(position + 4 <= source.length &&
+                                source.substring(position, position + 4).all { it.digitToIntOrNull(16) != null }
+                            ) { "Invalid JSON Unicode escape." }
+                            position += 4
+                        } else {
+                            require(escape in "\"\\/bfnrt") { "Invalid JSON string escape." }
+                        }
+                    }
+                    char.code < 0x20 -> throw IllegalArgumentException("Invalid control character in JSON string.")
+                }
+            }
+            throw IllegalArgumentException("Unterminated JSON string.")
+        }
+
+        private fun parsePrimitive() {
+            val start = position
+            while (position < source.length &&
+                source[position] !in charArrayOf(' ', '\\n', '\\r', '\\t', ',', ']', '}')
+            ) position++
+            val token = source.substring(start, position)
+            val valid = token == "true" || token == "false" || token == "null" ||
+                token.matches(Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?"))
+            require(valid) { "Invalid JSON value in manifest." }
+        }
+
+        private fun skipWhitespace() {
+            while (position < source.length && source[position] in charArrayOf(' ', '\\n', '\\r', '\\t')) {
+                position++
+            }
+        }
+
+        private fun peek(): Char? = source.getOrNull(position)
+        private fun consume(char: Char): Boolean {
+            if (peek() != char) return false
+            position++
+            return true
+        }
+        private fun expect(char: Char) {
+            require(consume(char)) { "Malformed JSON manifest." }
+        }
     }
 }
