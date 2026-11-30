@@ -22,8 +22,8 @@ object VesselGeometryFromMask {
         if (referenceCenterlineIndices.size < 2) {
             return VesselGeometryFromMaskResult.Rejected("At least two reference indices are required")
         }
-        if (lesionCenterlineIndices.isEmpty()) {
-            return VesselGeometryFromMaskResult.Rejected("At least one lesion index is required")
+        if (lesionCenterlineIndices.size < 2) {
+            return VesselGeometryFromMaskResult.Rejected("At least two lesion boundary indices are required to calculate lesion length")
         }
         val allIndices = referenceCenterlineIndices + lesionCenterlineIndices
         if (allIndices.any { it < 0 } || allIndices.distinct().size != allIndices.size) {
@@ -42,16 +42,24 @@ object VesselGeometryFromMask {
 
         val orderedPath = skeleton.orderedSimplePathOrNull()
             ?: return VesselGeometryFromMaskResult.Rejected("Skeleton has no unique ordered centerline")
+        val sortedLesionIndices = lesionCenterlineIndices.sorted()
+        if (sortedLesionIndices.last() >= orderedPath.size ||
+            sortedLesionIndices.zipWithNext().any { (first, second) -> second != first + 1 }
+        ) {
+            return VesselGeometryFromMaskResult.Rejected("Lesion indices must form one contiguous centerline interval")
+        }
         val centerline = orderedPath.map { VesselCenterlinePoint(it.x.toDouble(), it.y.toDouble()) }
+        val lesionCenterline = centerline.subList(sortedLesionIndices.first(), sortedLesionIndices.last() + 1)
         val referencePairs = referenceCenterlineIndices.map { samplesByIndex.getValue(it).edgePair }
-        val lesionPairs = lesionCenterlineIndices.map { samplesByIndex.getValue(it).edgePair }
+        val lesionPairs = sortedLesionIndices.map { samplesByIndex.getValue(it).edgePair }
 
         val geometry = VesselGeometryMeasurements.calculate(
             VesselGeometryInput(
                 calibration = calibration,
                 referenceDiameterPairs = referencePairs,
                 lesionLumenDiameterPairs = lesionPairs,
-                lesionCenterline = centerline
+                lesionCenterline = lesionCenterline,
+                vesselCenterline = centerline
             )
         ) ?: return VesselGeometryFromMaskResult.Rejected(
             "Metric geometry validation rejected the sampled measurements"
