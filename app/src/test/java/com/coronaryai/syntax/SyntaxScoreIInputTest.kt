@@ -79,6 +79,30 @@ class SyntaxScoreIInputTest {
             )
         }
     }
+
+    @Test
+    fun ctoSideBranchDiameterPatternRequiresExplicitPresenceAtOcclusion() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxCtoFeatures(
+                age = SyntaxCtoAge.UNKNOWN,
+                bluntStump = false,
+                bridgingCollaterals = false,
+                nonVisibleDistalSegments = 0,
+                sideBranchPattern = SyntaxCtoSideBranchPattern.ONLY_BELOW_1_5_MM
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxCtoFeatures(
+                age = SyntaxCtoAge.UNKNOWN,
+                bluntStump = false,
+                bridgingCollaterals = false,
+                nonVisibleDistalSegments = 0,
+                sideBranchPattern = SyntaxCtoSideBranchPattern.NONE,
+                sideBranchAtOcclusion = true
+            )
+        }
+    }
+
     @Test
     fun ctoSideBranchAtLeastOnePointFiveMillimetersRequiresBifurcationReview() {
         val cto = SyntaxCtoFeatures(
