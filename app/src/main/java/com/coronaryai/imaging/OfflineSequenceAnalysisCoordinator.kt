@@ -61,7 +61,11 @@ class OfflineSequenceAnalysisCoordinator(
         require(maxFramesForInference > 0)
     }
 
-    fun analyze(frames: List<SequenceFrameInput>): SequenceAnalysisResult {
+    fun analyze(
+        frames: List<SequenceFrameInput>,
+        cancellationCheck: () -> Unit = {}
+    ): SequenceAnalysisResult {
+        cancellationCheck()
         require(frames.isNotEmpty()) { "At least one frame is required" }
         require(frames.all { !it.bitmap.isRecycled }) { "A source frame has been recycled" }
         require(frames.all { it.provenance.sourceId.isNotBlank() }) {
@@ -80,6 +84,7 @@ class OfflineSequenceAnalysisCoordinator(
         )
         val previousByView = mutableMapOf<String, Bitmap>()
         val qualityResults = ordered.map { frame ->
+            cancellationCheck()
             val view = frame.provenance.viewIdentifier.ifBlank { "unspecified" }
             val quality = qualityAssessor.assess(
                 bitmap = frame.bitmap,
@@ -87,6 +92,7 @@ class OfflineSequenceAnalysisCoordinator(
                 previousFrame = previousByView[view]
             )
             previousByView[view] = frame.bitmap
+            cancellationCheck()
             quality
         }
 
@@ -96,6 +102,7 @@ class OfflineSequenceAnalysisCoordinator(
         }
 
         val analyzed = selected.map { quality ->
+            cancellationCheck()
             val key = Triple(
                 quality.provenance.sourceId,
                 quality.provenance.frameIndex,
@@ -105,7 +112,7 @@ class OfflineSequenceAnalysisCoordinator(
             AnalyzedSequenceFrame(
                 quality = quality,
                 analysis = frameCoordinator.analyze(input.bitmap, input.provenance)
-            )
+            ).also { cancellationCheck() }
         }
 
         return SequenceAnalysisResult(
