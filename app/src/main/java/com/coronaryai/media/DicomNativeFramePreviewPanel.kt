@@ -157,34 +157,52 @@ fun DicomNativeFramePreviewPanel(uri: Uri) {
 }
 
 private fun DicomNativeFrameReader.Frame.toDisplayBitmap(): Bitmap {
-    val pixelCountLong = rows.toLong() * columns.toLong()
-    require(pixelCountLong in 1L..4_000_000L) {
-        "Frame is too large for a bounded on-device preview."
+    // Bound preview memory independently of the source DICOM resolution.
+    val maxDimension = 1024
+    val scale = maxOf(
+        rows.toDouble() / maxDimension,
+        columns.toDouble() / maxDimension,
+        1.0
+    )
+    val outputRows = (rows / scale).toInt().coerceAtLeast(1)
+    val outputColumns = (columns / scale).toInt().coerceAtLeast(1)
+    val pixelCount = outputRows.toLong() * outputColumns.toLong()
+    require(pixelCount in 1L..(maxDimension.toLong() * maxDimension)) {
+        "Preview dimensions exceed the configured memory limit."
     }
-    val pixelCount = pixelCountLong.toInt()
-    val output = IntArray(pixelCount)
+
+    val output = IntArray(pixelCount.toInt())
     val mask = (1 shl bitsStored) - 1
     val signedOffset = 1 shl (bitsStored - 1)
     val minimum = if (pixelRepresentation == 1) -signedOffset else 0
     val maximum = if (pixelRepresentation == 1) signedOffset - 1 else mask
     val range = (maximum - minimum).coerceAtLeast(1)
+    val bytesPerSample = bitsAllocated / 8
 
-    for (index in 0 until pixelCount) {
-        val raw = if (bitsAllocated == 8) {
-            pixelBytes[index].toInt() and 0xff
-        } else {
-            (pixelBytes[index * 2].toInt() and 0xff) or
-                ((pixelBytes[index * 2 + 1].toInt() and 0xff) shl 8)
+    for (y in 0 until outputRows) {
+        val sourceY = (y.toLong() * rows / outputRows).toInt().coerceAtMost(rows - 1)
+        for (x in 0 until outputColumns) {
+            val sourceX = (x.toLong() * columns / outputColumns).toInt().coerceAtMost(columns - 1)
+            val sampleIndex = sourceY * columns + sourceX
+            val byteIndex = sampleIndex * bytesPerSample
+            val raw = if (bitsAllocated == 8) {
+                pixelBytes[byteIndex].toInt() and 0xff
+            } else {
+                (pixelBytes[byteIndex].toInt() and 0xff) or
+                    ((pixelBytes[byteIndex + 1].toInt() and 0xff) shl 8)
+            }
+            val stored = raw and mask
+            val sample = if (pixelRepresentation == 1 && (stored and signedOffset) != 0) {
+                stored - (1 shl bitsStored)
+            } else stored
+            var gray = (((sample - minimum).toLong() * 255L) / range).toInt().coerceIn(0, 255)
+            if (photometricInterpretation == "MONOCHROME1") gray = 255 - gray
+            output[y * outputColumns + x] =
+                (0xff shl 24) or (gray shl 16) or (gray shl 8) or gray
         }
-        val stored = raw and mask
-        val sample = if (pixelRepresentation == 1 && (stored and signedOffset) != 0) {
-            stored - (1 shl bitsStored)
-        } else stored
-        var gray = (((sample - minimum).toLong() * 255L) / range).toInt().coerceIn(0, 255)
-        if (photometricInterpretation == "MONOCHROME1") gray = 255 - gray
-        output[index] = (0xff shl 24) or (gray shl 16) or (gray shl 8) or gray
     }
-    return Bitmap.createBitmap(columns, rows, Bitmap.Config.ARGB_8888).also {
-        it.setPixels(output, 0, columns, 0, 0, columns, rows)
+
+    return Bitmap.createBitmap(outputColumns, outputRows, Bitmap.Config.ARGB_8888).also {
+        it.setPixels(output, 0, outputColumns, 0, 0, outputColumns, outputRows)
     }
 }
