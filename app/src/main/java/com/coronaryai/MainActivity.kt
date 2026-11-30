@@ -30,6 +30,8 @@ import com.coronaryai.media.DicomMetadataReviewPanel
 import com.coronaryai.media.DicomNativeFramePreviewPanel
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.EncryptedVideoSequenceAnalyzer
+import com.coronaryai.domain.CaseReportDraft
+import com.coronaryai.domain.ResearchReportDraftFactory
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,6 +59,7 @@ private fun CoronaryAiApp() {
         var isFrameAnalyzing by remember { mutableStateOf(false) }
         var isVideoSequenceAnalyzing by remember { mutableStateOf(false) }
         var videoSequenceStatus by remember { mutableStateOf("پس از بارگذاری مدل پژوهشی، تحلیل چندفریمی ویدئوی رمزگذاری‌شده فعال می‌شود.") }
+        var researchReportDraft by remember { mutableStateOf<CaseReportDraft?>(null) }
         val scope = rememberCoroutineScope()
 
         DisposableEffect(sequenceCoordinator) {
@@ -94,6 +97,15 @@ private fun CoronaryAiApp() {
                         }
                     }
                     val analysis = result.analysis
+                    researchReportDraft = ResearchReportDraftFactory.create(
+                        caseCode = recorded?.name ?: asset?.displayName ?: "LOCAL-VIDEO-CASE",
+                        createdAt = System.currentTimeMillis().toString(),
+                        sequenceStatus = "COMPLETED",
+                        qualityGateStatus = analysis.qualityGateStatus.name,
+                        analyzedFrameCount = analysis.analyzedFrames.size,
+                        excludedFrameCount = analysis.temporalSummary.excludedFrameCount,
+                        modelIdentifier = analysis.analyzedFrames.firstOrNull()?.analysis?.inference?.modelId
+                    )
                     videoSequenceStatus = "استخراج خودکار: ${result.extraction.framesDelivered} فریم؛ تحلیل فنی: ${analysis.analyzedFrames.size} فریم؛ دروازه کیفیت: ${analysis.qualityGateStatus}؛ دلایل حذف: ${analysis.exclusionCounts}؛ وضعیت چندنما: ${analysis.multiViewReadiness.status}. کیفیت‌سنجی پژوهشی است و کیفیت تشخیصی را تضمین نمی‌کند."
                 } catch (failure: Exception) {
                     videoSequenceStatus = "تحلیل خودکار ویدئو انجام نشد: " + (failure.message ?: "خطای نامشخص")
@@ -139,12 +151,14 @@ private fun CoronaryAiApp() {
                     onFrameCaptured = { frame ->
                         latestImportedMedia = null
                         latestRecordedVideo = null
+                        researchReportDraft = null
                         // Optical monitor capture has no validated pixel-to-millimetre calibration.
                         latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
                     },
                     onVideoRecorded = { videoFile ->
                         latestImportedMedia = null
                         latestCapturedFrame = null
+                        researchReportDraft = null
                         latestRecordedVideo = videoFile
                     }
                 )
@@ -163,6 +177,7 @@ private fun CoronaryAiApp() {
                 })
 
                 MediaImportPanel { asset ->
+                    researchReportDraft = null
                     latestImportedMedia = asset
                     latestRecordedVideo = null
                     latestCapturedFrame = null
@@ -227,6 +242,15 @@ private fun CoronaryAiApp() {
                                                         )
                                                     })
                                                 }
+                                                researchReportDraft = ResearchReportDraftFactory.create(
+                                                    caseCode = asset.displayName,
+                                                    createdAt = System.currentTimeMillis().toString(),
+                                                    sequenceStatus = "COMPLETED",
+                                                    qualityGateStatus = result.qualityGateStatus.name,
+                                                    analyzedFrameCount = result.analyzedFrames.size,
+                                                    excludedFrameCount = result.temporalSummary.excludedFrameCount,
+                                                    modelIdentifier = result.analyzedFrames.firstOrNull()?.analysis?.inference?.modelId
+                                                )
                                                 frameAnalysisStatus = "تحلیل فنی خودکار DICOM: ${result.analyzedFrames.size} فریم؛ دروازه کیفیت: ${result.qualityGateStatus}؛ دلایل حذف: ${result.exclusionCounts}؛ وضعیت چندنما: ${result.multiViewReadiness.status}. کیفیت‌سنجی پژوهشی است و کیفیت تشخیصی را تضمین نمی‌کند."
                                             } catch (failure: Exception) {
                                                 frameAnalysisStatus = "تحلیل خودکار DICOM انجام نشد: " + (failure.message ?: "خطای نامشخص")
@@ -243,6 +267,20 @@ private fun CoronaryAiApp() {
                             LocalImageReviewPanel(uri = asset.uri) { selectedFrame ->
                                 latestCapturedFrame = selectedFrame.copy(quantitativeMeasurementAllowed = false)
                             }
+                        }
+                    }
+                }
+
+                researchReportDraft?.let { draft ->
+                    ElevatedCard {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("پیش‌نویس خودکار گزارش فنی پژوهشی", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "این گزارش فقط وضعیت پردازش و کنترل کیفیت فنی را ثبت می‌کند؛ فاقد تشخیص عروق، تعیین درصد تنگی، امتیاز SYNTAX و پیشنهاد درمان است.",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(draft.toPlainText(), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
