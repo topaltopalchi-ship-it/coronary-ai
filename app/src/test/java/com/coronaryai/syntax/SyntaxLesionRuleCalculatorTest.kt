@@ -10,7 +10,6 @@ class SyntaxLesionRuleCalculatorTest {
         trifurcation: Int? = null,
         cto: SyntaxCtoFeatures? = null,
         length: Double? = null,
-        diffuse: Set<String> = emptySet(),
         aortoOstial: Boolean = false,
         tortuosity: Boolean = false,
         calcification: Boolean = false,
@@ -27,7 +26,6 @@ class SyntaxLesionRuleCalculatorTest {
         severeProximalTortuosity = tortuosity,
         heavyCalcification = calcification,
         thrombus = thrombus,
-        diffuseDiseaseSegmentCodes = diffuse,
         chronicTotalOcclusion = cto
     )
 
@@ -68,14 +66,13 @@ class SyntaxLesionRuleCalculatorTest {
         val result = SyntaxLesionRuleCalculator.calculate(
             lesion(
                 length = 20.1,
-                diffuse = setOf("6", "7"),
                 aortoOstial = true,
                 tortuosity = true,
                 calcification = true,
                 thrombus = true
             )
         )
-        assertEquals(8, result.modifierPoints)
+        assertEquals(7, result.modifierPoints)
     }
 
     @Test
