@@ -59,8 +59,8 @@ fun DicomMetadataReviewPanel(uri: android.net.Uri) {
                             val output = ByteArrayOutputStream()
                             context.contentResolver.openInputStream(uri)?.use { input ->
                                 val buffer = ByteArray(8192)
-                                while (output.size() <= DicomPart10Inspector.MAX_HEADER_BYTES) {
-                                    val remaining = DicomPart10Inspector.MAX_HEADER_BYTES + 1 - output.size()
+                                while (output.size() < DicomPart10Inspector.MAX_HEADER_BYTES) {
+                                    val remaining = DicomPart10Inspector.MAX_HEADER_BYTES - output.size()
                                     val count = input.read(buffer, 0, minOf(buffer.size, remaining))
                                     if (count < 0) break
                                     output.write(buffer, 0, count)
