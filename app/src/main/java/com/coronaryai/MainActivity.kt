@@ -18,6 +18,8 @@ import com.coronaryai.camera.CapturedFrame
 import com.coronaryai.imaging.ImageQualityReviewPanel
 import com.coronaryai.imaging.PerspectiveCorrectionPanel
 import com.coronaryai.media.LocalMediaAsset
+import com.coronaryai.media.LocalImageReviewPanel
+import com.coronaryai.media.DicomMetadataReviewPanel
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.VideoFrameReviewPanel
 import java.io.File
@@ -62,11 +64,25 @@ private fun CoronaryAiApp() {
                     style = MaterialTheme.typography.bodyMedium
                 )
 
+                ElevatedCard {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("پروفایل دریافت مستقیم", style = MaterialTheme.typography.titleMedium)
+                        Text("دستگاه هدف: Philips AlluraClarity")
+                        Text("روش دریافت: دوربین پشت گوشی روبه‌روی مانیتور دستگاه")
+                        Text(
+                            "تصویر دوربین از مانیتور، ویدئوی اصلی DICOM دستگاه نیست. به‌علت پرسپکتیو، بزرگ‌نمایی و نبود مقیاس معتبر، اندازه‌گیری میلی‌متری و درصد تنگی از این ورودی غیرفعال است.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
                 CameraCapturePanel(
                     onFrameCaptured = { frame ->
                         latestImportedMedia = null
                         latestRecordedVideo = null
-                        latestCapturedFrame = frame
+                        // Optical monitor capture has no validated pixel-to-millimetre calibration.
+                        latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
                     },
                     onVideoRecorded = { videoFile ->
                         latestImportedMedia = null
@@ -98,10 +114,18 @@ private fun CoronaryAiApp() {
                         "فایل انتخاب‌شده: ${asset.displayName}",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    if (asset.isVideo) {
-                        key(asset.uri) {
+                    when {
+                        asset.isVideo -> key(asset.uri) {
                             VideoFrameReviewPanel(uri = asset.uri) { selectedFrame ->
                                 latestCapturedFrame = selectedFrame
+                            }
+                        }
+                        asset.isDicom -> key(asset.uri) {
+                            DicomMetadataReviewPanel(uri = asset.uri)
+                        }
+                        else -> key(asset.uri) {
+                            LocalImageReviewPanel(uri = asset.uri) { selectedFrame ->
+                                latestCapturedFrame = selectedFrame.copy(quantitativeMeasurementAllowed = false)
                             }
                         }
                     }
@@ -115,6 +139,13 @@ private fun CoronaryAiApp() {
                     }
                     Text("فریم دریافت شد: ${frame.width} × ${frame.height}px")
                     Text("شناسه فریم: ${frame.id}", style = MaterialTheme.typography.bodySmall)
+                    if (!frame.quantitativeMeasurementAllowed) {
+                        Text(
+                            "اندازه‌گیری کمی و میلی‌متری برای این فریم مجاز نیست؛ فقط بازبینی تصویری و کنترل کیفیت فنی انجام می‌شود.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Image(
                         bitmap = frame.bitmap.asImageBitmap(),
                         contentDescription = "فریم دریافت‌شده از آنژیوگرافی",
@@ -130,7 +161,8 @@ private fun CoronaryAiApp() {
                                 width = corrected.width,
                                 height = corrected.height,
                                 rotationDegrees = 0,
-                                bitmap = corrected
+                                bitmap = corrected,
+                                quantitativeMeasurementAllowed = false
                             )
                         }
                     )

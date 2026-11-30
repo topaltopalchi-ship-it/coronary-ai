@@ -1,0 +1,93 @@
+package com.coronaryai.imaging
+
+/**
+ * A class-index mask decoded from a spatial NHWC model output.
+ *
+ * Class indices are intentionally not mapped to anatomy or disease labels here.
+ * That mapping belongs to a separately validated model-specific specification.
+ */
+data class SpatialSegmentationMask(
+    val width: Int,
+    val height: Int,
+    val classCount: Int,
+    val classIndexByPixel: IntArray,
+    val provenance: FrameProvenance
+) {
+    init {
+        require(width > 0 && height > 0 && classCount > 0)
+        require(classIndexByPixel.size.toLong() == width.toLong() * height.toLong())
+        require(classIndexByPixel.all { it in 0 until classCount })
+    }
+
+    fun classAt(x: Int, y: Int): Int {
+        require(x in 0 until width && y in 0 until height)
+        return classIndexByPixel[y * width + x]
+    }
+}
+
+sealed class SegmentationDecodeResult {
+    data class Decoded(val mask: SpatialSegmentationMask) : SegmentationDecodeResult()
+    data class Rejected(val reason: String) : SegmentationDecodeResult()
+}
+
+/**
+ * Decodes only the generic argmax class map from [1, height, width, classes] FLOAT32 output.
+ * It does not assign coronary anatomy labels, estimate stenosis, or make clinical claims.
+ */
+object SpatialSegmentationDecoder {
+    fun decode(result: LocalInferenceResult): SegmentationDecodeResult {
+        if (result.status != LocalInferenceStatus.OUTPUT_AVAILABLE) {
+            return SegmentationDecodeResult.Rejected("No valid model output is available")
+        }
+        val shape = result.outputShape
+        if (shape.size != 4 || shape[0] != 1) {
+            return SegmentationDecodeResult.Rejected(
+                "Expected a single-batch NHWC spatial output"
+            )
+        }
+        val height = shape[1]
+        val width = shape[2]
+        val classes = shape[3]
+        if (height <= 0 || width <= 0 || classes <= 0) {
+            return SegmentationDecodeResult.Rejected("Output dimensions must be positive")
+        }
+        val expected = height.toLong() * width.toLong() * classes.toLong()
+        if (expected > LocalModelDescriptor.MAX_OUTPUT_ELEMENTS ||
+            expected != result.outputTensor.size.toLong()
+        ) {
+            return SegmentationDecodeResult.Rejected("Output tensor size does not match shape")
+        }
+        if (result.outputTensor.any { !it.isFinite() }) {
+            return SegmentationDecodeResult.Rejected("Output contains non-finite values")
+        }
+
+        val pixelCount = height.toLong() * width.toLong()
+        if (pixelCount > Int.MAX_VALUE) {
+            return SegmentationDecodeResult.Rejected("Segmentation mask is too large")
+        }
+        val classMap = IntArray(pixelCount.toInt())
+        var sourceIndex = 0
+        for (pixel in classMap.indices) {
+            var bestClass = 0
+            var bestValue = Float.NEGATIVE_INFINITY
+            for (classIndex in 0 until classes) {
+                val value = result.outputTensor[sourceIndex++]
+                if (value > bestValue) {
+                    bestValue = value
+                    bestClass = classIndex
+                }
+            }
+            classMap[pixel] = bestClass
+        }
+
+        return SegmentationDecodeResult.Decoded(
+            SpatialSegmentationMask(
+                width = width,
+                height = height,
+                classCount = classes,
+                classIndexByPixel = classMap,
+                provenance = result.provenance
+            )
+        )
+    }
+}
