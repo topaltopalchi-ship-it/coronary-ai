@@ -32,6 +32,13 @@ class LocalModelPackageManifestReaderTest {
         }
     }
 
+    @Test fun rejectsDuplicateJsonKeysInsteadOfSilentlyOverwriting() {
+        val duplicate = valid.replace("\\"schemaVersion\\":1", "\\"schemaVersion\\":1,\\"schemaVersion\\":1")
+        assertThrows(IllegalArgumentException::class.java) {
+            LocalModelPackageManifestReader.parse(duplicate.toByteArray())
+        }
+    }
+
     @Test fun rejectsEmptyOversizedAndMalformedUtf8() {
         assertThrows(IllegalArgumentException::class.java) {
             LocalModelPackageManifestReader.parse(byteArrayOf())
