@@ -15,6 +15,8 @@ import java.io.InputStream
  */
 object DicomNativeFrameReader {
     const val MAX_FRAME_BYTES: Long = 64L * 1024L * 1024L
+    const val MAX_FRAME_COUNT: Int = 10_000
+    const val MAX_PIXEL_DATA_BYTES: Long = 4L * 1024L * 1024L * 1024L
     private const val EXPLICIT_VR_LITTLE_ENDIAN = "1.2.840.10008.1.2.1"
 
     data class Frame(
@@ -43,8 +45,10 @@ object DicomNativeFrameReader {
         selectedFrameIndices: Set<Int>,
         onFrame: (Frame) -> Unit
     ): Result {
-        require(transferSyntaxUid == EXPLICIT_VR_LITTLE_ENDIAN) {
-            "Only Explicit VR Little Endian native Pixel Data is supported."
+        require(transferSyntaxUid == EXPLICIT_VR_LITTLE_ENDIAN &&
+            metadata.transferSyntaxUid == transferSyntaxUid
+        ) {
+            "Only matching Explicit VR Little Endian metadata and native Pixel Data are supported."
         }
         require(pixelData.valueRepresentation == "OB" || pixelData.valueRepresentation == "OW") {
             "Unsupported Pixel Data VR."
@@ -52,8 +56,10 @@ object DicomNativeFrameReader {
         require(!pixelData.undefinedLength && pixelData.declaredLength != null) {
             "Undefined-length or encapsulated Pixel Data is not supported."
         }
-        require(metadata.numberOfFrames > 0 && metadata.rows > 0 && metadata.columns > 0) {
-            "Invalid image dimensions or frame count."
+        require(metadata.numberOfFrames in 1..MAX_FRAME_COUNT &&
+            metadata.rows > 0 && metadata.columns > 0
+        ) {
+            "Image dimensions or frame count exceed supported safety limits."
         }
         require(metadata.samplesPerPixel == 1) { "Only single-sample monochrome images are supported." }
         val photometric = metadata.photometricInterpretation
@@ -89,6 +95,9 @@ object DicomNativeFrameReader {
             expectedPixelBytes
         } else {
             expectedPixelBytes + 1L // DICOM value fields are even-length padded.
+        }
+        require(allowedLength <= MAX_PIXEL_DATA_BYTES) {
+            "Pixel Data exceeds the configured total stream-processing limit."
         }
         require(declared == allowedLength) {
             "Pixel Data length does not match the declared image dimensions and frame count."
