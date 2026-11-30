@@ -136,7 +136,9 @@ data class SyntaxScoreIInput(
     val lesionGroupingConfirmed: Boolean,
     val lesions: List<SyntaxLesionInput>,
     /** Global, non-lesion-specific small-vessel observations across coronary territories. */
-    val diffuseSmallVesselSegments: List<SyntaxDiffuseSmallVesselSegment> = emptyList()
+    val diffuseSmallVesselSegments: List<SyntaxDiffuseSmallVesselSegment> = emptyList(),
+    /** Optional measured separation audit for candidate serial-lesion pairs. */
+    val lesionSeparationReviews: List<SyntaxLesionSeparationReview> = emptyList()
 ) {
     init {
         require(leftAndRightSystemsReviewed) { "Both left and right coronary systems must be reviewed" }
@@ -153,5 +155,9 @@ data class SyntaxScoreIInput(
         }
         require(diffuseSmallVesselSegments.map { it.segmentCode }.distinct().size ==
             diffuseSmallVesselSegments.size) { "Diffuse/small-vessel segment codes must be unique" }
+        SyntaxLesionGroupingReviewer.validateReviews(
+            lesions.map { it.lesionId }.toSet(),
+            lesionSeparationReviews
+        )
     }
 }
