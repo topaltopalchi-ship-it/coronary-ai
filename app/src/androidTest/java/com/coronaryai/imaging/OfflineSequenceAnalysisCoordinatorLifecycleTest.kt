@@ -92,4 +92,31 @@ class OfflineSequenceAnalysisCoordinatorLifecycleTest {
             coordinator.close()
         }
     }
+    @Test
+    fun idleCloseDisposesExactlyOnceAndRejectsFutureAnalysis() {
+        val disposalCount = AtomicInteger(0)
+        val runtime = LocalModelRuntime(object : LocalInferenceEngine {
+            override fun load(model: VerifiedLocalModel) = error("No model load expected")
+            override fun run(input: ModelTensor): FloatArray = error("No inference expected")
+            override fun close() = Unit
+        })
+        val frameCoordinator = OfflineFrameAnalysisCoordinator(
+            pipeline = OfflineSegmentationPipeline(runtime),
+            inputWidth = 16,
+            inputHeight = 16
+        )
+        val coordinator = OfflineSequenceAnalysisCoordinator(
+            frameCoordinator = frameCoordinator,
+            disposeFrameCoordinator = { disposalCount.incrementAndGet() }
+        )
+
+        coordinator.close()
+        coordinator.close()
+
+        assertEquals("Idle close must dispose exactly once", 1, disposalCount.get())
+        assertThrows(IllegalStateException::class.java) {
+            coordinator.analyze(emptyList())
+        }
+    }
+
 }
