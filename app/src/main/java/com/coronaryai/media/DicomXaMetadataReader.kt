@@ -102,14 +102,16 @@ object DicomXaMetadataReader {
                     0x0028 to 0x0008 -> { requireVr(vr, "IS"); numberOfFrames = readText(bytes, valueStart, valueLength).toInt() }
                     0x0028 to 0x0010 -> { requireVr(vr, "US"); rows = readUs(bytes, valueStart, valueLength) }
                     0x0028 to 0x0011 -> { requireVr(vr, "US"); columns = readUs(bytes, valueStart, valueLength) }
-                    0x0028 to 0x0030 -> {\n                        requireVr(vr, "DS")
+                    0x0028 to 0x0030 -> {
+                        requireVr(vr, "DS")
                         val values = readDecimalValues(bytes, valueStart, valueLength)
                         if (values.size == 2) {
                             pixelSpacingRow = values[0]
                             pixelSpacingColumn = values[1]
                         } else warnings += "Pixel Spacing دارای دو مقدار معتبر نیست."
                     }
-                    0x0028 to 0x0009 -> {\n                        requireVr(vr, "AT")
+                    0x0028 to 0x0009 -> {
+                        requireVr(vr, "AT")
                         if (valueLength % 4 != 0) warnings += "Frame Increment Pointer طول نامعتبر دارد."
                         else frameIncrementPointer = (0 until valueLength step 4).map { readU32Int(bytes, valueStart + it) }
                     }
@@ -163,7 +165,8 @@ object DicomXaMetadataReader {
     }
 
     private fun readText(data: ByteArray, offset: Int, length: Int): String =
-        String(data, offset, length, Charsets.US_ASCII).trim('\u0000', ' ', '\\', '\r', '\n')
+        String(data, offset, length, Charsets.US_ASCII).trim('\u0000', ' ', '\\', '\r', '
+')
 
     private fun readDecimalValues(data: ByteArray, offset: Int, length: Int): List<Double> =
         readText(data, offset, length).split('\\').mapNotNull { it.trim().toDoubleOrNull() }
