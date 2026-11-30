@@ -28,7 +28,7 @@ sealed class LocalModelPackageInstallResult {
  * loaded or executed. A SHA-256 match proves byte integrity against the supplied
  * contract; it does not authenticate the publisher or make a model clinically valid.
  *
- * The supplied [archive] is consumed and closed by this method.
+ * The supplied [archive] is consumed and closed by this method, including on early rejection.
  */
 object LocalModelPackageInstaller {
     const val DEFAULT_MAX_ARCHIVE_BYTES = 520L * 1024L * 1024L
@@ -42,23 +42,20 @@ object LocalModelPackageInstaller {
         maxArchiveBytes: Long = DEFAULT_MAX_ARCHIVE_BYTES,
         maxModelBytes: Long = DEFAULT_MAX_MODEL_BYTES
     ): LocalModelPackageInstallResult {
-        if (maxArchiveBytes <= 0L || maxModelBytes <= 0L) {
-            archive.close()
-            return LocalModelPackageInstallResult.Rejected("Invalid package size limits")
-        }
-
         var stagingDirectory: File? = null
         var installedDirectory: File? = null
         try {
+            if (maxArchiveBytes <= 0L || maxModelBytes <= 0L) {
+                throw IOException("Invalid package size limits")
+            }
+
             // Validate metadata and root before extracting any untrusted archive bytes.
-            contract.toDescriptor(
-                if (privateModelRoot.exists()) privateModelRoot else {
-                    if (!privateModelRoot.mkdirs() && !privateModelRoot.isDirectory) {
-                        throw IOException("Private model storage is unavailable")
-                    }
-                    privateModelRoot
-                }
-            )
+            if (!privateModelRoot.exists() &&
+                !privateModelRoot.mkdirs() && !privateModelRoot.isDirectory
+            ) {
+                throw IOException("Private model storage is unavailable")
+            }
+            contract.toDescriptor(privateModelRoot)
 
             val root = privateModelRoot.canonicalFile
             if (!root.isDirectory) throw IOException("Private model storage is unavailable")
@@ -74,7 +71,9 @@ object LocalModelPackageInstaller {
             }
             stagingDirectory = staging
 
-            val zip = ZipInputStream(BufferedInputStream(CountingInputStream(archive, maxArchiveBytes)))
+            val zip = ZipInputStream(
+                BufferedInputStream(CountingInputStream(archive, maxArchiveBytes))
+            )
             zip.use { input ->
                 var entryCount = 0
                 var extractedBytes = 0L
@@ -133,6 +132,11 @@ object LocalModelPackageInstaller {
                 failure.message ?: "Local model package installation failed"
             )
         } finally {
+            try {
+                archive.close()
+            } catch (_: Exception) {
+                // Preserve the installation result.
+            }
             stagingDirectory?.deleteRecursively()
             installedDirectory?.deleteRecursively()
         }
