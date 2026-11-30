@@ -193,7 +193,7 @@ private fun DicomNativeFrameReader.Frame.toDisplayBitmap(metadata: DicomCineMeta
         "Preview dimensions exceed the configured memory limit."
     }
 
-    val output = IntArray(pixelCount.toInt())
+    require(!metadata.modalityLutSequencePresent) { "Modality LUT Sequence is not supported by this preview renderer." }
     require(!metadata.voiLutSequencePresent) { "VOI LUT Sequence is not supported by this preview renderer." }
     val minStored = if (pixelRepresentation == 1) -(1 shl (bitsStored - 1)) else 0
     val maxStored = if (pixelRepresentation == 1) (1 shl (bitsStored - 1)) - 1 else (1 shl bitsStored) - 1
