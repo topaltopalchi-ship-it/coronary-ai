@@ -10,6 +10,11 @@ object DicomPart10Inspector {
     const val MAX_HEADER_BYTES = 1024 * 1024
     private const val PREAMBLE_SIZE = 128
     private const val PREFIX_SIZE = PREAMBLE_SIZE + 4
+    private val VALID_VR = setOf(
+        "AE", "AS", "AT", "CS", "DA", "DS", "DT", "FL", "FD", "IS", "LO", "LT",
+        "OB", "OD", "OF", "OL", "OV", "OW", "PN", "SH", "SL", "SQ", "SS", "ST",
+        "SV", "TM", "UC", "UI", "UL", "UN", "UR", "US", "UT", "UV"
+    )
     private val LONG_LENGTH_VR = setOf("OB", "OD", "OF", "OL", "OV", "OW", "SQ", "UC", "UR", "UT", "UN")
 
     enum class TransferSyntaxSupport { NATIVE_UNCOMPRESSED, COMPRESSED_OR_ENCAPSULATED, DEFLATED, UNKNOWN }
@@ -33,22 +38,27 @@ object DicomPart10Inspector {
         var transferSyntax: String? = null
         try {
             while (offset < bytes.size) {
-                // File Meta Information is a sequence of complete group 0002 elements.
-                // A short trailing element header means the bounded read cut the metadata.
-                if (bytes.size - offset < 8) {
-                    return unsupported("سربرگ متادیتای DICOM ناقص یا از محدوده خوانده‌شده بزرگ‌تر است.")
-                }
+                // Read the group first. The bounded buffer may end inside the dataset;
+                // that is not a malformed File Meta Information header.
+                if (bytes.size - offset < 2) break
                 val group = u16(bytes, offset)
                 if (group != 0x0002) break
 
+                if (bytes.size - offset < 8) {
+                    return unsupported("سربرگ یکی از عناصر متادیتای DICOM ناقص است.")
+                }
                 val element = u16(bytes, offset + 2)
                 val vr = ascii(bytes, offset + 4, 2)
-                if (!vr.all { it in 'A'..'Z' }) return unsupported("VR در سربرگ DICOM نامعتبر است.")
+                if (vr !in VALID_VR) return unsupported("VR در سربرگ DICOM نامعتبر است.")
 
                 val headerSize: Int
                 val valueLength: Long
                 if (vr in LONG_LENGTH_VR) {
                     if (bytes.size - offset < 12) return unsupported("سربرگ متادیتای DICOM ناقص است.")
+                    // Explicit VR long-length fields reserve two zero bytes.
+                    if (bytes[offset + 6] != 0.toByte() || bytes[offset + 7] != 0.toByte()) {
+                        return unsupported("ساختار طول عنصر DICOM نامعتبر است.")
+                    }
                     headerSize = 12
                     valueLength = u32(bytes, offset + 8)
                 } else {
@@ -61,13 +71,13 @@ object DicomPart10Inspector {
                     return unsupported("متادیتای DICOM ناقص یا بزرگ‌تر از محدوده خوانده‌شده است.")
                 }
                 if (element == 0x0010) {
-                    if (vr != "UI" || valueLength == 0L) {
+                    if (transferSyntax != null || vr != "UI" || valueLength == 0L || valueLength > 64L) {
                         return unsupported("فیلد Transfer Syntax UID در متادیتای DICOM نامعتبر است.")
                     }
                     transferSyntax = ascii(bytes, valueStart, valueLength.toInt())
                         .trim('\u0000', ' ', '\n', '\r')
-                    if (transferSyntax.isNullOrBlank()) {
-                        return unsupported("Transfer Syntax UID خالی است.")
+                    if (!isValidUid(transferSyntax)) {
+                        return unsupported("Transfer Syntax UID معتبر نیست.")
                     }
                 }
                 offset = valueStart + valueLength.toInt()
@@ -101,6 +111,14 @@ object DicomPart10Inspector {
         )
     }
 
+    private fun isValidUid(value: String): Boolean =
+        value.isNotEmpty() &&
+            value.length <= 64 &&
+            value.all { it in '0'..'9' || it == '.' } &&
+            !value.startsWith('.') &&
+            !value.endsWith('.') &&
+            !value.contains("..")
+
     private fun unsupported(message: String) =
         Result(false, null, TransferSyntaxSupport.UNKNOWN, message)
 
@@ -108,7 +126,7 @@ object DicomPart10Inspector {
         (data[offset].toInt() and 0xff) or ((data[offset + 1].toInt() and 0xff) shl 8)
 
     private fun u32(data: ByteArray, offset: Int): Long =
-        (u16(data, offset).toLong()) or (u16(data, offset + 2).toLong() shl 16)
+        (u16(data, offset).toLong()) or ((u16(data, offset + 2).toLong()) shl 16)
 
     private fun ascii(data: ByteArray, offset: Int, length: Int): String =
         String(data, offset, length, Charsets.US_ASCII)
