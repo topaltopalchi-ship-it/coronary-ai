@@ -1,0 +1,107 @@
+package com.coronaryai.syntax
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class SyntaxScoreICalculatorTest {
+    private fun lesion(
+        id: String,
+        segments: Set<String>,
+        stenosis: Int = 75,
+        cto: SyntaxCtoFeatures? = null
+    ) = SyntaxLesionInput(
+        lesionId = id,
+        segmentCodes = segments,
+        stenosisPercent = stenosis,
+        referenceVesselDiameterMm = 2.5,
+        chronicTotalOcclusion = cto
+    )
+
+    private fun input(
+        dominance: SyntaxCoronaryDominance,
+        vararg lesions: SyntaxLesionInput
+    ) = SyntaxScoreIInput(
+        dominance = dominance,
+        leftAndRightSystemsReviewed = true,
+        lesionGroupingConfirmed = true,
+        lesions = lesions.toList()
+    )
+
+    @Test
+    fun rightDominanceUsesRightCoronaryAndCircumflexWeights() {
+        assertEquals(1.0, SyntaxSegmentWeightTable.weight("4", SyntaxCoronaryDominance.RIGHT)!!, 0.0)
+        assertEquals(0.5, SyntaxSegmentWeightTable.weight("16b", SyntaxCoronaryDominance.RIGHT)!!, 0.0)
+        assertEquals(1.5, SyntaxSegmentWeightTable.weight("11", SyntaxCoronaryDominance.RIGHT)!!, 0.0)
+        assertEquals(0.5, SyntaxSegmentWeightTable.weight("14", SyntaxCoronaryDominance.RIGHT)!!, 0.0)
+    }
+
+    @Test
+    fun leftDominanceUsesLeftMainAndLeftCircumflexWeights() {
+        assertEquals(0.0, SyntaxSegmentWeightTable.weight("1", SyntaxCoronaryDominance.LEFT)!!, 0.0)
+        assertEquals(6.0, SyntaxSegmentWeightTable.weight("5", SyntaxCoronaryDominance.LEFT)!!, 0.0)
+        assertEquals(2.5, SyntaxSegmentWeightTable.weight("11", SyntaxCoronaryDominance.LEFT)!!, 0.0)
+        assertEquals(1.5, SyntaxSegmentWeightTable.weight("13", SyntaxCoronaryDominance.LEFT)!!, 0.0)
+        assertEquals(1.0, SyntaxSegmentWeightTable.weight("15", SyntaxCoronaryDominance.LEFT)!!, 0.0)
+    }
+
+    @Test
+    fun nonApplicableSegmentsAreRejectedForDominance() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxSegmentWeightTable.weights(setOf("15"), SyntaxCoronaryDominance.RIGHT)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxSegmentWeightTable.weights(setOf("4"), SyntaxCoronaryDominance.LEFT)
+        }
+    }
+
+    @Test
+    fun nonOcclusiveLesionScoreIsSegmentWeightTimesTwo() {
+        val result = SyntaxScoreICalculator.calculate(
+            input(SyntaxCoronaryDominance.RIGHT, lesion("L1", setOf("6", "7")))
+        )
+        assertEquals(12.0, result.totalScore, 0.0001)
+        assertEquals(7.0, result.lesionScores.single().weightedSegmentPoints, 0.0001)
+        assertEquals(2, result.lesionScores.single().stenosisMultiplier)
+        assertTrueResearchOnly(result)
+    }
+
+    @Test
+    fun totalOcclusionUsesFiveTimesStartingSegmentWeightAndCtoModifiers() {
+        val cto = SyntaxCtoFeatures(
+            age = SyntaxCtoAge.MORE_THAN_THREE_MONTHS,
+            bluntStump = true,
+            bridgingCollaterals = false,
+            nonVisibleDistalSegments = 1,
+            sideBranchPattern = SyntaxCtoSideBranchPattern.NONE
+        )
+        val result = SyntaxScoreICalculator.calculate(
+            input(SyntaxCoronaryDominance.RIGHT, lesion("CTO", setOf("6"), 100, cto))
+        )
+        assertEquals(17.5, result.totalScore, 0.0001)
+        assertEquals(12.5, result.lesionScores.single().weightedSegmentPoints, 0.0001)
+        assertEquals(3, result.lesionScores.single().modifierPoints)
+    }
+
+    @Test
+    fun ctoCannotIncludeDistalSegmentsInLesionSegmentSet() {
+        val cto = SyntaxCtoFeatures(
+            age = SyntaxCtoAge.UNKNOWN,
+            bluntStump = false,
+            bridgingCollaterals = false,
+            nonVisibleDistalSegments = 0,
+            sideBranchPattern = SyntaxCtoSideBranchPattern.NONE
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreICalculator.calculate(
+                input(SyntaxCoronaryDominance.RIGHT, lesion("CTO", setOf("6", "7"), 100, cto))
+            )
+        }
+    }
+
+    private fun assertTrueResearchOnly(result: SyntaxScoreIResult) {
+        org.junit.Assert.assertTrue(result.researchOnly)
+        org.junit.Assert.assertTrue(result.requiresSpecialistConfirmation)
+    }
+}
