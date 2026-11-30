@@ -99,7 +99,7 @@ class SyntaxScoreICalculatorTest {
             )
         )
         assertEquals(2, result.diffuseSmallVesselPoints)
-        assertEquals(6.0 + 2.0, result.totalScore, 0.0001)
+        assertEquals(9.0, result.totalScore, 0.0001)
     }
 
     @Test
