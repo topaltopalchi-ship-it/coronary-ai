@@ -1,0 +1,78 @@
+package com.coronaryai.media
+
+/**
+ * Metadata contract for a decoded DICOM XA/Cine object.
+ *
+ * This class stores source metadata only. Pixel spacing is not, by itself,
+ * proof of a valid coronary QCA calibration. No clinical measurements are
+ * calculated here.
+ */
+data class DicomCineMetadata(
+    val transferSyntaxUid: String,
+    val numberOfFrames: Int,
+    val rows: Int,
+    val columns: Int,
+    val samplesPerPixel: Int?,
+    val photometricInterpretation: String?,
+    val bitsAllocated: Int?,
+    val bitsStored: Int?,
+    val pixelRepresentation: Int?,
+    val frameTimeMs: Double?,
+    val frameTimeVectorMs: List<Double>,
+    val frameIncrementPointer: List<Int>,
+    val pixelSpacingRowMm: Double?,
+    val pixelSpacingColumnMm: Double?,
+    val primaryAngleDegrees: Double?,
+    val secondaryAngleDegrees: Double?,
+    val acquisitionDateTime: String?,
+    val warnings: List<String> = emptyList()
+) {
+    fun validate(): Validation {
+        val issues = mutableListOf<String>()
+        if (transferSyntaxUid.isBlank()) issues += "Transfer Syntax UID is missing."
+        if (numberOfFrames < 1) issues += "Number of Frames must be at least one."
+        if (rows < 1 || columns < 1) issues += "Rows and Columns must be positive."
+        if (samplesPerPixel != null && samplesPerPixel < 1) issues += "Samples per Pixel is invalid."
+        if (bitsAllocated != null && bitsAllocated !in setOf(1, 8, 16, 32, 64)) {
+            issues += "Bits Allocated is outside the supported metadata values."
+        }
+        if (bitsStored != null && bitsAllocated != null &&
+            (bitsStored < 1 || bitsStored > bitsAllocated)
+        ) issues += "Bits Stored is inconsistent with Bits Allocated."
+        if (pixelRepresentation != null && pixelRepresentation !in 0..1) {
+            issues += "Pixel Representation must be 0 or 1."
+        }
+        if (frameTimeMs != null && (!frameTimeMs.isFinite() || frameTimeMs <= 0.0)) {
+            issues += "Frame Time must be a finite positive value."
+        }
+        if (frameTimeVectorMs.isNotEmpty()) {
+            if (frameTimeVectorMs.size != numberOfFrames) {
+                issues += "Frame Time Vector length does not match Number of Frames."
+            }
+            if (frameTimeVectorMs.any { !it.isFinite() || it < 0.0 }) {
+                issues += "Frame Time Vector contains an invalid interval."
+            }
+        }
+        if ((pixelSpacingRowMm == null) != (pixelSpacingColumnMm == null)) {
+            issues += "Pixel Spacing must contain both row and column values."
+        }
+        if (pixelSpacingRowMm != null &&
+            (!pixelSpacingRowMm.isFinite() || pixelSpacingRowMm <= 0.0)
+        ) issues += "Pixel Spacing row value is invalid."
+        if (pixelSpacingColumnMm != null &&
+            (!pixelSpacingColumnMm.isFinite() || pixelSpacingColumnMm <= 0.0)
+        ) issues += "Pixel Spacing column value is invalid."
+        if (primaryAngleDegrees != null && !primaryAngleDegrees.isFinite()) {
+            issues += "Primary angle is not finite."
+        }
+        if (secondaryAngleDegrees != null && !secondaryAngleDegrees.isFinite()) {
+            issues += "Secondary angle is not finite."
+        }
+        return Validation(issues.isEmpty(), issues + warnings)
+    }
+
+    data class Validation(
+        val structurallyValid: Boolean,
+        val warnings: List<String>
+    )
+}
