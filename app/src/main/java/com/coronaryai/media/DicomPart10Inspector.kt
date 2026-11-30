@@ -24,7 +24,11 @@ object DicomPart10Inspector {
         val transferSyntaxUid: String?,
         val support: TransferSyntaxSupport,
         val message: String,
-        val datasetOffset: Int? = null
+        val datasetOffset: Int? = null,
+        /** True only when the current metadata reader can parse this transfer syntax. */
+        val metadataReaderSupported: Boolean = false,
+        /** No Pixel Data decoder is connected in this build. */
+        val pixelDecoderSupported: Boolean = false
     )
 
     fun inspect(bytes: ByteArray): Result {
@@ -109,7 +113,9 @@ object DicomPart10Inspector {
                 TransferSyntaxSupport.DEFLATED -> "Transfer Syntax از نوع Deflated شناسایی شد؛ پردازش آن هنوز فعال نیست."
                 TransferSyntaxSupport.UNKNOWN -> "Transfer Syntax ناشناخته است؛ پردازش پیکسل متوقف شد."
             },
-            offset
+            offset,
+            metadataReaderSupported = transferSyntax == "1.2.840.10008.1.2.1",
+            pixelDecoderSupported = false
         )
     }
 
