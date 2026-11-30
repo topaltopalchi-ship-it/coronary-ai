@@ -2,6 +2,7 @@ package com.coronaryai.media
 
 import android.graphics.Bitmap
 import android.net.Uri
+import com.coronaryai.camera.CapturedFrame
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * This is a technical decode preview, not coronary segmentation, QCA, or clinical interpretation.
  */
 @Composable
-fun DicomNativeFramePreviewPanel(uri: Uri) {
+fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit = {}) {
     val context = LocalContext.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val worker = remember { Executors.newSingleThreadExecutor() }
@@ -112,6 +113,26 @@ fun DicomNativeFramePreviewPanel(uri: Uri) {
             status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             previews.forEachIndexed { index, bitmap ->
                 Text("فریم نمونه ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                Button(
+                    onClick = {
+                        val ownedCopy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                        if (ownedCopy != null) {
+                            onFrameSelected(
+                                CapturedFrame(
+                                    id = "dicom-preview-frame-${index + 1}",
+                                    width = ownedCopy.width,
+                                    height = ownedCopy.height,
+                                    rotationDegrees = 0,
+                                    timestampNanos = System.nanoTime(),
+                                    bitmap = ownedCopy,
+                                    quantitativeMeasurementAllowed = false
+                                )
+                            )
+                        } else {
+                            status = "کپی فریم DICOM برای تحلیل ناموفق بود."
+                        }
+                    }
+                ) { Text("ارسال این فریم به موتور تحلیل فنی") }
                 Image(
                     bitmap = bitmap.asImageBitmap(),
                     contentDescription = "پیش‌نمایش فریم خام DICOM",
