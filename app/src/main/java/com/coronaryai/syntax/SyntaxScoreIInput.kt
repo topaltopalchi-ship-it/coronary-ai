@@ -40,12 +40,18 @@ enum class SyntaxTrifurcationJunction(val segmentCodes: Set<String>) {
 data class SyntaxBifurcationFeatures(
     val medina: String,
     val angleBelow70Degrees: Boolean,
-    val junction: SyntaxBifurcationJunction
+    val junction: SyntaxBifurcationJunction,
+    /** Specialist-measured distance from lesion to bifurcation point; scoring threshold is 3 mm. */
+    val distanceFromBifurcationPointMm: Double? = null
 ) {
     init {
         require(medina in setOf("1,0,0", "0,1,0", "1,1,0", "1,1,1", "0,0,1", "1,0,1", "0,1,1")) {
             "Unsupported Medina pattern for the SYNTAX I bifurcation table"
         }
+        require(distanceFromBifurcationPointMm != null &&
+            distanceFromBifurcationPointMm.isFinite() &&
+            distanceFromBifurcationPointMm in 0.0..3.0
+        ) { "Bifurcation scoring requires specialist-confirmed lesion distance within 3 mm" }
     }
 }
 
