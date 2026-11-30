@@ -170,4 +170,23 @@ class SyntaxScoreIInputTest {
         }
     }
 
+
+    @Test
+    fun rejectsMedinaPatternThatDoesNotMatchDiseasedJunctionSegments() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionInput(
+                lesionId = "BIF",
+                segmentCodes = setOf("6"),
+                stenosisPercent = 75,
+                referenceVesselDiameterMm = 2.5,
+                bifurcation = SyntaxBifurcationFeatures(
+                    medina = "1,1,0",
+                    angleBelow70Degrees = false,
+                    junction = SyntaxBifurcationJunction.LAD_PROX_MID_D1,
+                    distanceFromBifurcationPointMm = 2.0
+                )
+            )
+        }
+    }
+
 }
