@@ -33,6 +33,7 @@ import com.coronaryai.media.EncryptedVideoSequenceAnalyzer
 import com.coronaryai.domain.CaseReportDraft
 import com.coronaryai.domain.ResearchReportDraftFactory
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -115,6 +116,8 @@ private fun CoronaryAiApp() {
                 } else {
                     "تحلیل خودکار فنی انجام شد؛ وضعیت استنتاج: ${inference.status}؛ شناسه مدل: ${inference.modelId ?: "نامشخص"}؛ دروازه کیفیت: ${result.qualityGateStatus}. خروجی خام هنوز تفسیر عروقی یا تشخیصی ندارد."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 frameAnalysisStatus = "تحلیل خودکار فریم انجام نشد: " + (failure.message ?: "خطای نامشخص")
             } finally {
@@ -160,7 +163,9 @@ private fun CoronaryAiApp() {
                         modelIdentifier = result.analyzedFrames.firstOrNull()?.analysis?.inference?.modelId
                     )
                     frameAnalysisStatus = "تحلیل فنی خودکار DICOM: ${result.analyzedFrames.size} فریم؛ دروازه کیفیت: ${result.qualityGateStatus}؛ دلایل حذف: ${result.exclusionCounts}؛ وضعیت چندنما: ${result.multiViewReadiness.status}. کیفیت‌سنجی پژوهشی است و کیفیت تشخیصی را تضمین نمی‌کند."
-                } catch (failure: Exception) {
+                } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
                     frameAnalysisStatus = "تحلیل خودکار DICOM انجام نشد: " + (failure.message ?: "خطای نامشخص")
                 } finally {
                     frames.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
@@ -207,7 +212,9 @@ private fun CoronaryAiApp() {
                         modelIdentifier = analysis.analyzedFrames.firstOrNull()?.analysis?.inference?.modelId
                     )
                     videoSequenceStatus = "استخراج خودکار: ${result.extraction.framesDelivered} فریم؛ تحلیل فنی: ${analysis.analyzedFrames.size} فریم؛ دروازه کیفیت: ${analysis.qualityGateStatus}؛ دلایل حذف: ${analysis.exclusionCounts}؛ وضعیت چندنما: ${analysis.multiViewReadiness.status}. کیفیت‌سنجی پژوهشی است و کیفیت تشخیصی را تضمین نمی‌کند."
-                } catch (failure: Exception) {
+                } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
                     videoSequenceStatus = "تحلیل خودکار ویدئو انجام نشد: " + (failure.message ?: "خطای نامشخص")
                 } finally {
                     isVideoSequenceAnalyzing = false
