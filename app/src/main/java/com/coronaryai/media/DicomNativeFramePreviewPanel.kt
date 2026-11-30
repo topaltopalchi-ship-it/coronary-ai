@@ -24,7 +24,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -71,36 +70,9 @@ fun DicomNativeFramePreviewPanel(uri: Uri) {
                     worker.execute {
                         val generated = mutableListOf<Bitmap>()
                         val outcome = try {
-                            val headerOutput = ByteArrayOutputStream()
-                            context.contentResolver.openInputStream(uri)?.use { input ->
-                                val buffer = ByteArray(8192)
-                                while (headerOutput.size() < DicomPart10Inspector.MAX_HEADER_BYTES) {
-                                    val remaining = DicomPart10Inspector.MAX_HEADER_BYTES - headerOutput.size()
-                                    val count = input.read(buffer, 0, minOf(buffer.size, remaining))
-                                    if (count < 0) break
-                                    if (count == 0) {
-                                        val single = input.read()
-                                        if (single < 0) break
-                                        headerOutput.write(single)
-                                    } else {
-                                        headerOutput.write(buffer, 0, count)
-                                    }
-                                }
+                            val parsed = context.contentResolver.openInputStream(uri)?.use { input ->
+                                DicomXaStreamMetadataReader.read(input)
                             } ?: throw IllegalStateException("فایل محلی قابل خواندن نیست.")
-
-                            val header = headerOutput.toByteArray()
-                            val inspected = DicomPart10Inspector.inspect(header)
-                            require(inspected.isPart10 && inspected.datasetOffset != null) {
-                                "فایل DICOM Part 10 معتبر یا کامل در محدوده سربرگ خوانده‌شده نیست."
-                            }
-                            require(inspected.transferSyntaxUid == "1.2.840.10008.1.2.1") {
-                                "این نسخه فقط Explicit VR Little Endian را پشتیبانی می‌کند."
-                            }
-                            val parsed = DicomXaMetadataReader.read(
-                                header,
-                                inspected.datasetOffset,
-                                inspected.transferSyntaxUid
-                            )
                             require(parsed.supported && parsed.metadata != null && parsed.pixelDataLocation != null) {
                                 parsed.warnings.joinToString(" ").ifBlank { "متادیتا یا محل Pixel Data قابل خواندن نیست." }
                             }
