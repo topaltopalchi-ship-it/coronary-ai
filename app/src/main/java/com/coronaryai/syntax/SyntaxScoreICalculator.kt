@@ -6,6 +6,8 @@ data class SyntaxLesionScore(
     val stenosisMultiplier: Int,
     val weightedSegmentPoints: Double,
     val modifierPoints: Int,
+    /** Auditable per-rule contributions; these are research-rule outputs, not clinical findings. */
+    val modifierDetails: Map<String, Int> = emptyMap(),
     val totalPoints: Double
 )
 
@@ -43,6 +45,7 @@ object SyntaxScoreICalculator {
                 stenosisMultiplier = rules.stenosisMultiplier,
                 weightedSegmentPoints = weighted,
                 modifierPoints = rules.modifierPoints,
+                modifierDetails = rules.modifierDetails,
                 totalPoints = weighted + rules.modifierPoints
             )
         }
