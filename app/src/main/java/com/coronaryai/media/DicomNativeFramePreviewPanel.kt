@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,7 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Composable
 private data class DicomFramePreview(val frameIndex: Int, val bitmap: Bitmap)
 
-fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit = {}) {
+fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFrame>) -> Unit = {}) {
     val context = LocalContext.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val worker = remember { Executors.newSingleThreadExecutor() }
@@ -108,6 +107,30 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> U
                                 sourceMetadata = parsedMetadata
                                 status = outcome
                                 loading = false
+                                if (generated.isNotEmpty() && parsedMetadata != null) {
+                                    val metadata = parsedMetadata!!
+                                    val frames = generated.map { preview ->
+                                        val ownedCopy = preview.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                            ?: throw IllegalStateException("کپی فریم DICOM برای موتور تحلیل ناموفق بود.")
+                                        val sourceView = "DICOM-P${metadata.primaryAngleDegrees ?: "NA"}-S${metadata.secondaryAngleDegrees ?: "NA"}"
+                                        CapturedFrame(
+                                            id = "dicom-frame-${preview.frameIndex}",
+                                            width = ownedCopy.width,
+                                            height = ownedCopy.height,
+                                            rotationDegrees = 0,
+                                            timestampNanos = (metadata.frameTimestampMillis(preview.frameIndex) ?: 0L) * 1_000_000L,
+                                            bitmap = ownedCopy,
+                                            quantitativeMeasurementAllowed = false,
+                                            sourceFrameIndex = preview.frameIndex.toLong(),
+                                            sourceTimestampMillis = metadata.frameTimestampMillis(preview.frameIndex),
+                                            sourcePrimaryAngleDegrees = metadata.primaryAngleDegrees,
+                                            sourceSecondaryAngleDegrees = metadata.secondaryAngleDegrees,
+                                            sourceViewIdentifier = sourceView,
+                                            sourceKind = "DICOM"
+                                        )
+                                    }
+                                    onFramesExtracted(frames)
+                                }
                             } else {
                                 generated.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
                             }
@@ -122,35 +145,6 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> U
                 val metadata = sourceMetadata
                 val frameTime = metadata?.frameTimestampMillis(preview.frameIndex)
                 Text("فریم DICOM شماره ${preview.frameIndex + 1}", style = MaterialTheme.typography.labelLarge)
-                Button(
-                    onClick = {
-                        val ownedCopy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                        if (ownedCopy != null) {
-                            val sourceView = metadata?.let {
-                                "DICOM-P${it.primaryAngleDegrees ?: "NA"}-S${it.secondaryAngleDegrees ?: "NA"}"
-                            } ?: "DICOM-UNSPECIFIED"
-                            onFrameSelected(
-                                CapturedFrame(
-                                    id = "dicom-frame-${preview.frameIndex}",
-                                    width = ownedCopy.width,
-                                    height = ownedCopy.height,
-                                    rotationDegrees = 0,
-                                    timestampNanos = System.nanoTime(),
-                                    bitmap = ownedCopy,
-                                    quantitativeMeasurementAllowed = false,
-                                    sourceFrameIndex = preview.frameIndex.toLong(),
-                                    sourceTimestampMillis = frameTime,
-                                    sourcePrimaryAngleDegrees = metadata?.primaryAngleDegrees,
-                                    sourceSecondaryAngleDegrees = metadata?.secondaryAngleDegrees,
-                                    sourceViewIdentifier = sourceView,
-                                    sourceKind = "DICOM"
-                                )
-                            )
-                        } else {
-                            status = "کپی فریم DICOM برای تحلیل ناموفق بود."
-                        }
-                    }
-                ) { Text("ارسال این فریم به موتور تحلیل فنی") }
                 Text(
                     "زمان منبع: ${frameTime?.let { "$it ms" } ?: "در فایل موجود نیست"}؛ " +
                         "Primary: ${metadata?.primaryAngleDegrees ?: "ناموجود"}°؛ " +
