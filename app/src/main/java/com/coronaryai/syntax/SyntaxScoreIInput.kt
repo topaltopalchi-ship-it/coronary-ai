@@ -43,6 +43,10 @@ data class SyntaxBifurcationFeatures(
     val medina: String,
     val angleBelow70Degrees: Boolean,
     val junction: SyntaxBifurcationJunction,
+    /** Specialist-measured diameter of the distal main daughter branch, in mm. */
+    val distalMainVesselDiameterMm: Double? = null,
+    /** Specialist-measured diameter of the smaller daughter branch designated as side branch, in mm. */
+    val sideBranchDiameterMm: Double? = null,
     /** Specialist-measured distance from lesion to bifurcation point; scoring threshold is 3 mm. */
     val distanceFromBifurcationPointMm: Double? = null,
     /**
@@ -60,6 +64,15 @@ data class SyntaxBifurcationFeatures(
             distanceFromBifurcationPointMm.isFinite() &&
             distanceFromBifurcationPointMm in 0.0..3.0
         ) { "Bifurcation scoring requires specialist-confirmed lesion distance within 3 mm" }
+        require(distalMainVesselDiameterMm != null &&
+            distalMainVesselDiameterMm.isFinite() && distalMainVesselDiameterMm >= 1.5
+        ) { "Bifurcation distal main branch must be measured and at least 1.5 mm" }
+        require(sideBranchDiameterMm != null &&
+            sideBranchDiameterMm.isFinite() && sideBranchDiameterMm >= 1.5
+        ) { "Bifurcation side branch must be measured and at least 1.5 mm" }
+        require(sideBranchDiameterMm <= distalMainVesselDiameterMm) {
+            "The smaller daughter branch must be designated as the Medina side branch"
+        }
         require(
             medinaSegmentOrder == junction.medinaSegmentCodes ||
                 (junction == SyntaxBifurcationJunction.LM_LAD_LCX &&
