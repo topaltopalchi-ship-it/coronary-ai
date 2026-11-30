@@ -86,7 +86,8 @@ class SyntaxScoreIInputTest {
             bluntStump = false,
             bridgingCollaterals = false,
             nonVisibleDistalSegments = 0,
-            sideBranchPattern = SyntaxCtoSideBranchPattern.ONLY_AT_LEAST_1_5_MM
+            sideBranchPattern = SyntaxCtoSideBranchPattern.ONLY_AT_LEAST_1_5_MM,
+            sideBranchAtOcclusion = true
         )
         assertThrows(IllegalArgumentException::class.java) {
             SyntaxLesionInput(
