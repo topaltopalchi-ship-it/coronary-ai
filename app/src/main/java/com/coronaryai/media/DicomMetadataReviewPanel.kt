@@ -91,6 +91,8 @@ fun DicomMetadataReviewPanel(uri: android.net.Uri) {
                                 append("Part 10: ${inspected.isPart10}")
                                 append("\nTransfer Syntax: ${inspected.transferSyntaxUid ?: "نامشخص"}")
                                 append("\n${inspected.message}")
+                                append("\nخواندن متادیتا: ${if (inspected.metadataReaderSupported) "پشتیبانی محدود" else "در این نسخه پشتیبانی نمی‌شود"}")
+                                append("\nرمزگشایی فریم‌های تصویری: ${if (inspected.pixelDecoderSupported) "فعال" else "هنوز پیاده‌سازی نشده"}")
                                 if (metadataResult?.supported == true) {
                                     val metadata = metadataResult.metadata
                                     if (metadata != null) {
