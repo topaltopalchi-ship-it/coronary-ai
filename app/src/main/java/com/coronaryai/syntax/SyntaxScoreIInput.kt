@@ -44,7 +44,13 @@ data class SyntaxBifurcationFeatures(
     val angleBelow70Degrees: Boolean,
     val junction: SyntaxBifurcationJunction,
     /** Specialist-measured distance from lesion to bifurcation point; scoring threshold is 3 mm. */
-    val distanceFromBifurcationPointMm: Double? = null
+    val distanceFromBifurcationPointMm: Double? = null,
+    /**
+     * Medina order is proximal main, distal main, side branch.
+     * For the left main, the specialist may designate either LAD or LCX as side branch
+     * according to calibre; the default order is 5/6/11.
+     */
+    val medinaSegmentOrder: List<String> = junction.medinaSegmentCodes
 ) {
     init {
         require(medina in setOf("1,0,0", "0,1,0", "1,1,0", "1,1,1", "0,0,1", "1,0,1", "0,1,1")) {
@@ -54,6 +60,13 @@ data class SyntaxBifurcationFeatures(
             distanceFromBifurcationPointMm.isFinite() &&
             distanceFromBifurcationPointMm in 0.0..3.0
         ) { "Bifurcation scoring requires specialist-confirmed lesion distance within 3 mm" }
+        require(
+            medinaSegmentOrder == junction.medinaSegmentCodes ||
+                (junction == SyntaxBifurcationJunction.LM_LAD_LCX &&
+                    medinaSegmentOrder == listOf("5", "11", "6"))
+        ) {
+            "Medina order must follow the recognised junction; left main allows LAD/LCX side-branch designation by calibre"
+        }
     }
 }
 
@@ -113,7 +126,7 @@ data class SyntaxLesionInput(
         bifurcation?.let { feature ->
             val medinaBits = feature.medina.split(",").map { it == "1" }
             require(medinaBits.size == 3 && medinaBits.indices.all { index ->
-                medinaBits[index] == (feature.junction.medinaSegmentCodes[index] in segmentCodes)
+                medinaBits[index] == (feature.medinaSegmentOrder[index] in segmentCodes)
             }) {
                 "Medina triplet must match the diseased proximal main, distal main and side-branch segments"
             }
