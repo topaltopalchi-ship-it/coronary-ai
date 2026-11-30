@@ -9,12 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,11 +66,9 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFram
                 "این بخش فقط برای فایل Part 10 با Explicit VR Little Endian، تصویر تک‌کاناله MONOCHROME و Pixel Data خامِ بدون فشرده‌سازی فعال است. در صورت وجود ساختار یا فشرده‌سازی پشتیبانی‌نشده، پردازش متوقف می‌شود.",
                 style = MaterialTheme.typography.bodySmall
             )
-            Button(
-                enabled = !loading,
-                onClick = {
+            LaunchedEffect(uri) {
                     loading = true
-                    status = "در حال خواندن متادیتا و استخراج فریم‌ها..."
+                    status = "در حال خواندن خودکار متادیتا و استخراج فریم‌ها..."
                     worker.execute {
                         val generated = mutableListOf<DicomFramePreview>()
                         var parsedMetadata: DicomCineMetadata? = null
@@ -150,8 +148,7 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFram
                             }
                         }
                     }
-                }
-            ) { Text(if (loading) "در حال استخراج..." else "استخراج فریم‌های نمونه") }
+            }
 
             status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             previews.forEach { preview ->
