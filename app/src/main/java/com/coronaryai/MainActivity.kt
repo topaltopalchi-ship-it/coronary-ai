@@ -30,6 +30,7 @@ import com.coronaryai.media.DicomMetadataReviewPanel
 import com.coronaryai.media.DicomNativeFramePreviewPanel
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.VideoFrameReviewPanel
+import com.coronaryai.media.EncryptedVideoSequenceAnalyzer
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,6 +55,8 @@ private fun CoronaryAiApp() {
         var sequenceCoordinator by remember { mutableStateOf<OfflineSequenceAnalysisCoordinator?>(null) }
         var frameAnalysisStatus by remember { mutableStateOf("پس از بارگذاری یک بسته مدل محلی، تحلیل فنی فریم فعال می‌شود.") }
         var isFrameAnalyzing by remember { mutableStateOf(false) }
+        var isVideoSequenceAnalyzing by remember { mutableStateOf(false) }
+        var videoSequenceStatus by remember { mutableStateOf("پس از بارگذاری مدل پژوهشی، تحلیل چندفریمی ویدئوی رمزگذاری‌شده فعال می‌شود.") }
         val scope = rememberCoroutineScope()
 
         DisposableEffect(sequenceCoordinator) {
@@ -134,6 +137,41 @@ private fun CoronaryAiApp() {
                         "ویدئوی رمزگذاری‌شده آماده بازبینی فریم: ${video.name} | ${video.length() / 1024} KB",
                         style = MaterialTheme.typography.bodySmall
                     )
+                    Button(
+                        enabled = sequenceCoordinator != null && !isVideoSequenceAnalyzing,
+                        onClick = {
+                            val coordinator = sequenceCoordinator ?: return@Button
+                            isVideoSequenceAnalyzing = true
+                            videoSequenceStatus = "در حال استخراج و تحلیل حداکثر ۱۲ فریم منتخب..."
+                            scope.launch {
+                                try {
+                                    val result = withContext(Dispatchers.Default) {
+                                        EncryptedVideoSequenceAnalyzer().analyze(
+                                            encryptedFile = video,
+                                            sourceId = video.name,
+                                            coordinator = coordinator,
+                                            viewIdentifier = "unspecified",
+                                            maxFrames = 12
+                                        )
+                                    }
+                                    val analysis = result.analysis
+                                    val usable = analysis.qualityAssessments.count { it.usableForReview }
+                                    videoSequenceStatus = "فریم استخراج‌شده: " + result.extraction.framesDelivered +
+                                        "؛ فریم قابل بازبینی کیفیتی: " + usable +
+                                        "؛ فریم‌های عبورکرده از مسیر استنتاج: " + analysis.analyzedFrames.size +
+                                        "؛ وضعیت چندنما: " + analysis.multiViewReadiness.status +
+                                        ". این نتیجه پژوهشی است و تشخیص یا اندازه‌گیری بالینی نیست."
+                                } catch (failure: Exception) {
+                                    videoSequenceStatus = "تحلیل توالی انجام نشد: " + (failure.message ?: "خطای نامشخص")
+                                } finally {
+                                    isVideoSequenceAnalyzing = false
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (isVideoSequenceAnalyzing) "در حال تحلیل توالی..." else "تحلیل چندفریمی ویدئو با موتور آفلاین")
+                    }
+                    Text(videoSequenceStatus, style = MaterialTheme.typography.bodySmall)
                     key(video.absolutePath) {
                         VideoFrameReviewPanel(encryptedFile = video) { selectedFrame ->
                             latestCapturedFrame = selectedFrame
