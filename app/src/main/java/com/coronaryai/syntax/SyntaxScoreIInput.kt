@@ -90,15 +90,15 @@ data class SyntaxBifurcationFeatures(
 data class SyntaxDiffuseSmallVesselSegment(
     val segmentCode: String,
     val percentLengthBelow2mm: Double,
-    /** Lesion whose downstream vessel segment is being assessed; confirmed by the specialist. */
-    val distalToLesionId: String
+    /** Lesion associated with this proximal, lesion-site or distal segment; confirmed by the specialist. */
+    val associatedLesionId: String
 ) {
     init {
         require(segmentCode.matches(Regex("[0-9]{1,2}[a-z]?"))) { "Invalid segment label" }
         require(percentLengthBelow2mm.isFinite() && percentLengthBelow2mm in 0.0..100.0) {
             "Diffuse-disease percentage must be between 0 and 100"
         }
-        require(distalToLesionId.isNotBlank()) {
+        require(associatedLesionId.isNotBlank()) {
             "A diffuse small-vessel segment must be linked to the lesion proximal to it"
         }
     }
@@ -240,9 +240,9 @@ data class SyntaxScoreIInput(
         require(diffuseSmallVesselSegments.map { it.segmentCode }.distinct().size ==
             diffuseSmallVesselSegments.size) { "Diffuse/small-vessel segment codes must be unique" }
         require(diffuseSmallVesselSegments.all { observation ->
-            lesions.any { it.lesionId == observation.distalToLesionId }
+            lesions.any { it.lesionId == observation.associatedLesionId }
         }) {
-            "Every diffuse small-vessel observation must reference a known proximal lesion"
+            "Every diffuse small-vessel observation must reference a known associated lesion"
         }
         SyntaxLesionGroupingReviewer.validateReviews(
             lesions.map { it.lesionId }.toSet(),
