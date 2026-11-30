@@ -207,6 +207,12 @@ class OfflineSequenceAnalysisCoordinator(
     override fun close() = frameCoordinator.close()
 }
 
+enum class SequenceQualityGateStatus {
+    NO_USABLE_FRAMES,
+    SOME_FRAMES_EXCLUDED,
+    ALL_FRAMES_USABLE
+}
+
 data class SequenceAnalysisResult(
     val qualityAssessments: List<FrameQualityResult>,
     val analyzedFrames: List<AnalyzedSequenceFrame>,
@@ -214,4 +220,23 @@ data class SequenceAnalysisResult(
     val multiViewReadiness: MultiViewReadiness,
     val researchOnly: Boolean = true,
     val clinicalInterpretationAllowed: Boolean = false
-)
+) {
+    /** Explicitly reports heuristic frame-screening outcome; never implies diagnostic quality. */
+    val qualityGateStatus: SequenceQualityGateStatus
+        get() = when {
+            qualityAssessments.none { it.usableForReview } ->
+                SequenceQualityGateStatus.NO_USABLE_FRAMES
+            qualityAssessments.any { !it.usableForReview } ->
+                SequenceQualityGateStatus.SOME_FRAMES_EXCLUDED
+            else -> SequenceQualityGateStatus.ALL_FRAMES_USABLE
+        }
+
+    /** Counts heuristic exclusion reasons to support transparent UI reporting. */
+    val exclusionCounts: Map<FrameQualityIssue, Int>
+        get() = qualityAssessments
+            .flatMap { assessment ->
+                if (assessment.usableForReview) emptyList() else assessment.issues.toList()
+            }
+            .groupingBy { it }
+            .eachCount()
+}
