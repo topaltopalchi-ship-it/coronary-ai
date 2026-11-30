@@ -83,8 +83,8 @@ class FrameQualityAssessor(
         val laplacianVariance = calculateLaplacianVariance(current, sampleWidth(bitmap), sampleHeight(bitmap))
         val clipped = current.count { it <= 0.02 || it >= 0.98 }.toDouble() / current.size
         val motion = previousFrame?.takeIf {
-            !it.isRecycled && it.width >= 3 && it.height >= 3 &&
-                sampleWidth(it) == sampleWidth(bitmap) && sampleHeight(it) == sampleHeight(bitmap)
+            !it.isRecycled && it.width == bitmap.width && it.height == bitmap.height &&
+                it.width >= 3 && it.height >= 3
         }?.let { previous ->
             val prior = sampleLuminance(previous)
             if (prior.size == current.size) {
@@ -135,8 +135,10 @@ class FrameQualityAssessor(
     private fun sampleHeight(bitmap: Bitmap): Int =
         ((bitmap.height + samplingStep(bitmap) - 1) / samplingStep(bitmap)).coerceAtLeast(1)
 
-    private fun samplingStep(bitmap: Bitmap): Int =
-        maxOf(1, maxOf(bitmap.width, bitmap.height) / maxSampleSide)
+    private fun samplingStep(bitmap: Bitmap): Int {
+        val maxDimension = maxOf(bitmap.width, bitmap.height)
+        return maxOf(1, (maxDimension + maxSampleSide - 1) / maxSampleSide)
+    }
 
     private fun sampleLuminance(bitmap: Bitmap): DoubleArray {
         val step = samplingStep(bitmap)
