@@ -108,10 +108,19 @@ object DicomXaMetadataReader {
             }
 
             if (length == 0xffffffffL) {
-                return failure(
-                    "عنصر با طول نامعین پیش از Pixel Data دیده شد؛ برای جلوگیری از جابه‌جایی مرز عناصر، Dataset متوقف شد.",
-                    warnings
-                )
+                if (vr != "SQ") {
+                    return failure(
+                        "عنصر با طول نامعین غیر از Sequence پیش از Pixel Data دیده شد؛ Dataset متوقف شد.",
+                        warnings
+                    )
+                }
+                val sequenceEnd = skipUndefinedLengthSequence(bytes, offset + headerSize, scanEnd)
+                    ?: return failure(
+                        "ساختار Sequence با طول نامعین ناقص یا نامعتبر است؛ Dataset متوقف شد.",
+                        warnings
+                    )
+                offset = sequenceEnd
+                continue
             }
             val valueStart = offset + headerSize
             if (length > MAX_METADATA_SCAN_BYTES || valueStart.toLong() + length > scanEnd) {
@@ -154,6 +163,70 @@ object DicomXaMetadataReader {
             offset = valueStart + valueLength
         }
         return failure("Pixel Data در محدوده متادیتای خوانده‌شده پیدا نشد.", warnings)
+    }
+
+
+    /**
+     * Skips an undefined-length Explicit VR Little Endian sequence without interpreting
+     * nested clinical attributes. Every item and delimiter is bounds-checked.
+     */
+    private fun skipUndefinedLengthSequence(data: ByteArray, start: Int, limit: Int): Int? {
+        var cursor = start
+        while (cursor <= limit - 8) {
+            val group = u16(data, cursor)
+            val element = u16(data, cursor + 2)
+            val length = u32(data, cursor + 4)
+            if (group == 0xfffe && element == 0xe0dd) {
+                if (length != 0L) return null
+                return cursor + 8
+            }
+            if (group != 0xfffe || element != 0xe000) return null
+            val itemStart = cursor + 8
+            cursor = if (length == 0xffffffffL) {
+                skipUndefinedLengthItem(data, itemStart, limit) ?: return null
+            } else {
+                if (length > Int.MAX_VALUE || itemStart.toLong() + length > limit) return null
+                itemStart + length.toInt()
+            }
+        }
+        return null
+    }
+
+    /** Skips one undefined-length sequence item until its Item Delimitation Item. */
+    private fun skipUndefinedLengthItem(data: ByteArray, start: Int, limit: Int): Int? {
+        var cursor = start
+        while (cursor <= limit - 8) {
+            val group = u16(data, cursor)
+            val element = u16(data, cursor + 2)
+            if (group == 0xfffe && element == 0xe00d) {
+                return if (u32(data, cursor + 4) == 0L) cursor + 8 else null
+            }
+            if (group == 0xfffe) return null
+            if (cursor > limit - 8) return null
+            val vr = ascii(data, cursor + 4, 2)
+            if (!isValidVr(vr)) return null
+            val headerSize: Int
+            val length: Long
+            if (vr in longLengthVr) {
+                if (cursor > limit - 12 || data[cursor + 6] != 0.toByte() ||
+                    data[cursor + 7] != 0.toByte()
+                ) return null
+                headerSize = 12
+                length = u32(data, cursor + 8)
+            } else {
+                headerSize = 8
+                length = u16(data, cursor + 6).toLong()
+            }
+            val valueStart = cursor + headerSize
+            if (length == 0xffffffffL) {
+                if (vr != "SQ") return null
+                cursor = skipUndefinedLengthSequence(data, valueStart, limit) ?: return null
+            } else {
+                if (length > Int.MAX_VALUE || valueStart.toLong() + length > limit) return null
+                cursor = valueStart + length.toInt()
+            }
+        }
+        return null
     }
 
     private fun buildMetadata(
