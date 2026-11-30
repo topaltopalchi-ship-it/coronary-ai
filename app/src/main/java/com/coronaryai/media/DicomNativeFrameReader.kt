@@ -56,32 +56,33 @@ object DicomNativeFrameReader {
             "Invalid image dimensions or frame count."
         }
         require(metadata.samplesPerPixel == 1) { "Only single-sample monochrome images are supported." }
-        require(metadata.photometricInterpretation == "MONOCHROME1" ||
-            metadata.photometricInterpretation == "MONOCHROME2") {
+        val photometric = metadata.photometricInterpretation
+        require(photometric == "MONOCHROME1" || photometric == "MONOCHROME2") {
             "Only MONOCHROME1 and MONOCHROME2 are supported."
         }
         val bits = metadata.bitsAllocated
         require(bits == 8 || bits == 16) { "Only 8-bit and 16-bit allocated pixels are supported." }
-        require(metadata.bitsStored != null && metadata.bitsStored in 1..bits) {
-            "Bits Stored is missing or inconsistent."
-        }
-        require(metadata.pixelRepresentation == 0 || metadata.pixelRepresentation == 1) {
+        val bitsStored = metadata.bitsStored
+            ?: throw IllegalArgumentException("Bits Stored is missing.")
+        require(bitsStored in 1..bits) { "Bits Stored is inconsistent." }
+        val pixelRepresentation = metadata.pixelRepresentation
+            ?: throw IllegalArgumentException("Pixel Representation is missing.")
+        require(pixelRepresentation == 0 || pixelRepresentation == 1) {
             "Pixel Representation must be unsigned or signed integer."
         }
         require(pixelData.valueOffset >= 0) { "Pixel Data offset is invalid." }
+        require(selectedFrameIndices.isNotEmpty()) { "Select at least one frame." }
         require(selectedFrameIndices.all { it in 0 until metadata.numberOfFrames }) {
             "A requested frame index is outside the Cine sequence."
         }
 
         val bytesPerSample = (bits / 8).toLong()
-        val frameBytes = metadata.rows.toLong() * metadata.columns.toLong() * bytesPerSample
-        require(frameBytes > 0L && frameBytes <= MAX_FRAME_BYTES) {
+        val columns = metadata.columns.toLong()
+        require(metadata.rows.toLong() <= MAX_FRAME_BYTES / columns / bytesPerSample) {
             "Frame exceeds the configured per-frame memory limit."
         }
+        val frameBytes = metadata.rows.toLong() * columns * bytesPerSample
         val expectedPixelBytes = frameBytes * metadata.numberOfFrames.toLong()
-        require(expectedPixelBytes / metadata.numberOfFrames.toLong() == frameBytes) {
-            "Pixel Data size overflow."
-        }
         val declared = pixelData.declaredLength!!
         val allowedLength = if (expectedPixelBytes % 2L == 0L) {
             expectedPixelBytes
@@ -107,9 +108,9 @@ object DicomNativeFrameReader {
                         rows = metadata.rows,
                         columns = metadata.columns,
                         bitsAllocated = bits,
-                        bitsStored = metadata.bitsStored,
-                        pixelRepresentation = metadata.pixelRepresentation,
-                        photometricInterpretation = metadata.photometricInterpretation,
+                        bitsStored = bitsStored,
+                        pixelRepresentation = pixelRepresentation,
+                        photometricInterpretation = photometric,
                         pixelBytes = bytes
                     )
                 )
