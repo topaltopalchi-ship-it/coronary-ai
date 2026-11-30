@@ -19,7 +19,10 @@ data class VesselGeometryInput(
     val calibration: MetricCalibration,
     val referenceDiameterPairs: List<VesselEdgePair>,
     val lesionLumenDiameterPairs: List<VesselEdgePair>,
-    val lesionCenterline: List<VesselCenterlinePoint>
+    /** Centerline restricted to the lesion extent; used only for lesion-length calculation. */
+    val lesionCenterline: List<VesselCenterlinePoint>,
+    /** Full vessel centerline, preserving global indices for perpendicularity checks. */
+    val vesselCenterline: List<VesselCenterlinePoint> = lesionCenterline
 )
 
 data class VesselGeometryResult(
@@ -85,12 +88,13 @@ object VesselGeometryMeasurements {
         if (!calibration.isUsableForResearchMeasurement) return null
         if (input.referenceDiameterPairs.size < 2 ||
             input.lesionLumenDiameterPairs.isEmpty() ||
-            input.lesionCenterline.size < 2
+            input.lesionCenterline.size < 2 ||
+            input.vesselCenterline.size < 2
         ) return null
 
         val allCrossSections = input.referenceDiameterPairs + input.lesionLumenDiameterPairs
         if (allCrossSections.any { pair ->
-                !crossSectionIsPerpendicular(pair, input.lesionCenterline, calibration)
+                !crossSectionIsPerpendicular(pair, input.vesselCenterline, calibration)
             }
         ) return null
 
