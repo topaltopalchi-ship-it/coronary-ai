@@ -22,6 +22,14 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+private fun resultPixelDataSummary(
+    location: DicomXaMetadataReader.PixelDataLocation?
+): String? {
+    location ?: return null
+    val length = if (location.undefinedLength) "نامعین" else location.declaredLength?.toString() ?: "نامشخص"
+    return "VR=${location.valueRepresentation}، offset=${location.valueOffset}، length=$length بایت؛ بدون رمزگشایی"
+}
+
 @Composable
 fun DicomMetadataReviewPanel(uri: android.net.Uri) {
     val context = LocalContext.current
@@ -46,7 +54,7 @@ fun DicomMetadataReviewPanel(uri: android.net.Uri) {
         ) {
             Text("بررسی سربرگ DICOM", style = MaterialTheme.typography.titleLarge)
             Text(
-                "فقط متادیتای ابتدایی فایل تا سقف ۱ مگابایت بررسی می‌شود. Pixel Data، فریم‌های Cine و اطلاعات تشخیصی خوانده نمی‌شوند.",
+                "متادیتای ابتدایی فایل تا سقف ۱ مگابایت بررسی می‌شود. در حال حاضر فقط بخشی از متادیتای Explicit VR Little Endian خوانده می‌شود؛ Pixel Data و فریم‌های تصویری رمزگشایی نمی‌شوند.",
                 style = MaterialTheme.typography.bodySmall
             )
             Button(
@@ -66,8 +74,46 @@ fun DicomMetadataReviewPanel(uri: android.net.Uri) {
                                     output.write(buffer, 0, count)
                                 }
                             } ?: throw IllegalStateException("فایل از ارائه‌دهنده حافظه قابل خواندن نیست.")
-                            DicomPart10Inspector.inspect(output.toByteArray()).let {
-                                "Part 10: ${it.isPart10}\nTransfer Syntax: ${it.transferSyntaxUid ?: "نامشخص"}\n${it.message}"
+                            val bytes = output.toByteArray()
+                            val inspected = DicomPart10Inspector.inspect(bytes)
+                            val metadataResult = if (
+                                inspected.isPart10 &&
+                                inspected.transferSyntaxUid == "1.2.840.10008.1.2.1" &&
+                                inspected.datasetOffset != null
+                            ) {
+                                DicomXaMetadataReader.read(
+                                    bytes,
+                                    inspected.datasetOffset,
+                                    inspected.transferSyntaxUid
+                                )
+                            } else null
+                            buildString {
+                                append("Part 10: ${inspected.isPart10}")
+                                append("\nTransfer Syntax: ${inspected.transferSyntaxUid ?: "نامشخص"}")
+                                append("\n${inspected.message}")
+                                append("\nخواندن متادیتا: ${if (inspected.metadataReaderSupported) "پشتیبانی محدود" else "در این نسخه پشتیبانی نمی‌شود"}")
+                                append("\nرمزگشایی فریم‌های تصویری: ${if (inspected.pixelDecoderSupported) "فعال" else "هنوز پیاده‌سازی نشده"}")
+                                if (metadataResult?.supported == true) {
+                                    val metadata = metadataResult.metadata
+                                    if (metadata != null) {
+                                        append("\n\nاطلاعات Cine:")
+                                        append("\nتعداد فریم: ${metadata.numberOfFrames}")
+                                        append("\nابعاد: ${metadata.columns} × ${metadata.rows}")
+                                        append("\nSamples per Pixel: ${metadata.samplesPerPixel ?: "نامشخص"}")
+                                        append("\nPhotometric: ${metadata.photometricInterpretation ?: "نامشخص"}")
+                                        append("\nFrame Time: ${metadata.frameTimeMs ?: "نامشخص"} ms")
+                                        append("\nFrame Time Vector: ${metadata.frameTimeVectorMs.size} مقدار")
+                                        append("\nزاویه‌های دستگاه: ${metadata.primaryAngleDegrees ?: "نامشخص"} / ${metadata.secondaryAngleDegrees ?: "نامشخص"}")
+                                        append("\nPixel Spacing: ${metadata.pixelSpacingRowMm ?: "نامشخص"} / ${metadata.pixelSpacingColumnMm ?: "نامشخص"}")
+                                        append("\nاعتبار ساختاری متادیتا: ${metadata.validate().structurallyValid}")
+                                        resultPixelDataSummary(metadataResult.pixelDataLocation)?.let { summary ->
+                                            append("\nPixel Data: ").append(summary)
+                                        }
+                                    }
+                                } else if (metadataResult != null) {
+                                    append("\n\nخواندن متادیتای Dataset کامل نشد:")
+                                    metadataResult.warnings.forEach { warning -> append("\n• ").append(warning) }
+                                }
                             }
                         } catch (error: Exception) {
                             "بررسی انجام نشد: ${error.localizedMessage ?: "خطای خواندن فایل"}"
@@ -85,7 +131,7 @@ fun DicomMetadataReviewPanel(uri: android.net.Uri) {
                 Text(it, style = MaterialTheme.typography.bodyMedium)
             }
             Text(
-                "این بررسی فقط شناسایی قالب و Transfer Syntax است؛ فایل هنوز برای تحلیل تصویر یا گزارش پزشکی قابل استفاده نیست.",
+                "این نسخه فقط متادیتای ساختاری را می‌خواند؛ Pixel Data رمزگشایی نمی‌شود و هیچ تحلیل تصویری، اندازه‌گیری یا گزارش پزشکی انجام نمی‌شود. Pixel Spacing به‌تنهایی کالیبراسیون معتبر QCA نیست.",
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall
             )

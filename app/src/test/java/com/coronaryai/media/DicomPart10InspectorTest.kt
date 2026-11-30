@@ -19,6 +19,22 @@ class DicomPart10InspectorTest {
         assertEquals(DicomPart10Inspector.TransferSyntaxSupport.COMPRESSED_OR_ENCAPSULATED, result.support)
     }
 
+
+    @Test fun distinguishesRecognizedNativeSyntaxFromMetadataParserSupport() {
+        val implicit = DicomPart10Inspector.inspect(fileWithTransferSyntax("1.2.840.10008.1.2"))
+        val bigEndian = DicomPart10Inspector.inspect(fileWithTransferSyntax("1.2.840.10008.1.2.2"))
+        val explicit = DicomPart10Inspector.inspect(fileWithTransferSyntax("1.2.840.10008.1.2.1"))
+
+        assertEquals(DicomPart10Inspector.TransferSyntaxSupport.NATIVE_UNCOMPRESSED, implicit.support)
+        assertEquals(DicomPart10Inspector.TransferSyntaxSupport.NATIVE_UNCOMPRESSED, bigEndian.support)
+        assertFalse(implicit.metadataReaderSupported)
+        assertFalse(bigEndian.metadataReaderSupported)
+        assertTrue(explicit.metadataReaderSupported)
+        assertFalse(implicit.pixelDecoderSupported)
+        assertFalse(bigEndian.pixelDecoderSupported)
+        assertFalse(explicit.pixelDecoderSupported)
+    }
+
     @Test fun rejectsMissingDicmMarker() {
         val bytes = ByteArray(140)
         val result = DicomPart10Inspector.inspect(bytes)

@@ -20,6 +20,7 @@ import com.coronaryai.imaging.PerspectiveCorrectionPanel
 import com.coronaryai.media.LocalMediaAsset
 import com.coronaryai.media.LocalImageReviewPanel
 import com.coronaryai.media.DicomMetadataReviewPanel
+import com.coronaryai.media.DicomNativeFramePreviewPanel
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.VideoFrameReviewPanel
 import java.io.File
@@ -121,7 +122,10 @@ private fun CoronaryAiApp() {
                             }
                         }
                         asset.isDicom -> key(asset.uri) {
-                            DicomMetadataReviewPanel(uri = asset.uri)
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                DicomMetadataReviewPanel(uri = asset.uri)
+                                DicomNativeFramePreviewPanel(uri = asset.uri)
+                            }
                         }
                         else -> key(asset.uri) {
                             LocalImageReviewPanel(uri = asset.uri) { selectedFrame ->
