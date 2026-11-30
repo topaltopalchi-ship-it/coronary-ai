@@ -27,6 +27,43 @@ data class BinarySkeletonGraph(
 
     val endpointCount: Int get() = skeletonPixels.count { it.neighborCount == 1 }
     val branchPointCount: Int get() = skeletonPixels.count { it.neighborCount >= 3 }
+
+    /**
+     * Returns an ordered path only for a simple, unbranched skeleton.
+     * Branched, cyclic, or topologically ambiguous graphs are rejected.
+     */
+    fun orderedSimplePathOrNull(): List<SkeletonPixel>? {
+        if (branchPointCount != 0 || endpointCount != 2) return null
+        val byCoordinate = skeletonPixels.associateBy { it.x to it.y }
+        if (byCoordinate.size != skeletonPixels.size) return null
+        val neighbors = skeletonPixels.associate { pixel ->
+            val adjacent = ArrayList<SkeletonPixel>(2)
+            for (dy in -1..1) for (dx in -1..1) {
+                if (dx == 0 && dy == 0) continue
+                byCoordinate[pixel.x + dx to pixel.y + dy]?.let(adjacent::add)
+            }
+            (pixel.x to pixel.y) to adjacent
+        }
+        if (neighbors.values.any { it.size !in 1..2 }) return null
+        val start = skeletonPixels.singleOrNull { neighbors[it.x to it.y]?.size == 1 } ?: return null
+        val ordered = ArrayList<SkeletonPixel>(skeletonPixels.size)
+        val visited = HashSet<Pair<Int, Int>>()
+        var previous: Pair<Int, Int>? = null
+        var current = start
+        while (true) {
+            val key = current.x to current.y
+            if (!visited.add(key)) return null
+            ordered += current
+            val next = neighbors[key].orEmpty()
+                .map { it.x to it.y }
+                .filter { it != previous && it !in visited }
+            if (next.isEmpty()) break
+            if (next.size != 1) return null
+            previous = key
+            current = byCoordinate[next.single()] ?: return null
+        }
+        return ordered.takeIf { it.size == skeletonPixels.size }
+    }
 }
 
 sealed class SkeletonizationResult {
