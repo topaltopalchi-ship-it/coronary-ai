@@ -77,8 +77,19 @@ class SyntaxLesionRuleCalculatorTest {
                 sideBranchPattern = pattern,
                 sideBranchAtOcclusion = true
             )
-            return SyntaxLesionRuleCalculator.calculate(lesion(stenosis = 100, cto = cto))
-                .modifierDetails["cto_side_branch"] ?: 0
+            val bifurcation = if (pattern == SyntaxCtoSideBranchPattern.BOTH_BELOW_AND_AT_LEAST_1_5_MM ||
+                pattern == SyntaxCtoSideBranchPattern.ONLY_AT_LEAST_1_5_MM
+            ) SyntaxBifurcationFeatures(
+                medina = "1,0,0",
+                angleBelow70Degrees = false,
+                junction = SyntaxBifurcationJunction.LAD_PROX_MID_D1,
+                distanceFromBifurcationPointMm = 2.0,
+                distalMainVesselDiameterMm = 2.5,
+                sideBranchDiameterMm = 2.0
+            ) else null
+            return SyntaxLesionRuleCalculator.calculate(
+                lesion(stenosis = 100, cto = cto, bifurcation = bifurcation)
+            ).modifierDetails["cto_side_branch"] ?: 0
         }
         assertEquals(1, modifier(SyntaxCtoSideBranchPattern.ONLY_BELOW_1_5_MM))
         assertEquals(1, modifier(SyntaxCtoSideBranchPattern.BOTH_BELOW_AND_AT_LEAST_1_5_MM))
