@@ -81,6 +81,15 @@ class SyntaxScoreICalculatorTest {
         assertEquals(20.5, result.totalScore, 0.0001)
         assertEquals(17.5, result.lesionScores.single().weightedSegmentPoints, 0.0001)
         assertEquals(3, result.lesionScores.single().modifierPoints)
+        assertEquals(
+            mapOf(
+                "cto_age_over_three_months_or_unknown" to 1,
+                "cto_blunt_stump" to 1,
+                "cto_non_visible_distal_segments" to 1
+            ),
+            result.lesionScores.single().modifierDetails
+        )
+        assertEquals(result.lesionScores.single().modifierDetails.values.sum(), result.lesionScores.single().modifierPoints)
     }
 
     @Test
