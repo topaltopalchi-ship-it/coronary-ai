@@ -94,7 +94,7 @@ private fun CoronaryAiApp() {
                         }
                     }
                     val analysis = result.analysis
-                    videoSequenceStatus = "استخراج خودکار: ${result.extraction.framesDelivered} فریم؛ عبور از مسیر استنتاج: ${analysis.analyzedFrames.size} فریم؛ وضعیت چندنما: ${analysis.multiViewReadiness.status}. خروجی پژوهشی است."
+                    videoSequenceStatus = "استخراج خودکار: ${result.extraction.framesDelivered} فریم؛ تحلیل فنی: ${analysis.analyzedFrames.size} فریم؛ دروازه کیفیت: ${analysis.qualityGateStatus}؛ دلایل حذف: ${analysis.exclusionCounts}؛ وضعیت چندنما: ${analysis.multiViewReadiness.status}. کیفیت‌سنجی پژوهشی است و کیفیت تشخیصی را تضمین نمی‌کند."
                 } catch (failure: Exception) {
                     videoSequenceStatus = "تحلیل خودکار ویدئو انجام نشد: " + (failure.message ?: "خطای نامشخص")
                 } finally {
@@ -227,7 +227,7 @@ private fun CoronaryAiApp() {
                                                         )
                                                     })
                                                 }
-                                                frameAnalysisStatus = "تحلیل خودکار نمونه‌های DICOM انجام شد؛ فریم‌های تحلیل‌شده: ${result.analyzedFrames.size}؛ وضعیت چندنما: ${result.multiViewReadiness.status}. خروجی پژوهشی و غیرتشخیصی است."
+                                                frameAnalysisStatus = "تحلیل فنی خودکار DICOM: ${result.analyzedFrames.size} فریم؛ دروازه کیفیت: ${result.qualityGateStatus}؛ دلایل حذف: ${result.exclusionCounts}؛ وضعیت چندنما: ${result.multiViewReadiness.status}. کیفیت‌سنجی پژوهشی است و کیفیت تشخیصی را تضمین نمی‌کند."
                                             } catch (failure: Exception) {
                                                 frameAnalysisStatus = "تحلیل خودکار DICOM انجام نشد: " + (failure.message ?: "خطای نامشخص")
                                             } finally {
