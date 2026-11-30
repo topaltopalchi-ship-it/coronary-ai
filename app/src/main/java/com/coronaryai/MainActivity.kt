@@ -1,6 +1,7 @@
 package com.coronaryai
 
 import android.os.Bundle
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -18,6 +19,11 @@ import com.coronaryai.camera.CapturedFrame
 import com.coronaryai.imaging.ImageQualityReviewPanel
 import com.coronaryai.imaging.PerspectiveCorrectionPanel
 import com.coronaryai.imaging.LocalModelPackageInstallPanel
+import com.coronaryai.imaging.FrameProvenance
+import com.coronaryai.imaging.OfflineFrameAnalysisCoordinator
+import com.coronaryai.imaging.OfflineSegmentationPipeline
+import com.coronaryai.imaging.OfflineSequenceAnalysisCoordinator
+import com.coronaryai.imaging.SequenceFrameInput
 import com.coronaryai.media.LocalMediaAsset
 import com.coronaryai.media.LocalImageReviewPanel
 import com.coronaryai.media.DicomMetadataReviewPanel
@@ -25,6 +31,9 @@ import com.coronaryai.media.DicomNativeFramePreviewPanel
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.VideoFrameReviewPanel
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,6 +51,14 @@ private fun CoronaryAiApp() {
         var latestCapturedFrame by remember { mutableStateOf<CapturedFrame?>(null) }
         var latestImportedMedia by remember { mutableStateOf<LocalMediaAsset?>(null) }
         var latestRecordedVideo by remember { mutableStateOf<File?>(null) }
+        var sequenceCoordinator by remember { mutableStateOf<OfflineSequenceAnalysisCoordinator?>(null) }
+        var frameAnalysisStatus by remember { mutableStateOf("پس از بارگذاری یک بسته مدل محلی، تحلیل فنی فریم فعال می‌شود.") }
+        var isFrameAnalyzing by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+
+        DisposableEffect(sequenceCoordinator) {
+            onDispose { sequenceCoordinator?.close() }
+        }
 
         DisposableEffect(latestRecordedVideo) {
             onDispose { latestRecordedVideo?.delete() }
@@ -93,7 +110,18 @@ private fun CoronaryAiApp() {
                     }
                 )
 
-                LocalModelPackageInstallPanel()
+                LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor ->
+                    if (sequenceCoordinator == null) {
+                        sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
+                            frameCoordinator = OfflineFrameAnalysisCoordinator(
+                                pipeline = OfflineSegmentationPipeline(runtime),
+                                inputWidth = descriptor.inputWidth,
+                                inputHeight = descriptor.inputHeight
+                            )
+                        )
+                        frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
+                    }
+                })
 
                 MediaImportPanel { asset ->
                     latestImportedMedia = asset
