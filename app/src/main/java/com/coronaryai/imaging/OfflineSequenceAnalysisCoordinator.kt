@@ -23,6 +23,7 @@ data class ViewIntensitySummary(
 
 data class TemporalSequenceSummary(
     val frameCount: Int,
+    val excludedFrameCount: Int,
     val viewCount: Int,
     val meanAdjacentFrameDifference: Double?,
     val perViewIntensity: List<ViewIntensitySummary>,
@@ -90,9 +91,6 @@ class OfflineSequenceAnalysisCoordinator(
         }
 
         val selected = SequenceFrameSampler.select(qualityResults, maxFramesForInference)
-        val selectedKeys = selected.map {
-            Triple(it.provenance.sourceId, it.provenance.frameIndex, it.provenance.timestampMillis)
-        }.toSet()
         val inputByIdentity = ordered.associateBy {
             Triple(it.provenance.sourceId, it.provenance.frameIndex, it.provenance.timestampMillis)
         }
@@ -113,12 +111,15 @@ class OfflineSequenceAnalysisCoordinator(
         return SequenceAnalysisResult(
             qualityAssessments = qualityResults,
             analyzedFrames = analyzed,
-            temporalSummary = summarizeTemporal(qualityResults),
-            multiViewReadiness = assessMultiViewReadiness(qualityResults)
+            temporalSummary = summarizeTemporal(qualityResults.filter { it.usableForReview }, qualityResults.size),
+            multiViewReadiness = assessMultiViewReadiness(qualityResults.filter { it.usableForReview })
         )
     }
 
-    private fun summarizeTemporal(quality: List<FrameQualityResult>): TemporalSequenceSummary {
+    private fun summarizeTemporal(
+        quality: List<FrameQualityResult>,
+        totalFrameCount: Int
+    ): TemporalSequenceSummary {
         val perView = quality.groupBy {
             it.provenance.viewIdentifier.ifBlank { "unspecified" }
         }.map { (view, observations) ->
@@ -150,6 +151,7 @@ class OfflineSequenceAnalysisCoordinator(
 
         return TemporalSequenceSummary(
             frameCount = quality.size,
+            excludedFrameCount = totalFrameCount - quality.size,
             viewCount = perView.size,
             meanAdjacentFrameDifference = adjacent.takeIf { it.isNotEmpty() }?.average(),
             perViewIntensity = perView
