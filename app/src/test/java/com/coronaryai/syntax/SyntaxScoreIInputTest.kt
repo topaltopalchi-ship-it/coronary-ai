@@ -56,7 +56,8 @@ class SyntaxScoreIInputTest {
             bluntStump = true,
             bridgingCollaterals = false,
             nonVisibleDistalSegments = 1,
-            sideBranchPattern = SyntaxCtoSideBranchPattern.ONLY_BELOW_1_5_MM
+            sideBranchPattern = SyntaxCtoSideBranchPattern.ONLY_BELOW_1_5_MM,
+            sideBranchAtOcclusion = true
         )
         assertEquals(100, lesion(stenosis = 100, cto = cto).stenosisPercent)
     }
