@@ -241,6 +241,14 @@ data class SyntaxScoreIInput(
         require(lesionGroupingConfirmed) { "Lesion grouping must be specialist-confirmed" }
         require(lesions.isNotEmpty()) { "At least one eligible lesion is required" }
         require(lesions.size <= 12) { "SYNTAX I accepts no more than 12 lesions in one score" }
+        val invalidLesionSegments = lesions.flatMap { lesion ->
+            CoronarySegmentAnatomyRegistry.validateAssignments(lesion.segmentCodes, dominance)
+                .map { "${lesion.lesionId}: ${it.reason}" }
+        }
+        require(invalidLesionSegments.isEmpty()) {
+            "Lesion segment assignment is inconsistent with confirmed coronary dominance: " +
+                invalidLesionSegments.joinToString("; ")
+        }
         require(lesions.map { it.lesionId }.distinct().size == lesions.size) { "Lesion IDs must be unique" }
         require(lesions.none { it.bifurcation?.junction == SyntaxBifurcationJunction.LCX_LEFT_DOM_PDA } ||
             dominance == SyntaxCoronaryDominance.LEFT) {
@@ -252,6 +260,12 @@ data class SyntaxScoreIInput(
         }
         require(diffuseSmallVesselSegments.map { it.segmentCode }.distinct().size ==
             diffuseSmallVesselSegments.size) { "Diffuse/small-vessel segment codes must be unique" }
+        require(diffuseSmallVesselSegments.all { observation ->
+            CoronarySegmentAnatomyRegistry.lookup(observation.segmentCode, dominance)
+                is CoronarySegmentLookup.Accepted
+        }) {
+            "Diffuse/small-vessel segment must be recognised under the confirmed coronary dominance"
+        }
         require(diffuseSmallVesselSegments.all { observation ->
             lesions.any { it.lesionId == observation.associatedLesionId }
         }) {
