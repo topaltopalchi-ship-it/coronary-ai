@@ -17,6 +17,7 @@ import com.coronaryai.camera.CameraCapturePanel
 import com.coronaryai.camera.CapturedFrame
 import com.coronaryai.imaging.ImageQualityReviewPanel
 import com.coronaryai.imaging.PerspectiveCorrectionPanel
+import com.coronaryai.imaging.LocalModelPackageInstallPanel
 import com.coronaryai.media.LocalMediaAsset
 import com.coronaryai.media.LocalImageReviewPanel
 import com.coronaryai.media.DicomMetadataReviewPanel
@@ -91,6 +92,8 @@ private fun CoronaryAiApp() {
                         latestRecordedVideo = videoFile
                     }
                 )
+
+                LocalModelPackageInstallPanel()
 
                 MediaImportPanel { asset ->
                     latestImportedMedia = asset
