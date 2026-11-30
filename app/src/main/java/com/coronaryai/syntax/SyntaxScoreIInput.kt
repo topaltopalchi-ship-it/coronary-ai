@@ -128,6 +128,10 @@ data class SyntaxLesionInput(
     val thrombus: Boolean = false,
     val chronicTotalOcclusion: SyntaxCtoFeatures? = null
 ) {
+    /** Official severe proximal tortuosity threshold: >=1 bend >=90°, or >=3 bends from 45° to <90°. */
+    val hasSevereProximalTortuosity: Boolean
+        get() = proximalBendsAtLeast90Degrees >= 1 || proximalBends45To89Degrees >= 3
+
     init {
         require(lesionId.isNotBlank())
         require(segmentCodes.isNotEmpty())
