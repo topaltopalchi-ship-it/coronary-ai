@@ -51,8 +51,7 @@ class VesselGeometryMeasurementsTest {
         val result = VesselGeometryMeasurements.calculate(
             VesselGeometryInput(
                 calibration,
-                listOf(VesselEdgePair(20.0, 10.0, 20.0, 50.0, centerlineIndex = 0),
-                    VesselEdgePair(30.0, 10.0, 30.0, 50.0, centerlineIndex = 1)),
+                listOf(VesselEdgePair(20.0, 10.0, 20.0, 50.0, centerlineIndex = 0)),
                 listOf(VesselEdgePair(40.0, 10.0, 40.0, 30.0, centerlineIndex = 1)),
                 listOf(VesselCenterlinePoint(10.0, 30.0), VesselCenterlinePoint(20.0, 30.0))
             )
