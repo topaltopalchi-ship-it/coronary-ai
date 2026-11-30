@@ -75,8 +75,15 @@ data class CapturedFrame(
 ) {
     /** Preserves unknown source timing; DICOM time is never replaced with a synthetic zero. */
     val analysisTimestampMillis: Long?
-        get() = sourceTimestampMillis ?: if (sourceKind == "DICOM") null else timestampNanos?.div(1_000_000L)
+        get() = resolveAnalysisTimestampMillis(sourceKind, sourceTimestampMillis, timestampNanos)
 }
+
+/** Resolves source time without inventing timestamps for DICOM or other untimed media. */
+internal fun resolveAnalysisTimestampMillis(
+    sourceKind: String,
+    sourceTimestampMillis: Long?,
+    timestampNanos: Long?
+): Long? = sourceTimestampMillis ?: if (sourceKind == "DICOM") null else timestampNanos?.div(1_000_000L)
 
 @Composable
 fun CameraCapturePanel(
