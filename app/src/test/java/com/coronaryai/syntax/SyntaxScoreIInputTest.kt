@@ -79,4 +79,37 @@ class SyntaxScoreIInputTest {
             )
         }
     }
+    @Test
+    fun ctoSideBranchAtLeastOnePointFiveMillimetersRequiresBifurcationReview() {
+        val cto = SyntaxCtoFeatures(
+            age = SyntaxCtoAge.UNKNOWN,
+            bluntStump = false,
+            bridgingCollaterals = false,
+            nonVisibleDistalSegments = 0,
+            sideBranchPattern = SyntaxCtoSideBranchPattern.ONLY_AT_LEAST_1_5_MM
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionInput(
+                lesionId = "CTO",
+                segmentCodes = setOf("6"),
+                stenosisPercent = 100,
+                referenceVesselDiameterMm = 2.5,
+                chronicTotalOcclusion = cto
+            )
+        }
+        val reviewed = SyntaxLesionInput(
+            lesionId = "CTO",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 100,
+            referenceVesselDiameterMm = 2.5,
+            bifurcation = SyntaxBifurcationFeatures(
+                medina = "1,0,0",
+                angleBelow70Degrees = false,
+                junction = SyntaxBifurcationJunction.LAD_PROX_MID_D1
+            ),
+            chronicTotalOcclusion = cto
+        )
+        assertEquals(100, reviewed.stenosisPercent)
+    }
+
 }
