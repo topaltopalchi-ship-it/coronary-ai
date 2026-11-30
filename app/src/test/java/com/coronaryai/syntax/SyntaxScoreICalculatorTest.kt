@@ -183,4 +183,37 @@ class SyntaxScoreICalculatorTest {
         }
     }
 
+
+    @Test
+    fun stenosisThresholdsKeepFiftyThroughNinetyNineAtTwoAndTotalOcclusionAtFive() {
+        val atFifty = SyntaxLesionRuleCalculator.calculate(lesion("L50", setOf("6"), 50))
+        val atNinetyNine = SyntaxLesionRuleCalculator.calculate(lesion("L99", setOf("6"), 99))
+        val atOneHundred = SyntaxLesionRuleCalculator.calculate(
+            lesion(
+                "L100",
+                setOf("6"),
+                100,
+                SyntaxCtoFeatures(
+                    age = SyntaxCtoAge.THREE_MONTHS_OR_LESS,
+                    bluntStump = false,
+                    bridgingCollaterals = false,
+                    nonVisibleDistalSegments = 0,
+                    sideBranchPattern = SyntaxCtoSideBranchPattern.NONE
+                )
+            )
+        )
+        assertEquals(2, atFifty.stenosisMultiplier)
+        assertEquals(2, atNinetyNine.stenosisMultiplier)
+        assertEquals(5, atOneHundred.stenosisMultiplier)
+    }
+
+    @Test
+    fun segmentWeightTableRejectsUnknownSegmentCodesForBothDominancePatterns() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxSegmentWeightTable.weights(setOf("99"), SyntaxCoronaryDominance.RIGHT)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxSegmentWeightTable.weights(setOf("99"), SyntaxCoronaryDominance.LEFT)
+        }
+    }
 }
