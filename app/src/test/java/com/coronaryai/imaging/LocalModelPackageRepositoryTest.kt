@@ -80,4 +80,24 @@ class LocalModelPackageRepositoryTest {
             root.deleteRecursively()
         }
     }
+    @Test fun rejectsManifestSymlinkEscapingPackageDirectory() {
+        val root = Files.createTempDirectory("model-repository").toFile()
+        val outside = Files.createTempDirectory("model-manifest-outside").toFile()
+        try {
+            val packageDir = File(root, "escaped-package")
+            assertTrue(packageDir.mkdir())
+            val outsideManifest = File(outside, "manifest.json")
+            outsideManifest.writeText("{}")
+            Files.createSymbolicLink(
+                File(packageDir, "manifest.json").toPath(),
+                outsideManifest.toPath()
+            )
+            val result = LocalModelPackageRepository.verifyInstalled(packageDir)
+            assertTrue(result is ModelVerificationResult.Rejected)
+        } finally {
+            root.deleteRecursively()
+            outside.deleteRecursively()
+        }
+    }
+
 }
