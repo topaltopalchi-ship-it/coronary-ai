@@ -40,7 +40,12 @@ data class BinarySkeletonGraph(
             val adjacent = ArrayList<SkeletonPixel>(2)
             for (dy in -1..1) for (dx in -1..1) {
                 if (dx == 0 && dy == 0) continue
-                byCoordinate[pixel.x + dx to pixel.y + dy]?.let(adjacent::add)
+                val candidate = byCoordinate[pixel.x + dx to pixel.y + dy] ?: continue
+                if (dx != 0 && dy != 0 &&
+                    (byCoordinate[pixel.x + dx to pixel.y] != null ||
+                        byCoordinate[pixel.x to pixel.y + dy] != null)
+                ) continue
+                adjacent += candidate
             }
             (pixel.x to pixel.y) to adjacent
         }
@@ -223,7 +228,13 @@ object BinaryMaskSkeletonizer {
             if (dx == 0 && dy == 0) continue
             val nx = x + dx
             val ny = y + dy
-            if (nx in 0 until width && ny in 0 until height && image[ny * width + nx]) count++
+            if (nx !in 0 until width || ny !in 0 until height || !image[ny * width + nx]) continue
+            if (dx != 0 && dy != 0) {
+                val horizontalBridge = image[y * width + nx]
+                val verticalBridge = image[ny * width + x]
+                if (horizontalBridge || verticalBridge) continue
+            }
+            count++
         }
         return count
     }
