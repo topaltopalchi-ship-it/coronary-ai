@@ -109,8 +109,8 @@ data class SyntaxLesionInput(
     val bifurcation: SyntaxBifurcationFeatures? = null,
     val trifurcationDiseasedSegmentCount: Int? = null,
     val trifurcationJunction: SyntaxTrifurcationJunction? = null,
-    /** Specialist-measured diameters for every diseased segment counted in a trifurcation, keyed by segment code. */
-    val trifurcationDiseasedSegmentDiametersMm: Map<String, Double> = emptyMap(),
+    /** Specialist-measured diameters of all three daughter branches defining the trifurcation, in mm. */
+    val trifurcationBranchDiametersMm: List<Double> = emptyList(),
     val aortoOstial: Boolean = false,
     val doubleOstium: Boolean = false,
     val severeProximalTortuosity: Boolean = false,
@@ -134,17 +134,17 @@ data class SyntaxLesionInput(
             require(diseasedTrifurcationSegments.size == trifurcationDiseasedSegmentCount) {
                 "Trifurcation count must match diseased segments at the selected junction"
             }
-            require(trifurcationDiseasedSegmentDiametersMm.keys == diseasedTrifurcationSegments) {
-                "A measured diameter is required for every diseased trifurcation segment, and no unrelated segment may be supplied"
+            require(trifurcationBranchDiametersMm.size == 3) {
+                "A recognised trifurcation requires specialist-measured diameters for all three daughter branches"
             }
-            require(trifurcationDiseasedSegmentDiametersMm.values.all { diameter ->
+            require(trifurcationBranchDiametersMm.all { diameter ->
                 diameter.isFinite() && diameter >= 1.5
             }) {
-                "Every diseased trifurcation segment must have a specialist-confirmed reference diameter of at least 1.5 mm"
+                "All three daughter branches defining a trifurcation must measure at least 1.5 mm"
             }
         } else {
-            require(trifurcationDiseasedSegmentDiametersMm.isEmpty()) {
-                "Trifurcation segment diameters require a recognised trifurcation junction"
+            require(trifurcationBranchDiametersMm.isEmpty()) {
+                "Trifurcation branch diameters require a recognised trifurcation junction"
             }
         }
         require(bifurcation == null || segmentCodes.any { it in bifurcation.junction.segmentCodes }) {
