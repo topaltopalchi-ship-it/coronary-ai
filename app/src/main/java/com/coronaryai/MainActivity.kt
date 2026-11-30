@@ -65,6 +65,7 @@ private fun CoronaryAiApp() {
         var isVideoSequenceAnalyzing by remember { mutableStateOf(false) }
         var videoSequenceStatus by remember { mutableStateOf("پس از بارگذاری مدل پژوهشی، تحلیل چندفریمی ویدئوی رمزگذاری‌شده فعال می‌شود.") }
         var researchReportDraft by remember { mutableStateOf<CaseReportDraft?>(null) }
+        var analysisGeneration by remember { mutableIntStateOf(0) }
         val scope = rememberCoroutineScope()
 
         DisposableEffect(sequenceCoordinator) {
@@ -132,6 +133,7 @@ private fun CoronaryAiApp() {
         }
 
         LaunchedEffect(latestImportedMedia, latestImportedDicomFrames, sequenceCoordinator) {
+            val generation = analysisGeneration
             val asset = latestImportedMedia
             val batch = latestImportedDicomFrames
             val coordinator = sequenceCoordinator
@@ -161,7 +163,8 @@ private fun CoronaryAiApp() {
                             )
                         }, cancellationCheck = { analysisContext.ensureActive() })
                     }
-                    researchReportDraft = ResearchReportDraftFactory.create(
+                    currentCoroutineContext().ensureActive()
+                    if (generation == analysisGeneration) researchReportDraft = ResearchReportDraftFactory.create(
                         caseCode = asset.displayName,
                         createdAt = System.currentTimeMillis().toString(),
                         sequenceStatus = "COMPLETED",
@@ -170,7 +173,7 @@ private fun CoronaryAiApp() {
                         excludedFrameCount = result.temporalSummary.excludedFrameCount,
                         modelIdentifier = result.analyzedFrames.firstOrNull()?.analysis?.inference?.modelId
                     )
-                    frameAnalysisStatus = "تحلیل فنی خودکار DICOM: ${result.analyzedFrames.size} فریم؛ دروازه کیفیت: ${result.qualityGateStatus}؛ دلایل حذف: ${result.exclusionCounts}؛ وضعیت چندنما: ${result.multiViewReadiness.status}. کیفیت‌سنجی پژوهشی است و کیفیت تشخیصی را تضمین نمی‌کند."
+                    if (generation == analysisGeneration) frameAnalysisStatus = "تحلیل فنی خودکار DICOM: ${result.analyzedFrames.size} فریم؛ دروازه کیفیت: ${result.qualityGateStatus}؛ دلایل حذف: ${result.exclusionCounts}؛ وضعیت چندنما: ${result.multiViewReadiness.status}. کیفیت‌سنجی پژوهشی است و کیفیت تشخیصی را تضمین نمی‌کند."
                 } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -179,12 +182,13 @@ private fun CoronaryAiApp() {
                     lease.close()
                     if (latestImportedDicomFrames === batch) latestImportedDicomFrames = null
                     batch.closeOwner()
-                    isFrameAnalyzing = false
+                    if (generation == analysisGeneration) isFrameAnalyzing = false
                 }
             }
         }
 
         LaunchedEffect(latestImportedMedia, latestRecordedVideo, sequenceCoordinator) {
+            val generation = analysisGeneration
             val asset = latestImportedMedia
             val coordinator = sequenceCoordinator
             val recorded = latestRecordedVideo
@@ -215,7 +219,8 @@ private fun CoronaryAiApp() {
                         }
                     }
                     val analysis = result.analysis
-                    researchReportDraft = ResearchReportDraftFactory.create(
+                    currentCoroutineContext().ensureActive()
+                    if (generation == analysisGeneration) researchReportDraft = ResearchReportDraftFactory.create(
                         caseCode = recorded?.name ?: asset?.displayName ?: "LOCAL-VIDEO-CASE",
                         createdAt = System.currentTimeMillis().toString(),
                         sequenceStatus = "COMPLETED",
@@ -224,13 +229,13 @@ private fun CoronaryAiApp() {
                         excludedFrameCount = analysis.temporalSummary.excludedFrameCount,
                         modelIdentifier = analysis.analyzedFrames.firstOrNull()?.analysis?.inference?.modelId
                     )
-                    videoSequenceStatus = "استخراج خودکار: ${result.extraction.framesDelivered} فریم؛ تحلیل فنی: ${analysis.analyzedFrames.size} فریم؛ دروازه کیفیت: ${analysis.qualityGateStatus}؛ دلایل حذف: ${analysis.exclusionCounts}؛ وضعیت چندنما: ${analysis.multiViewReadiness.status}. کیفیت‌سنجی پژوهشی است و کیفیت تشخیصی را تضمین نمی‌کند."
+                    if (generation == analysisGeneration) videoSequenceStatus = "استخراج خودکار: ${result.extraction.framesDelivered} فریم؛ تحلیل فنی: ${analysis.analyzedFrames.size} فریم؛ دروازه کیفیت: ${analysis.qualityGateStatus}؛ دلایل حذف: ${analysis.exclusionCounts}؛ وضعیت چندنما: ${analysis.multiViewReadiness.status}. کیفیت‌سنجی پژوهشی است و کیفیت تشخیصی را تضمین نمی‌کند."
                 } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                     videoSequenceStatus = "تحلیل خودکار ویدئو انجام نشد: " + (failure.message ?: "خطای نامشخص")
                 } finally {
-                    isVideoSequenceAnalyzing = false
+                    if (generation == analysisGeneration) isVideoSequenceAnalyzing = false
                     // A replaced recording is deleted only after its analysis coroutine exits.
                     // Cache cleanup on the next launch handles a recording left by app shutdown.
                     if (recorded != null && latestRecordedVideo != recorded) {
@@ -274,6 +279,7 @@ private fun CoronaryAiApp() {
 
                 CameraCapturePanel(
                     onFrameCaptured = { frame ->
+                        analysisGeneration += 1
                         latestImportedDicomFrames?.closeOwner()
                         latestImportedDicomFrames = null
                         latestImportedMedia = null
@@ -283,6 +289,7 @@ private fun CoronaryAiApp() {
                         latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
                     },
                     onVideoRecorded = { videoFile ->
+                        analysisGeneration += 1
                         latestImportedDicomFrames?.closeOwner()
                         latestImportedDicomFrames = null
                         latestImportedMedia = null
@@ -306,6 +313,7 @@ private fun CoronaryAiApp() {
                 })
 
                 MediaImportPanel { asset ->
+                    analysisGeneration += 1
                     latestImportedDicomFrames?.closeOwner()
                     latestImportedDicomFrames = null
                     researchReportDraft = null
