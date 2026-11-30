@@ -59,3 +59,10 @@ Engineering prototype only; not a validated medical device. It does not diagnose
 - Added an offline pipeline that connects the existing SHA-256-verified local TensorFlow Lite runtime to the spatial decoder.
 - Added synthetic unit tests for spatial decoding, raw logits, invalid tensor shapes, non-finite values, provenance preservation, and end-to-end pipeline wiring.
 - No trained coronary model weights are included. A real model artifact, its exact input/output contract, representative annotated data, and independent clinical validation are still required before any clinical analysis can be considered.
+
+
+## DICOM intake inspection increment
+- Added a bounded DICOM Part 10 file-meta inspector. It checks the preamble/DICM marker and reads the Transfer Syntax UID from Explicit VR Little Endian file-meta information.
+- The local review screen reads at most 1 MiB for this header inspection and displays whether the transfer syntax is recognized as native uncompressed, compressed/encapsulated, deflated, or unknown.
+- This is metadata inspection only. It does not parse the full dataset, decode Pixel Data, handle multi-frame cine, decompress transfer syntaxes, apply modality LUT/rescale, or create diagnostic frames. No DICOM input is passed to the model runtime.
+- Unit tests cover marker validation, explicit-VR transfer syntax detection, compressed syntax identification, truncated metadata and bounded input size.
