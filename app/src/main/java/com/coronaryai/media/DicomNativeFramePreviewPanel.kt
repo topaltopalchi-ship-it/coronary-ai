@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -86,7 +87,12 @@ fun DicomNativeFramePreviewPanel(uri: Uri, onFramesExtracted: (List<CapturedFram
                             require(validation.structurallyValid) {
                                 validation.warnings.joinToString(" ").ifBlank { "متادیتای DICOM معتبر نیست." }
                             }
-                            val indices = listOf(0, metadata.numberOfFrames / 2, metadata.numberOfFrames - 1).distinct().toSet()
+                            require(metadata.numberOfFrames > 0) { "DICOM cine contains no frames." }
+                            val sampleCount = minOf(12, metadata.numberOfFrames)
+                            val indices = (0 until sampleCount).map { sample ->
+                                if (sampleCount == 1) 0
+                                else sample * (metadata.numberOfFrames - 1) / (sampleCount - 1)
+                            }.toSet()
                             AndroidDicomFrameSource(context.contentResolver).extractSelectedFrames(
                                 uri = uri,
                                 metadata = metadata,
