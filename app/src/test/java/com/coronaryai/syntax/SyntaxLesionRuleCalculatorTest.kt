@@ -16,12 +16,19 @@ class SyntaxLesionRuleCalculatorTest {
         thrombus: Boolean = false
     ) = SyntaxLesionInput(
         lesionId = "L1",
-        segmentCodes = setOf("6"),
+        segmentCodes = when {
+            trifurcation != null -> SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE
+                .segmentCodes.toList().take(trifurcation).toSet()
+            aortoOstial -> setOf("1")
+            else -> setOf("6")
+        },
         stenosisPercent = stenosis,
         referenceVesselDiameterMm = 2.5,
         lesionLengthMm = length,
         bifurcation = bifurcation,
         trifurcationDiseasedSegmentCount = trifurcation,
+        trifurcationJunction = if (trifurcation == null) null
+            else SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE,
         aortoOstial = aortoOstial,
         severeProximalTortuosity = tortuosity,
         heavyCalcification = calcification,
@@ -51,7 +58,7 @@ class SyntaxLesionRuleCalculatorTest {
     @Test
     fun bifurcationMedinaAndAngleAreAdded() {
         val result = SyntaxLesionRuleCalculator.calculate(
-            lesion(bifurcation = SyntaxBifurcationFeatures("1,1,1", true))
+            lesion(bifurcation = SyntaxBifurcationFeatures("1,1,1", true, SyntaxBifurcationJunction.LM_LAD_LCX))
         )
         assertEquals(3, result.modifierPoints)
     }
