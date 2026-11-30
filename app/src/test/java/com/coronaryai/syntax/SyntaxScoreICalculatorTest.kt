@@ -216,4 +216,37 @@ class SyntaxScoreICalculatorTest {
             SyntaxSegmentWeightTable.weights(setOf("99"), SyntaxCoronaryDominance.LEFT)
         }
     }
+
+    @Test
+    fun leftDominanceRcaSegmentsRemainExplicitZeroWeightAndDoNotAddScore() {
+        val weights = SyntaxSegmentWeightTable.weights(
+            setOf("1", "2", "3"),
+            SyntaxCoronaryDominance.LEFT
+        )
+        assertEquals(mapOf("1" to 0.0, "2" to 0.0, "3" to 0.0), weights)
+
+        val score = SyntaxScoreICalculator.calculate(
+            input(
+                SyntaxCoronaryDominance.LEFT,
+                lesion("LEFT-RCA-ZERO", setOf("1", "2", "3"))
+            )
+        )
+        assertEquals(0.0, score.totalScore, 0.0001)
+    }
+
+    @Test
+    fun leftDominanceRejectsRightPdaAndRightPosterolateralSegments() {
+        listOf("4", "16", "16a", "16b", "16c").forEach { segment ->
+            assertThrows(IllegalArgumentException::class.java) {
+                SyntaxSegmentWeightTable.weights(setOf(segment), SyntaxCoronaryDominance.LEFT)
+            }
+        }
+    }
+
+    @Test
+    fun rightDominanceRejectsLeftDominantPdaSegmentFifteen() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxSegmentWeightTable.weights(setOf("15"), SyntaxCoronaryDominance.RIGHT)
+        }
+    }
 }
