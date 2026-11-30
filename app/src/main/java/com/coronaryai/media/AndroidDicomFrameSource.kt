@@ -15,6 +15,16 @@ import java.io.IOException
 class AndroidDicomFrameSource(
     private val contentResolver: ContentResolver
 ) {
+    private companion object {
+        // These Android providers expose on-device storage, removable storage or Downloads.
+        // Third-party/cloud document providers are deliberately rejected for offline operation.
+        val LOCAL_DOCUMENT_AUTHORITIES = setOf(
+            "com.android.externalstorage.documents",
+            "com.android.providers.media.documents",
+            "com.android.providers.downloads.documents",
+            "media"
+        )
+    }
     @Throws(IOException::class, IllegalArgumentException::class)
     fun extractSelectedFrames(
         uri: Uri,
@@ -23,9 +33,17 @@ class AndroidDicomFrameSource(
         selectedFrameIndices: Set<Int>,
         onFrame: (DicomNativeFrameReader.Frame) -> Unit
     ): DicomNativeFrameReader.Result {
-        require(uri.scheme == ContentResolver.SCHEME_CONTENT ||
-            uri.scheme == ContentResolver.SCHEME_FILE
-        ) { "Only local content:// or file:// document URIs are accepted." }
+        when (uri.scheme) {
+            ContentResolver.SCHEME_FILE -> Unit
+            ContentResolver.SCHEME_CONTENT -> require(
+                uri.authority in LOCAL_DOCUMENT_AUTHORITIES
+            ) {
+                "This provider is not on the local-only allowlist; cloud or unknown document providers are rejected."
+            }
+            else -> throw IllegalArgumentException(
+                "Only approved local document providers or file:// URIs are accepted."
+            )
+        }
 
         val input = contentResolver.openInputStream(uri)
             ?: throw IOException("The selected local DICOM document cannot be opened.")
