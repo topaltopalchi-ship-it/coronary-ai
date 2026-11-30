@@ -31,7 +31,7 @@ object DicomXaStreamMetadataReader {
     @Throws(IOException::class)
     fun read(input: InputStream): Result {
         val stream = CountingPushbackInputStream(input)
-        return try {
+        try {
             val prefix = stream.readExact(132)
             require(prefix.copyOfRange(128, 132).contentEquals(byteArrayOf(68, 73, 67, 77))) {
                 "نشانگر DICM وجود ندارد؛ فایل Part 10 تأیید نشد."
@@ -152,7 +152,7 @@ object DicomXaStreamMetadataReader {
                 }
             }
         } catch (error: Exception) {
-            Result(null, false, false, listOf(error.message ?: "خواندن جریانی DICOM ناموفق بود."))
+            return Result(null, false, false, listOf(error.message ?: "خواندن جریانی DICOM ناموفق بود."))
         }
     }
 
