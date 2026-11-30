@@ -32,6 +32,9 @@ class SyntaxLesionRuleCalculatorTest {
         trifurcationDiseasedSegmentCount = trifurcation,
         trifurcationJunction = if (trifurcation == null) null
             else SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE,
+        trifurcationDiseasedSegmentDiametersMm = if (trifurcation == null) emptyMap()
+            else SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE.segmentCodes
+                .toList().take(trifurcation).associateWith { 2.5 },
         aortoOstial = aortoOstial,
         severeProximalTortuosity = tortuosity,
         heavyCalcification = calcification,
