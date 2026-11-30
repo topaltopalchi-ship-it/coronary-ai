@@ -15,7 +15,10 @@ data class FrameProvenance(
     val sourceKind: String, val originalWidth: Int, val originalHeight: Int,
     val rotationDegrees: Int,
     val viewIdentifier: String = "unspecified",
-    val acquisitionAngleDegrees: Double? = null
+    /** Primary C-arm angle copied from source metadata or explicitly entered by the operator. */
+    val acquisitionAngleDegrees: Double? = null,
+    /** Secondary C-arm angle copied from DICOM metadata when present. */
+    val acquisitionSecondaryAngleDegrees: Double? = null
 )
 
 data class ModelTensor(
