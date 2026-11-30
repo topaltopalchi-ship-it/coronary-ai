@@ -58,7 +58,7 @@ class SyntaxLesionRuleCalculatorTest {
     @Test
     fun bifurcationMedinaAndAngleAreAdded() {
         val result = SyntaxLesionRuleCalculator.calculate(
-            lesion(bifurcation = SyntaxBifurcationFeatures("1,1,1", true, SyntaxBifurcationJunction.LM_LAD_LCX))
+            lesion(bifurcation = SyntaxBifurcationFeatures("1,1,1", true, SyntaxBifurcationJunction.LM_LAD_LCX, 2.0))
         )
         assertEquals(3, result.modifierPoints)
     }
