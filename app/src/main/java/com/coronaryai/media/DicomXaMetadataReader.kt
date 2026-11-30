@@ -165,14 +165,18 @@ object DicomXaMetadataReader {
     }
 
     private fun readText(data: ByteArray, offset: Int, length: Int): String =
-        String(data, offset, length, Charsets.US_ASCII).trim('\u0000', ' ', '\\', '\r', '
-')
+        String(data, offset, length, Charsets.US_ASCII).trim('\u0000', ' ', '\\', '\r', '\u000A')
 
     private fun readDecimalValues(data: ByteArray, offset: Int, length: Int): List<Double> =
-        readText(data, offset, length).split('\\').mapNotNull { it.trim().toDoubleOrNull() }
+        readText(data, offset, length).split('\\').map { token ->
+            token.trim().toDoubleOrNull() ?: throw IllegalArgumentException("Invalid DICOM decimal value.")
+        }
 
-    private fun readU32Int(data: ByteArray, offset: Int): Int =
-        u32(data, offset).toInt()
+    private fun readU32Int(data: ByteArray, offset: Int): Int {
+        val group = u16(data, offset)
+        val element = u16(data, offset + 2)
+        return (group shl 16) or element
+    }
 
     private fun u16(data: ByteArray, offset: Int): Int =
         (data[offset].toInt() and 0xff) or ((data[offset + 1].toInt() and 0xff) shl 8)
