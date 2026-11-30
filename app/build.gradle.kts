@@ -44,6 +44,7 @@ dependencies {
  implementation("androidx.camera:camera-video:1.4.1")
  implementation("org.tensorflow:tensorflow-lite:2.17.0")
  testImplementation("junit:junit:4.13.2")
+ testImplementation("org.json:json:20240303")
  debugImplementation("androidx.compose.ui:ui-tooling")
  androidTestImplementation("androidx.test:core:1.6.1")
  androidTestImplementation("androidx.test:runner:1.6.2")
