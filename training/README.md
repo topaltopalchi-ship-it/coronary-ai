@@ -46,6 +46,19 @@ python training/validate_dataset.py --manifest /secure/data/coronary_manifest.cs
 
 The validator checks file readability, image/mask dimensions, grayscale mask format, allowed label values, duplicate paths, non-empty splits, and patient-level split leakage. It warns when a mask has no lumen or lesion pixels. A passing report verifies file structure only; it does not establish that the annotations are anatomically correct.
 
+
+### Side-by-side annotation review
+
+After annotating and before training, review each image beside its mask. The reviewer lets you toggle the overlay and show/hide lumen and lesion labels independently. Mark each pair as accepted or needing rework; decisions are saved locally in a CSV and can be resumed later.
+
+```bash
+python training/review_masks.py \
+  --manifest /secure/data/coronary_manifest.csv \
+  --review-log /secure/data/mask-review.csv
+```
+
+Keyboard shortcuts: A = accept, R = needs rework, U = clear decision, Left/Right = navigate, O = toggle overlay, 1 = toggle lumen, 2 = toggle lesion, Ctrl+S = save review log. This is a visual quality-control aid, not proof of clinical annotation correctness. Have a qualified clinician review the final labels.
+
 ## Train and export
 
 Python 3.10/3.11 is recommended. On a machine with a supported TensorFlow build:
