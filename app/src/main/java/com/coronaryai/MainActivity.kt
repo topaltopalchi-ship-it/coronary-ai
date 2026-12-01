@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -36,6 +38,8 @@ import com.coronaryai.learning.ApprovedTrainingDatasetExporter
 import com.coronaryai.domain.CaseReportDraft
 import com.coronaryai.domain.ResearchReportDraftFactory
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -70,9 +74,46 @@ private fun CoronaryAiApp() {
         var analysisGeneration by remember { mutableIntStateOf(0) }
         var activeDashboardSection by remember { mutableStateOf("home") }
         var showTrainingExportConfirmation by remember { mutableStateOf(false) }
+        var showTrainingTransferConfirmation by remember { mutableStateOf(false) }
         var isTrainingExporting by remember { mutableStateOf(false) }
+        var isTrainingTransferring by remember { mutableStateOf(false) }
+        var trainingExportDirectory by remember { mutableStateOf<File?>(null) }
         var trainingExportStatus by remember { mutableStateOf("بسته آموزشی فقط پس از تأیید نمونه‌ها و وجود حداقل سه گروه بیمار قابل تهیه است.") }
         val scope = rememberCoroutineScope()
+        val trainingZipLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/zip")
+        ) { uri ->
+            val source = trainingExportDirectory
+            if (uri != null && source != null) {
+                isTrainingTransferring = true
+                trainingExportStatus = "در حال انتقال بسته رمزگشایی‌شده به محل انتخابی شما..."
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val output = context.contentResolver.openOutputStream(uri, "w")
+                                ?: throw IllegalStateException("امکان ایجاد فایل در مقصد انتخابی وجود ندارد.")
+                            output.use { stream ->
+                                ZipOutputStream(stream).use { zip ->
+                                    source.walkTopDown().filter { it.isFile }.forEach { file ->
+                                        val relative = file.relativeTo(source).invariantSeparatorsPath
+                                        zip.putNextEntry(ZipEntry(relative))
+                                        file.inputStream().buffered().use { input -> input.copyTo(zip) }
+                                        zip.closeEntry()
+                                    }
+                                }
+                            }
+                        }
+                        trainingExportStatus = "فایل ZIP در مقصد انتخابی ذخیره شد. داده‌ها بدون رمزگذاری‌اند؛ مقصد را امن نگه دارید و پس از انتقال کنترل‌شده، نسخه موقت را حذف کنید."
+                    } catch (failure: Exception) {
+                        trainingExportStatus = "انتقال انجام نشد: ${failure.message ?: "خطای نامشخص"}"
+                    } finally {
+                        isTrainingTransferring = false
+                    }
+                }
+            } else if (uri == null) {
+                trainingExportStatus = "انتقال لغو شد؛ بسته در فضای خصوصی برنامه باقی مانده است."
+            }
+        }
 
         DisposableEffect(sequenceCoordinator) {
             onDispose { sequenceCoordinator?.close() }
@@ -370,12 +411,37 @@ private fun CoronaryAiApp() {
                                 color = MaterialTheme.colorScheme.error
                             )
                             Text(trainingExportStatus, style = MaterialTheme.typography.bodySmall)
+                            trainingExportDirectory?.let {
+                                OutlinedButton(
+                                    onClick = { showTrainingTransferConfirmation = true },
+                                    enabled = !isTrainingTransferring,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (isTrainingTransferring) "در حال انتقال..." else "ذخیره ZIP در محل انتخابی")
+                                }
+                            }
                             Button(
                                 onClick = { showTrainingExportConfirmation = true },
                                 enabled = !isTrainingExporting,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(if (isTrainingExporting) "در حال تهیه بسته..." else "تهیه بسته آموزشی محلی")
+                            }
+                            if (showTrainingTransferConfirmation) {
+                                AlertDialog(
+                                    onDismissRequest = { showTrainingTransferConfirmation = false },
+                                    title = { Text("انتقال فایل‌های پزشکی") },
+                                    text = { Text("یک فایل ZIP شامل تصاویر و ماسک‌های بدون رمزگذاری ساخته می‌شود و در محلی که خودتان انتخاب می‌کنید ذخیره خواهد شد. فقط مقصد امن و مجاز سازمانی را انتخاب کنید. ادامه می‌دهید؟") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            showTrainingTransferConfirmation = false
+                                            trainingZipLauncher.launch("coronary_training_export.zip")
+                                        }) { Text("انتخاب مقصد") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showTrainingTransferConfirmation = false }) { Text("انصراف") }
+                                    }
+                                )
                             }
                             if (showTrainingExportConfirmation) {
                                 AlertDialog(
@@ -395,9 +461,10 @@ private fun CoronaryAiApp() {
                                                 val result = withContext(Dispatchers.IO) {
                                                     ApprovedTrainingDatasetExporter(context).export(destination)
                                                 }
+                                                trainingExportDirectory = (result as? ApprovedTrainingDatasetExporter.Result.Exported)?.directory
                                                 trainingExportStatus = when (result) {
                                                     is ApprovedTrainingDatasetExporter.Result.Exported ->
-                                                        "بسته آماده شد: ${result.sampleCount} نمونه از ${result.patientCount} گروه بیمار. مسیر خصوصی: ${result.directory.absolutePath}. پیش از آموزش، همه ماسک‌ها باید دوباره بازبینی و تأیید شوند."
+                                                        "بسته آماده شد: ${result.sampleCount} نمونه از ${result.patientCount} گروه بیمار. پیش از آموزش، همه ماسک‌ها باید دوباره بازبینی و تأیید شوند."
                                                     is ApprovedTrainingDatasetExporter.Result.Rejected ->
                                                         "خروجی مجاز نیست: ${result.reason}"
                                                     is ApprovedTrainingDatasetExporter.Result.Failed ->
