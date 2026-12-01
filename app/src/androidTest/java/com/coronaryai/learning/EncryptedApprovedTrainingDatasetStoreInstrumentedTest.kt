@@ -1,6 +1,7 @@
 package com.coronaryai.learning
 
 import androidx.test.core.app.ApplicationProvider
+import android.graphics.Bitmap
 import android.content.Context
 import java.io.File
 import java.security.MessageDigest
@@ -10,9 +11,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
-    private fun digest(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { "%02x".format(it) }
+    private fun createFrame(context: Context, name: String): File {
+        val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 48) {
+            for (x in 0 until 64) {
+                val value = (x * 3 + y * 5) and 0xff
+                bitmap.setPixel(x, y, (0xff shl 24) or (value shl 16) or (value shl 8) or value)
+            }
+        }
+        val file = File(context.cacheDir, name)
+        file.outputStream().use { output ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
+        }
+        bitmap.recycle()
+        return file
+    }
+
+    private fun digest(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     private fun review(frameDigest: String, status: TeacherReviewStatus = TeacherReviewStatus.ACCEPTED) =
         TeacherReviewRecord(
@@ -46,11 +72,9 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
     @Test
     fun acceptedDeidentifiedAuthorizedFrameIsStoredEncryptedAndDuplicateIsRejected() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val bytes = ByteArray(4096) { (it % 239).toByte() }
-        val frame = File(context.cacheDir, "dataset-admission-frame.bin")
-        val frameDigest = digest(bytes)
+        val frame = createFrame(context, "dataset-admission-frame.png")
+        val frameDigest = digest(frame)
         val root = File(context.noBackupFilesDir, "coronary_training_dataset")
-        frame.writeBytes(bytes)
         try {
             val store = EncryptedApprovedTrainingDatasetStore(context)
             val result = store.admit(frame, review(frameDigest), frameDigest, 64, 48)
@@ -58,6 +82,7 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
 
             val sample = File(root, frameDigest)
             assertTrue(File(sample, "frame.caim").isFile)
+            assertTrue(File(sample, "mask.u8.caim").isFile)
             assertTrue(File(sample, "manifest.caim").isFile)
             assertTrue(File(sample, "audit.caim").isFile)
             assertFalse(File(sample, "manifest.json.tmp").exists())
@@ -79,11 +104,9 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
     @Test
     fun pendingOrUnauthorizedReviewCannotCreateDatasetFiles() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val bytes = ByteArray(2048) { (it % 193).toByte() }
-        val frame = File(context.cacheDir, "dataset-admission-blocked.bin")
-        val frameDigest = digest(bytes)
+        val frame = createFrame(context, "dataset-admission-blocked.png")
+        val frameDigest = digest(frame)
         val root = File(context.noBackupFilesDir, "coronary_training_dataset")
-        frame.writeBytes(bytes)
         try {
             val store = EncryptedApprovedTrainingDatasetStore(context)
             val pending = store.admit(
@@ -110,10 +133,8 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
     @Test
     fun sourceDigestMismatchCannotBeAdmitted() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val frame = File(context.cacheDir, "dataset-admission-digest-mismatch.bin")
-        val bytes = ByteArray(1024) { (it % 157).toByte() }
-        frame.writeBytes(bytes)
-        val actualDigest = digest(bytes)
+        val frame = createFrame(context, "dataset-admission-digest-mismatch.png")
+        val actualDigest = digest(frame)
         val wrongDigest = "f".repeat(64)
         val root = File(context.noBackupFilesDir, "coronary_training_dataset")
         try {
