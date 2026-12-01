@@ -245,6 +245,8 @@ def main():
     args = parse_args()
     if args.epochs < 1 or args.batch_size < 1 or args.image_size < 64:
         raise ValueError("epochs/batch-size must be positive and image-size >= 64")
+    if args.image_size % 16 != 0:
+        raise ValueError("image-size must be divisible by 16 for the four-level U-Net skip connections")
     random.seed(args.seed)
     np.random.seed(args.seed)
     tf.random.set_seed(args.seed)
