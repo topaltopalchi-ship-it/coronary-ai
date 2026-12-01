@@ -1,10 +1,7 @@
 package com.coronaryai
 
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -19,10 +16,10 @@ class DashboardNavigationInstrumentedTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private fun openCard(title: String) {
-        composeRule.onNode(hasText(title) and hasClickAction())
+        composeRule.onNodeWithText(title)
             .performScrollTo()
             .performClick()
-        composeRule.onNodeWithText("← بازگشت به داشبورد").assertExists()
+        composeRule.onNodeWithText("← بازگشت به داشبورد").assertIsDisplayed()
     }
 
     private fun returnToDashboard() {
