@@ -345,6 +345,7 @@ private fun CoronaryAiApp() {
                         }
                     }
                 }
+                if (activeDashboardSection == "home") {
                 Text("ورود تصاویر", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ElevatedCard(
@@ -395,6 +396,7 @@ private fun CoronaryAiApp() {
                             Text("مدیریت مجموعه داده", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                }
                 }
                 if (activeDashboardSection != "home") {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
