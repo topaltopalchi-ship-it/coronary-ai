@@ -4,6 +4,7 @@ This folder trains a TensorFlow Lite model that matches the Android runtime cont
 - Input: one FLOAT32 RGB tensor, NHWC, shape [1, 512, 512, 3], values in [0, 1].
 - Output: one FLOAT32 NHWC tensor, shape [1, 512, 512, 3], softmax probabilities for background, vessel lumen, lesion-region proposal.
 - Artifact: `.tflite`; no online inference or API key is needed at runtime.
+- Preprocessing: aspect ratio is preserved and the image is center-padded with black pixels, matching the Android frame preprocessor; masks use nearest-neighbor resizing so class IDs are not blended.
 
 ## Important limits
 
