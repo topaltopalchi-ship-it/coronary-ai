@@ -71,6 +71,7 @@ pip install -r training/requirements.txt
 
 python training/train_coronary_unet.py \
   --manifest /secure/data/coronary_manifest.csv \
+  --review-log /secure/data/mask-review.csv \
   --output-dir /secure/model-output/coronary-v0 \
   --epochs 60 \
   --batch-size 4
