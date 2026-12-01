@@ -62,6 +62,25 @@ object CenterlineNarrowingCandidateDetector {
         }
     }
 
+    /**
+     * End-to-end research path from a semantic lumen mask to candidate intervals.
+     * The supplied skeleton must belong to the same mask and calibration coordinate space.
+     */
+    fun detectFromMask(
+        mask: SpatialSegmentationMask,
+        skeleton: BinarySkeletonGraph,
+        calibration: MetricCalibration,
+        config: Config = Config()
+    ): NarrowingCandidateDetectionResult {
+        val sampling = MaskCrossSectionSampler.sample(mask, skeleton, calibration)
+        if (sampling !is MaskCrossSectionSamplingResult.Sampled) {
+            return NarrowingCandidateDetectionResult.Rejected(
+                (sampling as MaskCrossSectionSamplingResult.Rejected).reason
+            )
+        }
+        return detect(sampling.samples, calibration, config)
+    }
+
     fun detect(
         samples: List<MaskCrossSectionSample>,
         calibration: MetricCalibration,
