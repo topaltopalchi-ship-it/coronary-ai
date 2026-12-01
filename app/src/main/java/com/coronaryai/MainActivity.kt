@@ -75,6 +75,8 @@ private fun CoronaryAiApp() {
         var activeDashboardSection by remember { mutableStateOf("home") }
         var showTrainingExportConfirmation by remember { mutableStateOf(false) }
         var showTrainingTransferConfirmation by remember { mutableStateOf(false) }
+        var showTrainingDeleteConfirmation by remember { mutableStateOf(false) }
+        var isTrainingDeleting by remember { mutableStateOf(false) }
         var isTrainingExporting by remember { mutableStateOf(false) }
         var isTrainingTransferring by remember { mutableStateOf(false) }
         var trainingExportDirectory by remember { mutableStateOf<File?>(null) }
@@ -420,12 +422,56 @@ private fun CoronaryAiApp() {
                                     Text(if (isTrainingTransferring) "در حال انتقال..." else "ذخیره ZIP در محل انتخابی")
                                 }
                             }
+                            trainingExportDirectory?.let {
+                                OutlinedButton(
+                                    onClick = { showTrainingDeleteConfirmation = true },
+                                    enabled = !isTrainingDeleting && !isTrainingTransferring,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (isTrainingDeleting) "در حال حذف نسخه موقت..." else "حذف نسخه موقت رمزگشایی‌شده") }
+                            }
                             Button(
                                 onClick = { showTrainingExportConfirmation = true },
                                 enabled = !isTrainingExporting,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(if (isTrainingExporting) "در حال تهیه بسته..." else "تهیه بسته آموزشی محلی")
+                            }
+                            if (showTrainingDeleteConfirmation) {
+                                AlertDialog(
+                                    onDismissRequest = { showTrainingDeleteConfirmation = false },
+                                    title = { Text("حذف نسخه موقت") },
+                                    text = { Text("فقط پوشه خروجی بدون رمزگذاری که همین برنامه ساخته حذف می‌شود. مجموعه اصلی رمزگذاری‌شده و فایل ZIP انتخابی شما دست‌نخورده می‌مانند. ادامه می‌دهید؟") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            showTrainingDeleteConfirmation = false
+                                            val target = trainingExportDirectory
+                                            isTrainingDeleting = true
+                                            scope.launch {
+                                                val deleted = withContext(Dispatchers.IO) {
+                                                    val root = context.noBackupFilesDir.canonicalFile
+                                                    val candidate = target?.canonicalFile
+                                                    if (candidate == null || candidate.parentFile != root ||
+                                                        !candidate.name.matches(Regex("coronary_training_export_[0-9]+")) ||
+                                                        !candidate.exists() || !candidate.isDirectory) {
+                                                        false
+                                                    } else {
+                                                        candidate.deleteRecursively()
+                                                    }
+                                                }
+                                                if (deleted) {
+                                                    trainingExportDirectory = null
+                                                    trainingExportStatus = "نسخه موقت بدون رمزگذاری حذف شد؛ مجموعه اصلی رمزگذاری‌شده باقی است."
+                                                } else {
+                                                    trainingExportStatus = "حذف انجام نشد؛ مسیر خارج از محدوده مجاز یا پوشه قابل حذف نبود."
+                                                }
+                                                isTrainingDeleting = false
+                                            }
+                                        }) { Text("حذف نسخه موقت") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showTrainingDeleteConfirmation = false }) { Text("انصراف") }
+                                    }
+                                )
                             }
                             if (showTrainingTransferConfirmation) {
                                 AlertDialog(
