@@ -32,6 +32,7 @@ import com.coronaryai.media.DicomMetadataReviewPanel
 import com.coronaryai.media.DicomNativeFramePreviewPanel
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.EncryptedVideoSequenceAnalyzer
+import com.coronaryai.learning.ApprovedTrainingDatasetExporter
 import com.coronaryai.domain.CaseReportDraft
 import com.coronaryai.domain.ResearchReportDraftFactory
 import java.io.File
@@ -68,6 +69,9 @@ private fun CoronaryAiApp() {
         var researchReportDraft by remember { mutableStateOf<CaseReportDraft?>(null) }
         var analysisGeneration by remember { mutableIntStateOf(0) }
         var activeDashboardSection by remember { mutableStateOf("home") }
+        var showTrainingExportConfirmation by remember { mutableStateOf(false) }
+        var isTrainingExporting by remember { mutableStateOf(false) }
+        var trainingExportStatus by remember { mutableStateOf("بسته آموزشی فقط پس از تأیید نمونه‌ها و وجود حداقل سه گروه بیمار قابل تهیه است.") }
         val scope = rememberCoroutineScope()
 
         DisposableEffect(sequenceCoordinator) {
@@ -333,15 +337,82 @@ private fun CoronaryAiApp() {
                         }
                     }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ElevatedCard(
+                        modifier = Modifier.weight(1f).height(112.dp).clickable { activeDashboardSection = "training" },
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF174B62))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("🧠", style = MaterialTheme.typography.headlineMedium)
+                            Text("آموزش پژوهشی", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text("مدیریت مجموعه داده", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
                 if (activeDashboardSection != "home") {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         TextButton(onClick = { activeDashboardSection = "home" }) { Text("← بازگشت به داشبورد") }
                         Spacer(Modifier.weight(1f))
                         Text(
-                            when (activeDashboardSection) { "camera" -> "دوربین زنده"; "import" -> "ورود فایل"; "model" -> "مدیریت مدل"; else -> "داشبورد" },
+                            when (activeDashboardSection) { "camera" -> "دوربین زنده"; "import" -> "ورود فایل"; "model" -> "مدیریت مدل"; "training" -> "آموزش پژوهشی"; else -> "داشبورد" },
                             color = androidx.compose.ui.graphics.Color.White,
                             style = MaterialTheme.typography.titleSmall
                         )
+                    }
+                }
+                if (activeDashboardSection == "training") {
+                    ElevatedCard {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("بسته‌بندی داده‌های تأییدشده", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "این عملیات تصاویر و ماسک‌های رمزگذاری‌شده را به PNG و CSV تبدیل می‌کند. خروجی بدون رمزگذاری است اما فقط در فضای خصوصی برنامه ذخیره می‌شود؛ هیچ فایلی به اینترنت یا فضای اشتراکی ارسال نمی‌شود.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Text(trainingExportStatus, style = MaterialTheme.typography.bodySmall)
+                            Button(
+                                onClick = { showTrainingExportConfirmation = true },
+                                enabled = !isTrainingExporting,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isTrainingExporting) "در حال تهیه بسته..." else "تهیه بسته آموزشی محلی")
+                            }
+                            if (showTrainingExportConfirmation) {
+                                AlertDialog(
+                                    onDismissRequest = { showTrainingExportConfirmation = false },
+                                    title = { Text("تأیید خروجی پژوهشی") },
+                                    text = { Text("خروجی شامل تصاویر پزشکی بدون رمزگذاری خواهد بود. آیا مجاز هستید این داده‌های تأییدشده را در فضای خصوصی همین برنامه آماده کنید؟") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            showTrainingExportConfirmation = false
+                                            isTrainingExporting = true
+                                            trainingExportStatus = "در حال بررسی مجوزها، سوابق ممیزی و ساخت فایل‌های PNG/CSV..."
+                                            scope.launch {
+                                                val destination = File(
+                                                    context.noBackupFilesDir,
+                                                    "coronary_training_export_${System.currentTimeMillis()}"
+                                                )
+                                                val result = withContext(Dispatchers.IO) {
+                                                    ApprovedTrainingDatasetExporter(context).export(destination)
+                                                }
+                                                trainingExportStatus = when (result) {
+                                                    is ApprovedTrainingDatasetExporter.Result.Exported ->
+                                                        "بسته آماده شد: ${result.sampleCount} نمونه از ${result.patientCount} گروه بیمار. مسیر خصوصی: ${result.directory.absolutePath}. پیش از آموزش، همه ماسک‌ها باید دوباره بازبینی و تأیید شوند."
+                                                    is ApprovedTrainingDatasetExporter.Result.Rejected ->
+                                                        "خروجی مجاز نیست: ${result.reason}"
+                                                    is ApprovedTrainingDatasetExporter.Result.Failed ->
+                                                        "ساخت بسته ناموفق بود: ${result.reason}"
+                                                }
+                                                isTrainingExporting = false
+                                            }
+                                        }) { Text("تأیید و ادامه") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showTrainingExportConfirmation = false }) { Text("انصراف") }
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
                 if (activeDashboardSection == "camera") {
