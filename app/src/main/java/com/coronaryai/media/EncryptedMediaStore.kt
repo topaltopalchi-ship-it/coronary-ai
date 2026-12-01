@@ -167,6 +167,50 @@ internal object EncryptedMediaStore {
         }
     }
 
+    /**
+     * Authenticates and decrypts a complete encrypted media file into a new
+     * caller-owned destination. Callers must keep the plaintext destination
+     * in app-private storage and securely remove it after the required task.
+     */
+    fun decryptToFile(encryptedFile: File, destination: File) {
+        require(destination.canonicalFile != encryptedFile.canonicalFile) {
+            "Encrypted source and plaintext destination must differ."
+        }
+        require(!destination.exists()) { "Plaintext destination already exists." }
+        val parent = destination.parentFile ?: throw IOException("Plaintext destination directory is unavailable.")
+        if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create plaintext destination directory.")
+        val temporary = File(parent, destination.name + ".partial")
+        if (temporary.exists() && !temporary.delete()) throw IOException("Could not clear an incomplete plaintext file.")
+
+        val source = openDataSource(encryptedFile)
+        try {
+            val length = source.size
+            if (length <= 0L) throw IOException("Encrypted media contains no plaintext.")
+            BufferedOutputStream(FileOutputStream(temporary)).use { output ->
+                val buffer = ByteArray(CHUNK_SIZE)
+                var position = 0L
+                try {
+                    while (position < length) {
+                        val wanted = minOf(buffer.size.toLong(), length - position).toInt()
+                        val count = source.readAt(position, buffer, 0, wanted)
+                        if (count <= 0) throw IOException("Encrypted media ended before its declared length.")
+                        output.write(buffer, 0, count)
+                        buffer.fill(0, 0, count)
+                        position += count
+                    }
+                    output.flush()
+                } finally {
+                    buffer.fill(0)
+                }
+            }
+            FileOutputStream(temporary, true).use { it.fd.sync() }
+            if (!temporary.renameTo(destination)) throw IOException("Could not publish decrypted file.")
+        } finally {
+            source.close()
+            if (temporary.exists()) temporary.delete()
+        }
+    }
+
     fun openDataSource(encryptedFile: File): MediaDataSource {
         require(encryptedFile.isFile && encryptedFile.length() >= HEADER_SIZE) {
             "Encrypted media file is unavailable or truncated."

@@ -22,8 +22,41 @@ data class LocalModelPackageContract(
     val inputNormalization: String,
     val outputShape: List<Int>,
     val outputLabels: List<String>,
-    val outputSemantics: String
+    val outputSemantics: String,
+    /** Explicit per-channel semantic roles; empty means semantic decoding is disabled. */
+    val outputClassRoles: List<String> = emptyList()
 ) {
+    /**
+     * Builds semantic bindings only from explicit manifest roles. Channel names such as
+     * LAD/LCX/RCA are never guessed to mean lumen or lesion.
+     */
+    fun toCoronarySegmentationSpec(): CoronarySegmentationSpecResult {
+        if (outputClassRoles.size != outputLabels.size) {
+            return CoronarySegmentationSpecResult.Rejected(
+                "Manifest must explicitly declare one semantic role for every output channel"
+            )
+        }
+        val allowed = mapOf(
+            "background" to CoronarySegmentationRole.BACKGROUND,
+            "vessel_lumen" to CoronarySegmentationRole.VESSEL_LUMEN,
+            "lesion_region" to CoronarySegmentationRole.LESION_REGION,
+            "other" to CoronarySegmentationRole.OTHER
+        )
+        val bindings = outputClassRoles.mapIndexed { index, role ->
+            val semanticRole = allowed[role]
+                ?: return CoronarySegmentationSpecResult.Rejected(
+                    "Unsupported semantic role at output channel $index"
+                )
+            CoronarySegmentationClassBinding(index, semanticRole, outputLabels[index])
+        }
+        return CoronarySegmentationSpec.create(
+            modelId = modelId,
+            modelVersion = version,
+            classCount = outputLabels.size,
+            bindings = bindings
+        )
+    }
+
     /**
      * Validates package metadata and resolves the artifact strictly inside [packageDirectory].
      * This does not check the artifact bytes or load/execute the model.

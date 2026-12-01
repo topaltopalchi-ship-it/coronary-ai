@@ -46,6 +46,24 @@ object LocalModelPackageRepository {
         }
     }
 
+    /** Reads semantic roles from the exact installed manifest; never infers them from labels. */
+    fun readSegmentationSpec(packageDirectory: File): CoronarySegmentationSpecResult {
+        return try {
+            val directory = packageDirectory.canonicalFile
+            require(directory.isDirectory) { "Installed package directory is unavailable." }
+            val manifest = File(directory, "manifest.json").canonicalFile
+            require(manifest.parentFile == directory && manifest.isFile &&
+                manifest.length() in 1..LocalModelPackageManifestReader.MAX_MANIFEST_BYTES.toLong()
+            ) { "Installed model manifest is missing or invalid." }
+            LocalModelPackageManifestReader.parse(manifest.readBytes())
+                .toCoronarySegmentationSpec()
+        } catch (failure: Exception) {
+            CoronarySegmentationSpecResult.Rejected(
+                "Cannot read model semantic contract: " + (failure.message ?: "invalid manifest")
+            )
+        }
+    }
+
     /** Re-verifies bytes immediately before delegating the descriptor to the local runtime. */
     fun loadIntoRuntime(
         packageDirectory: File,

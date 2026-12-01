@@ -9,6 +9,8 @@ package com.coronaryai.imaging
 data class OfflineSegmentationAnalysis(
     val inference: LocalInferenceResult,
     val segmentation: SegmentationDecodeResult?,
+    /** Segmentation mask mapped back to original source-frame pixel coordinates. */
+    val sourceFrameMask: SpatialSegmentationMask? = null,
     val skeletonization: SkeletonizationResult? = null
 ) {
     val researchOnly: Boolean = true
@@ -35,16 +37,64 @@ class OfflineSegmentationPipeline(
         } else {
             null
         }
-        val skeletonization = if (targetClassIndex != null &&
-            segmentation is SegmentationDecodeResult.Decoded
-        ) {
+        val sourceFrameMask = (segmentation as? SegmentationDecodeResult.Decoded)
+            ?.mask?.projectToSourceFrame()
+        val skeletonization = if (targetClassIndex != null && sourceFrameMask != null) {
             BinaryMaskSkeletonizer.extract(
-                segmentation.mask, targetClassIndex, minimumForegroundPixels
+                sourceFrameMask, targetClassIndex, minimumForegroundPixels
             )
         } else {
             null
         }
-        return OfflineSegmentationAnalysis(inference, segmentation, skeletonization)
+        return OfflineSegmentationAnalysis(
+            inference = inference,
+            segmentation = segmentation,
+            sourceFrameMask = sourceFrameMask,
+            skeletonization = skeletonization
+        )
+    }
+
+    /**
+     * Model-bound coronary research path. Semantic class indices are accepted only
+     * when the supplied specification matches the exact model identity/version and
+     * the output channel count. No vessel name, stenosis grade, or clinical conclusion
+     * is inferred by this adapter.
+     */
+    fun analyze(
+        input: ModelTensor,
+        spec: CoronarySegmentationSpec,
+        minimumForegroundPixels: Int = 8
+    ): OfflineSegmentationAnalysis {
+        val inference = runtime.infer(input)
+        if (inference.status != LocalInferenceStatus.OUTPUT_AVAILABLE) {
+            return OfflineSegmentationAnalysis(inference, null)
+        }
+        val incompatibility = spec.incompatibilityReason(
+            inference.modelId, inference.modelVersion, inference.outputShape
+        )
+        if (incompatibility != null) {
+            return OfflineSegmentationAnalysis(
+                inference, SegmentationDecodeResult.Rejected(incompatibility)
+            )
+        }
+
+        val segmentation = SpatialSegmentationDecoder.decode(inference)
+        val vesselClassIndex = spec.classIndexFor(CoronarySegmentationRole.VESSEL_LUMEN)
+        val sourceFrameMask = (segmentation as? SegmentationDecodeResult.Decoded)
+            ?.mask?.projectToSourceFrame()
+        val skeletonization = if (sourceFrameMask != null && vesselClassIndex != null) {
+            BinaryMaskSkeletonizer.extract(
+                sourceFrameMask, vesselClassIndex, minimumForegroundPixels
+            )
+        } else {
+            null
+        }
+        return OfflineSegmentationAnalysis(
+            inference = inference,
+            segmentation = segmentation,
+            sourceFrameMask = sourceFrameMask,
+            skeletonization = skeletonization
+        )
     }
 
     override fun close() = runtime.close()

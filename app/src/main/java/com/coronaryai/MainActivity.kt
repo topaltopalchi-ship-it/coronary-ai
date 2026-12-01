@@ -4,7 +4,10 @@ import android.os.Bundle
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,9 +34,12 @@ import com.coronaryai.media.DicomMetadataReviewPanel
 import com.coronaryai.media.DicomNativeFramePreviewPanel
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.EncryptedVideoSequenceAnalyzer
+import com.coronaryai.learning.ApprovedTrainingDatasetExporter
 import com.coronaryai.domain.CaseReportDraft
 import com.coronaryai.domain.ResearchReportDraftFactory
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -66,7 +72,50 @@ private fun CoronaryAiApp() {
         var videoSequenceStatus by remember { mutableStateOf("پس از بارگذاری مدل پژوهشی، تحلیل چندفریمی ویدئوی رمزگذاری‌شده فعال می‌شود.") }
         var researchReportDraft by remember { mutableStateOf<CaseReportDraft?>(null) }
         var analysisGeneration by remember { mutableIntStateOf(0) }
+        var activeDashboardSection by remember { mutableStateOf("home") }
+        var showTrainingExportConfirmation by remember { mutableStateOf(false) }
+        var showTrainingTransferConfirmation by remember { mutableStateOf(false) }
+        var showTrainingDeleteConfirmation by remember { mutableStateOf(false) }
+        var isTrainingDeleting by remember { mutableStateOf(false) }
+        var isTrainingExporting by remember { mutableStateOf(false) }
+        var isTrainingTransferring by remember { mutableStateOf(false) }
+        var trainingExportDirectory by remember { mutableStateOf<File?>(null) }
+        var trainingExportStatus by remember { mutableStateOf("بسته آموزشی فقط پس از تأیید نمونه‌ها و وجود حداقل سه گروه بیمار قابل تهیه است.") }
         val scope = rememberCoroutineScope()
+        val trainingZipLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/zip")
+        ) { uri ->
+            val source = trainingExportDirectory
+            if (uri != null && source != null) {
+                isTrainingTransferring = true
+                trainingExportStatus = "در حال انتقال بسته رمزگشایی‌شده به محل انتخابی شما..."
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val output = context.contentResolver.openOutputStream(uri, "w")
+                                ?: throw IllegalStateException("امکان ایجاد فایل در مقصد انتخابی وجود ندارد.")
+                            output.use { stream ->
+                                ZipOutputStream(stream).use { zip ->
+                                    source.walkTopDown().filter { it.isFile }.forEach { file ->
+                                        val relative = file.relativeTo(source).invariantSeparatorsPath
+                                        zip.putNextEntry(ZipEntry(relative))
+                                        file.inputStream().buffered().use { input -> input.copyTo(zip) }
+                                        zip.closeEntry()
+                                    }
+                                }
+                            }
+                        }
+                        trainingExportStatus = "فایل ZIP در مقصد انتخابی ذخیره شد. داده‌ها بدون رمزگذاری‌اند؛ مقصد را امن نگه دارید و پس از انتقال کنترل‌شده، نسخه موقت را حذف کنید."
+                    } catch (failure: Exception) {
+                        trainingExportStatus = "انتقال انجام نشد: ${failure.message ?: "خطای نامشخص"}"
+                    } finally {
+                        isTrainingTransferring = false
+                    }
+                }
+            } else if (uri == null) {
+                trainingExportStatus = "انتقال لغو شد؛ بسته در فضای خصوصی برنامه باقی مانده است."
+            }
+        }
 
         DisposableEffect(sequenceCoordinator) {
             onDispose { sequenceCoordinator?.close() }
@@ -246,83 +295,291 @@ private fun CoronaryAiApp() {
             }
         }
 
-        Scaffold { padding ->
+        Scaffold(containerColor = androidx.compose.ui.graphics.Color(0xFF101827)) { padding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("CORONARY AI", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "سامانه دریافت و تحلیل آفلاین آنژیوگرافی",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    "اندازه‌گیری دستی قطر و تنگی از این نسخه حذف شده است. هدف نسخه‌های بعدی، تحلیل خودکار تصویر با مدل هوش مصنوعی محلی است.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                ElevatedCard {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("پروفایل دریافت مستقیم", style = MaterialTheme.typography.titleMedium)
-                        Text("دستگاه هدف: Philips AlluraClarity")
-                        Text("روش دریافت: دوربین پشت گوشی روبه‌روی مانیتور دستگاه")
-                        Text(
-                            "تصویر دوربین از مانیتور، ویدئوی اصلی DICOM دستگاه نیست. به‌علت پرسپکتیو، بزرگ‌نمایی و نبود مقیاس معتبر، اندازه‌گیری میلی‌متری و درصد تنگی از این ورودی غیرفعال است.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                Surface(
+                    color = androidx.compose.ui.graphics.Color(0xFF17263A),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("CORONARY AI", style = MaterialTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White)
+                            Text("سامانه تحلیل تصاویر عروق کرونر", style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFFB7C9DA))
+                        }
+                        Text("♥", style = MaterialTheme.typography.headlineLarge, color = androidx.compose.ui.graphics.Color(0xFF55D8C5))
                     }
                 }
-
-                CameraCapturePanel(
-                    onFrameCaptured = { frame ->
-                        analysisGeneration += 1
-                        latestImportedDicomFrames?.closeOwner()
-                        latestImportedDicomFrames = null
-                        latestImportedMedia = null
-                        latestRecordedVideo = null
-                        researchReportDraft = null
-                        // Optical monitor capture has no validated pixel-to-millimetre calibration.
-                        latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
-                    },
-                    onVideoRecorded = { videoFile ->
-                        analysisGeneration += 1
-                        latestImportedDicomFrames?.closeOwner()
-                        latestImportedDicomFrames = null
-                        latestImportedMedia = null
-                        latestCapturedFrame = null
-                        researchReportDraft = null
-                        latestRecordedVideo = videoFile
-                    }
-                )
-
-                LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor ->
-                    if (sequenceCoordinator == null) {
-                        sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
-                            frameCoordinator = OfflineFrameAnalysisCoordinator(
-                                pipeline = OfflineSegmentationPipeline(runtime),
-                                inputWidth = descriptor.inputWidth,
-                                inputHeight = descriptor.inputHeight
+                Surface(
+                    color = androidx.compose.ui.graphics.Color(0xFF1D3445),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("◉", style = MaterialTheme.typography.headlineMedium, color = androidx.compose.ui.graphics.Color(0xFF58D9C6))
+                        Column(Modifier.weight(1f)) {
+                            Text("موتور هوشمند آفلاین", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (sequenceCoordinator == null) "مدل محلی هنوز بارگذاری نشده" else "موتور محلی بارگذاری شده",
+                                color = androidx.compose.ui.graphics.Color(0xFFB7C9DA),
+                                style = MaterialTheme.typography.bodySmall
                             )
-                        )
-                        frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
+                        }
+                        Surface(color = androidx.compose.ui.graphics.Color(0xFF34465A), shape = MaterialTheme.shapes.small) {
+                            Text(if (sequenceCoordinator == null) "در انتظار مدل" else "آماده", modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
                     }
-                })
-
-                MediaImportPanel { asset ->
-                    analysisGeneration += 1
-                    latestImportedDicomFrames?.closeOwner()
-                    latestImportedDicomFrames = null
-                    researchReportDraft = null
-                    latestImportedMedia = asset
-                    latestRecordedVideo = null
-                    latestCapturedFrame = null
                 }
-
+                if (activeDashboardSection == "home") {
+                Text("ورود تصاویر", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ElevatedCard(
+                        onClick = { activeDashboardSection = "camera" },
+                        modifier = Modifier.weight(1f).height(112.dp),
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF173D59))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("📷", style = MaterialTheme.typography.headlineMedium)
+                            Text("دوربین زنده", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text("تصویربرداری از مانیتور", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    ElevatedCard(
+                        onClick = { activeDashboardSection = "import" },
+                        modifier = Modifier.weight(1f).height(112.dp),
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF24405B))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("📁", style = MaterialTheme.typography.headlineMedium)
+                            Text("ورود از USB", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text("انتخاب فایل و ویدئو", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ElevatedCard(
+                        onClick = { activeDashboardSection = "import" },
+                        modifier = Modifier.weight(1f).height(112.dp),
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF28405A))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("🩻", style = MaterialTheme.typography.headlineMedium)
+                            Text("ورود DICOM", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text("انتخاب تصاویر آنژیو", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ElevatedCard(
+                        onClick = { activeDashboardSection = "training" },
+                        modifier = Modifier.weight(1f).height(112.dp),
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF174B62))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("🧠", style = MaterialTheme.typography.headlineMedium)
+                            Text("آموزش پژوهشی", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text("مدیریت مجموعه داده", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                }
+                if (activeDashboardSection != "home") {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        TextButton(onClick = { activeDashboardSection = "home" }) { Text("← بازگشت به داشبورد") }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            when (activeDashboardSection) { "camera" -> "دوربین زنده"; "import" -> "ورود فایل"; "model" -> "مدیریت مدل"; "training" -> "آموزش پژوهشی"; else -> "داشبورد" },
+                            color = androidx.compose.ui.graphics.Color.White,
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+                }
+                if (activeDashboardSection == "training") {
+                    ElevatedCard {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("بسته‌بندی داده‌های تأییدشده", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "این عملیات تصاویر و ماسک‌های رمزگذاری‌شده را به PNG و CSV تبدیل می‌کند. خروجی بدون رمزگذاری است اما فقط در فضای خصوصی برنامه ذخیره می‌شود؛ هیچ فایلی به اینترنت یا فضای اشتراکی ارسال نمی‌شود.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Text(trainingExportStatus, style = MaterialTheme.typography.bodySmall)
+                            trainingExportDirectory?.let {
+                                OutlinedButton(
+                                    onClick = { showTrainingTransferConfirmation = true },
+                                    enabled = !isTrainingTransferring,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (isTrainingTransferring) "در حال انتقال..." else "ذخیره ZIP در محل انتخابی")
+                                }
+                            }
+                            trainingExportDirectory?.let {
+                                OutlinedButton(
+                                    onClick = { showTrainingDeleteConfirmation = true },
+                                    enabled = !isTrainingDeleting && !isTrainingTransferring,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (isTrainingDeleting) "در حال حذف نسخه موقت..." else "حذف نسخه موقت رمزگشایی‌شده") }
+                            }
+                            Button(
+                                onClick = { showTrainingExportConfirmation = true },
+                                enabled = !isTrainingExporting,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isTrainingExporting) "در حال تهیه بسته..." else "تهیه بسته آموزشی محلی")
+                            }
+                            if (showTrainingDeleteConfirmation) {
+                                AlertDialog(
+                                    onDismissRequest = { showTrainingDeleteConfirmation = false },
+                                    title = { Text("حذف نسخه موقت") },
+                                    text = { Text("فقط پوشه خروجی بدون رمزگذاری که همین برنامه ساخته حذف می‌شود. مجموعه اصلی رمزگذاری‌شده و فایل ZIP انتخابی شما دست‌نخورده می‌مانند. ادامه می‌دهید؟") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            showTrainingDeleteConfirmation = false
+                                            val target = trainingExportDirectory
+                                            isTrainingDeleting = true
+                                            scope.launch {
+                                                val deleted = withContext(Dispatchers.IO) {
+                                                    val root = context.noBackupFilesDir.canonicalFile
+                                                    val candidate = target?.canonicalFile
+                                                    if (candidate == null || candidate.parentFile != root ||
+                                                        !candidate.name.matches(Regex("coronary_training_export_[0-9]+")) ||
+                                                        !candidate.exists() || !candidate.isDirectory) {
+                                                        false
+                                                    } else {
+                                                        candidate.deleteRecursively()
+                                                    }
+                                                }
+                                                if (deleted) {
+                                                    trainingExportDirectory = null
+                                                    trainingExportStatus = "نسخه موقت بدون رمزگذاری حذف شد؛ مجموعه اصلی رمزگذاری‌شده باقی است."
+                                                } else {
+                                                    trainingExportStatus = "حذف انجام نشد؛ مسیر خارج از محدوده مجاز یا پوشه قابل حذف نبود."
+                                                }
+                                                isTrainingDeleting = false
+                                            }
+                                        }) { Text("حذف نسخه موقت") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showTrainingDeleteConfirmation = false }) { Text("انصراف") }
+                                    }
+                                )
+                            }
+                            if (showTrainingTransferConfirmation) {
+                                AlertDialog(
+                                    onDismissRequest = { showTrainingTransferConfirmation = false },
+                                    title = { Text("انتقال فایل‌های پزشکی") },
+                                    text = { Text("یک فایل ZIP شامل تصاویر و ماسک‌های بدون رمزگذاری ساخته می‌شود و در محلی که خودتان انتخاب می‌کنید ذخیره خواهد شد. فقط مقصد امن و مجاز سازمانی را انتخاب کنید. ادامه می‌دهید؟") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            showTrainingTransferConfirmation = false
+                                            trainingZipLauncher.launch("coronary_training_export.zip")
+                                        }) { Text("انتخاب مقصد") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showTrainingTransferConfirmation = false }) { Text("انصراف") }
+                                    }
+                                )
+                            }
+                            if (showTrainingExportConfirmation) {
+                                AlertDialog(
+                                    onDismissRequest = { showTrainingExportConfirmation = false },
+                                    title = { Text("تأیید خروجی پژوهشی") },
+                                    text = { Text("خروجی شامل تصاویر پزشکی بدون رمزگذاری خواهد بود. آیا مجاز هستید این داده‌های تأییدشده را در فضای خصوصی همین برنامه آماده کنید؟") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            showTrainingExportConfirmation = false
+                                            isTrainingExporting = true
+                                            trainingExportStatus = "در حال بررسی مجوزها، سوابق ممیزی و ساخت فایل‌های PNG/CSV..."
+                                            scope.launch {
+                                                val destination = File(
+                                                    context.noBackupFilesDir,
+                                                    "coronary_training_export_${System.currentTimeMillis()}"
+                                                )
+                                                val result = withContext(Dispatchers.IO) {
+                                                    ApprovedTrainingDatasetExporter(context).export(destination)
+                                                }
+                                                trainingExportDirectory = (result as? ApprovedTrainingDatasetExporter.Result.Exported)?.directory
+                                                trainingExportStatus = when (result) {
+                                                    is ApprovedTrainingDatasetExporter.Result.Exported ->
+                                                        "بسته آماده شد: ${result.sampleCount} نمونه از ${result.patientCount} گروه بیمار. پیش از آموزش، همه ماسک‌ها باید دوباره بازبینی و تأیید شوند."
+                                                    is ApprovedTrainingDatasetExporter.Result.Rejected ->
+                                                        "خروجی مجاز نیست: ${result.reason}"
+                                                    is ApprovedTrainingDatasetExporter.Result.Failed ->
+                                                        "ساخت بسته ناموفق بود: ${result.reason}"
+                                                }
+                                                isTrainingExporting = false
+                                            }
+                                        }) { Text("تأیید و ادامه") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showTrainingExportConfirmation = false }) { Text("انصراف") }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                if (activeDashboardSection == "camera") {
+                    CameraCapturePanel(
+                        onFrameCaptured = { frame ->
+                            analysisGeneration += 1
+                            latestImportedDicomFrames?.closeOwner()
+                            latestImportedDicomFrames = null
+                            latestImportedMedia = null
+                            latestRecordedVideo = null
+                            researchReportDraft = null
+                            latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
+                        },
+                        onVideoRecorded = { videoFile ->
+                            analysisGeneration += 1
+                            latestImportedDicomFrames?.closeOwner()
+                            latestImportedDicomFrames = null
+                            latestImportedMedia = null
+                            latestCapturedFrame = null
+                            researchReportDraft = null
+                            latestRecordedVideo = videoFile
+                        }
+                    )
+                }
+                if (activeDashboardSection == "import") {
+                    LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor, segmentationSpec ->
+                        if (sequenceCoordinator == null) {
+                            sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
+                                frameCoordinator = OfflineFrameAnalysisCoordinator(
+                                    pipeline = OfflineSegmentationPipeline(runtime),
+                                    inputWidth = descriptor.inputWidth,
+                                    inputHeight = descriptor.inputHeight,
+                                    segmentationSpec = segmentationSpec
+                                )
+                            )
+                            frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
+                        }
+                    })
+                    MediaImportPanel { asset ->
+                        analysisGeneration += 1
+                        latestImportedDicomFrames?.closeOwner()
+                        latestImportedDicomFrames = null
+                        researchReportDraft = null
+                        latestImportedMedia = asset
+                        latestRecordedVideo = null
+                        latestCapturedFrame = null
+                    }
+                }
                 latestRecordedVideo?.let { video ->
                     ElevatedCard {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

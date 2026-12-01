@@ -14,6 +14,7 @@ object LocalModelPackageManifestReader {
         "sha256", "inputWidth", "inputHeight", "inputColorSpace",
         "inputNormalization", "outputShape", "outputLabels", "outputSemantics"
     )
+    private val ROLE_KEY = "outputClassRoles"
 
     fun parse(bytes: ByteArray): LocalModelPackageContract {
         require(bytes.isNotEmpty() && bytes.size <= MAX_MANIFEST_BYTES) {
@@ -25,7 +26,8 @@ object LocalModelPackageManifestReader {
         val source = decoder.decode(ByteBuffer.wrap(bytes)).toString()
         DuplicateKeyGuard(source).validate()
         val json = JSONObject(source)
-        require(json.keys().asSequence().toSet() == REQUIRED_KEYS) {
+        val keys = json.keys().asSequence().toSet()
+        require(keys == REQUIRED_KEYS || keys == REQUIRED_KEYS + ROLE_KEY) {
             "Manifest fields do not match schema version 1."
         }
         fun string(key: String): String {
@@ -52,6 +54,15 @@ object LocalModelPackageManifestReader {
             require(value is String) { "Manifest outputLabels values must be strings." }
             value
         }
+        val roles = if (json.has(ROLE_KEY)) {
+            val rolesJson = json.get(ROLE_KEY)
+            require(rolesJson is JSONArray) { "Manifest outputClassRoles must be an array." }
+            (0 until rolesJson.length()).map {
+                val value = rolesJson.get(it)
+                require(value is String) { "Manifest outputClassRoles values must be strings." }
+                value
+            }
+        } else emptyList()
         return LocalModelPackageContract(
             schemaVersion = integer("schemaVersion"),
             taskId = string("taskId"),
@@ -65,7 +76,8 @@ object LocalModelPackageManifestReader {
             inputNormalization = string("inputNormalization"),
             outputShape = shape,
             outputLabels = labels,
-            outputSemantics = string("outputSemantics")
+            outputSemantics = string("outputSemantics"),
+            outputClassRoles = roles
         )
     }
 

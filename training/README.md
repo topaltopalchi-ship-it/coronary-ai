@@ -1,0 +1,138 @@
+# CORONARY AI — local model training (research only)
+
+This folder trains a TensorFlow Lite model that matches the Android runtime contract:
+- Input: one FLOAT32 RGB tensor, NHWC, shape [1, 512, 512, 3], values in [0, 1].
+- Output: one FLOAT32 NHWC tensor, shape [1, 512, 512, 3], softmax probabilities for background, vessel lumen, lesion-region proposal.
+- Artifact: `.tflite`; no online inference or API key is needed at runtime.
+- Preprocessing: aspect ratio is preserved and the image is center-padded with black pixels, matching the Android frame preprocessor; masks use nearest-neighbor resizing so class IDs are not blended.
+
+## Important limits
+
+The repository currently has no validated coronary training set and no trained coronary weights. Running this script without a properly labeled dataset will not create a meaningful medical model. The output is a research prototype only, not a diagnostic device, QCA result, or treatment recommendation.
+
+Use only images for which you have documented authorization for research/training. Remove patient identifiers and metadata before training. Do not upload identifiable DICOMs, screenshots, or videos to public repositories, cloud notebooks, or online AI services. Keep the dataset on an access-controlled local workstation. Follow the hospital's approvals, data governance, and applicable law.
+
+## Android approved-sample admission (research only)
+
+The Android learning module contains an admission gate for a single de-identified image frame and a clinician-reviewed polygon annotation. It verifies the source SHA-256 and image dimensions, requires an accepted/edited qualified-clinician review and research authorization, rasterizes the polygon into a raw UINT8 mask (0 background, 1 vessel lumen, 2 lesion-region proposal), and stores the frame, mask, manifest, and audit record using the app's Android-Keystore-backed encrypted media format.
+
+Each admission requires a stable pseudonymous `patientGroupToken` (16–64 characters using letters, digits, underscore, or hyphen). The same token must be used for every frame from the same patient so a future export can keep all frames from one patient in a single split. Never use a name, medical-record number, date of birth, or other direct identifier as this token. Generate it through an institution-approved pseudonymization process and keep any mapping separately under institutional controls.
+
+The Android app now has a separate explicit local export workflow described below. The encrypted admission store itself still stores the mask as raw UINT8 bytes; the exporter converts it to grayscale PNG and creates the CSV manifest. The store cannot detect identifiers burned into image pixels; de-identification must be performed and verified before admission.
+
+
+## Android encrypted-store export
+
+The Android app now includes an explicit local exporter, `ApprovedTrainingDatasetExporter`, which reads admitted encrypted samples and writes a training-ready package under the app-private `noBackupFilesDir`. The caller must pass a new destination directory inside that private root. The exporter:
+
+- Authenticates/decrypts the image, mask, and manifest with the app media store.
+- Verifies the decrypted frame SHA-256 against the sample identity and validates image/mask dimensions and class IDs.
+- Converts the source frame to PNG and writes masks as PNG grayscale color type 0 (8-bit), preserving values 0, 1, and 2 exactly.
+- Requires at least three distinct stable pseudonymous patient-group tokens and assigns whole patients deterministically across train/val/test.
+- Produces `manifest.csv` with `split,patient_id,image_path,mask_path` and `mask-review.csv` with every decision initially `unreviewed`.
+
+The export is plaintext, but initially stays under app-private storage. The Android dashboard provides a second, explicit Storage Access Framework action that lets the user choose a destination and writes the package into a ZIP archive. It is not automatically uploaded or shared. Only transfer to an approved, access-controlled workstation or institutional destination. Delete the plaintext app-private export and any temporary copies after controlled transfer/use. Do not copy direct identifiers into patient-group tokens.
+
+Before training, manually review every exported image/mask pair with the desktop review tool. Only accepted decisions are eligible for training. A valid PNG/CSV package or a passing structural validator does not establish that the annotations are anatomically correct or clinically valid.
+
+## Dataset format
+
+Create a CSV manifest with these columns:
+
+`split,patient_id,image_path,mask_path`
+
+Each row is one image/mask pair. Image and mask paths must be relative to the manifest directory and must resolve inside that dataset directory; absolute paths and paths escaping the dataset folder are rejected. Each mask must be a single-channel PNG with pixel values:
+- 0 = background
+- 1 = vessel lumen
+- 2 = lesion-region proposal
+
+Images can be PNG/JPEG. Masks must be created or checked by appropriately qualified annotators. A lesion-region mask is a research annotation, not ground truth stenosis severity.
+
+**Split by patient, never by frame.** All frames from one patient must belong to exactly one of train, val, or test. The script rejects patient leakage between splits. Keep the test split untouched until model selection is complete.
+
+Start with a small, quality-reviewed pilot set to verify the annotation format and pipeline. For a useful model, collect diverse cases, views, acquisition settings, normal anatomy, overlapping vessels, branches, motion, and difficult/ambiguous frames. Have a qualified clinician review labels and disagreements.
+
+## Local mask annotation and dataset checks
+
+The optional desktop annotator uses Tkinter and Pillow. It reads image files from a local folder and saves grayscale PNG masks locally; it does not upload data.
+
+```bash
+python training/annotate_masks.py --images /secure/data/frames --masks /secure/data/masks
+```
+
+Annotate each frame with the keyboard shortcuts shown in the window: 1 = background/erase, 2 = vessel lumen, 3 = lesion-region proposal. Save each mask before moving on. Use only de-identified, authorized frames and have labels reviewed by a qualified clinician.
+
+Build the CSV manifest using paths relative to the manifest directory (for example, `frames/frame_001.png` and `masks/frame_001.png`). Keep both folders under the same dataset directory as the CSV. The validator rejects absolute paths and any path that resolves outside that directory. Then run the structural validator before training:
+
+```bash
+python training/validate_dataset.py --manifest /secure/data/coronary_manifest.csv --report /secure/data/dataset-validation.json
+```
+
+The validator checks file readability, image/mask dimensions, grayscale mask format, allowed label values, duplicate paths, non-empty splits, and patient-level split leakage. It warns when a mask has no lumen or lesion pixels. A passing report verifies file structure only; it does not establish that the annotations are anatomically correct.
+
+
+### Side-by-side annotation review
+
+After annotating and before training, review each image beside its mask. The reviewer lets you toggle the overlay and show/hide lumen and lesion labels independently. Mark each pair as accepted or needing rework; decisions are saved locally in a CSV and can be resumed later.
+
+```bash
+python training/review_masks.py \
+  --manifest /secure/data/coronary_manifest.csv \
+  --review-log /secure/data/mask-review.csv
+```
+
+Keyboard shortcuts: A = accept, R = needs rework, U = clear decision, Left/Right = navigate, O = toggle overlay, 1 = toggle lumen, 2 = toggle lesion, Ctrl+S = save review log. This is a visual quality-control aid, not proof of clinical annotation correctness. Have a qualified clinician review the final labels.
+
+
+## Synthetic software smoke test (no real patient data)
+
+Before using any real dataset, you can test the file-generation and structural-validation path with artificial geometric drawings. These are **not angiograms**, are not anatomically representative, and must never be used to train a model or claim performance.
+
+```bash
+python training/smoke_test_data_pipeline.py
+```
+
+The smoke test creates a temporary dataset, validates 12 image/mask pairs, checks patient-level split separation, and verifies the review-log structure. It does not require TensorFlow. The temporary dataset is removed when the test finishes. It does not test the desktop GUI, neural-network training, TFLite conversion, or clinical validity.
+
+To create a persistent demo folder for manually opening the reviewer, run:
+
+```bash
+python training/make_synthetic_demo.py --output-dir /secure/coronary-synthetic-demo
+python training/review_masks.py --manifest /secure/coronary-synthetic-demo/coronary_manifest.csv
+```
+
+Do not pass this synthetic demo manifest to the training command.
+
+## Train and export
+
+Python 3.10/3.11 is recommended. On a machine with a supported TensorFlow build:
+
+```bash
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# Linux/macOS: source .venv/bin/activate
+pip install -r training/requirements.txt
+
+python training/train_coronary_unet.py \
+  --manifest /secure/data/coronary_manifest.csv \
+  --review-log /secure/data/mask-review.csv \
+  --output-dir /secure/model-output/coronary-v0 \
+  --epochs 60 \
+  --batch-size 4
+```
+
+The training command requires the review CSV produced by `review_masks.py`. Every manifest image must have a matching image/mask entry marked `accepted`; missing, rejected, unreviewed, mismatched, or out-of-dataset paths block training. The script saves the best validation checkpoint, exports `coronary_unet.tflite`, computes its SHA-256, and writes a package `manifest.json` with explicit class roles. Copy the complete package into the app's local model import flow only after reviewing the artifact and its metadata.
+
+For a GPU, install the TensorFlow build appropriate for that machine. CPU training works but may be slow. The first run is not a promise of useful accuracy; inspect training curves and patient-level test metrics.
+
+## Evaluation gate before any wider use
+
+1. Confirm patient-level split integrity and label quality.
+2. Report per-class Dice/IoU and confusion matrices on the untouched test patients.
+3. Inspect overlays for every test case, including failure cases and poor-quality frames.
+4. Evaluate across acquisition sites, views, C-arm angles, and image quality.
+5. Check calibration and abstention behaviour; low confidence must not become a confident answer.
+6. Have independent qualified clinicians review results.
+7. Do not claim clinical validity without a prospective, appropriately designed validation study and applicable regulatory review.
+
+The Android app's semantic roles are explicit: `background`, `vessel_lumen`, `lesion_region`. Pixel spacing or a phone-camera image alone does not establish millimetre calibration. Millimetre measurements require an independently verified, same-plane calibration.

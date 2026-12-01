@@ -23,6 +23,47 @@ data class SpatialSegmentationMask(
         require(x in 0 until width && y in 0 until height)
         return classIndexByPixel[y * width + x]
     }
+
+    /**
+     * Reprojects the model mask onto original source-frame pixel coordinates using the
+     * exact letterbox transform retained during preprocessing. Padding is never treated
+     * as anatomy. Returns null if geometry is absent, inconsistent, or too large.
+     */
+    fun projectToSourceFrame(): SpatialSegmentationMask? {
+        val transform = provenance.preprocessingTransform
+        if (transform == null) {
+            return if (width == provenance.originalWidth &&
+                height == provenance.originalHeight
+            ) this else null
+        }
+        if (transform.sourceWidth != provenance.originalWidth ||
+            transform.sourceHeight != provenance.originalHeight
+        ) return null
+        val pixelCount = transform.sourceWidth.toLong() * transform.sourceHeight.toLong()
+        if (pixelCount > MAX_SOURCE_FRAME_PIXELS) return null
+
+        val projected = IntArray(pixelCount.toInt())
+        for (sourceY in 0 until transform.sourceHeight) {
+            for (sourceX in 0 until transform.sourceWidth) {
+                val outputPixel = transform.sourceToOutputPixel(
+                    sourceX, sourceY, width, height
+                ) ?: return null
+                projected[sourceY * transform.sourceWidth + sourceX] =
+                    classAt(outputPixel.first, outputPixel.second)
+            }
+        }
+        return SpatialSegmentationMask(
+            width = transform.sourceWidth,
+            height = transform.sourceHeight,
+            classCount = classCount,
+            classIndexByPixel = projected,
+            provenance = provenance.copy(preprocessingTransform = null)
+        )
+    }
+
+    companion object {
+        const val MAX_SOURCE_FRAME_PIXELS = 4_194_304L
+    }
 }
 
 sealed class SegmentationDecodeResult {

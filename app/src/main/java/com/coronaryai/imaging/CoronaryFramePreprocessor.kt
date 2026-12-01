@@ -22,6 +22,12 @@ object CoronaryFramePreprocessor {
     ): ModelTensor {
         require(!source.isRecycled) { "Source frame has been recycled" }
         require(source.width > 0 && source.height > 0)
+        require(
+            provenance.originalWidth == source.width &&
+                provenance.originalHeight == source.height
+        ) {
+            "Frame provenance dimensions must match the bitmap coordinate system"
+        }
         require(targetWidth in 16..MAX_SIDE && targetHeight in 16..MAX_SIDE)
         val pixelCount = targetWidth.toLong() * targetHeight
         require(pixelCount <= MAX_PIXELS) { "Requested model input is too large" }
@@ -55,7 +61,22 @@ object CoronaryFramePreprocessor {
                 rgb[output++] = ((pixel ushr 8) and 0xFF) / 255f
                 rgb[output++] = (pixel and 0xFF) / 255f
             }
-            return ModelTensor(targetWidth, targetHeight, rgb, provenance)
+            val transform = FrameCoordinateTransform(
+                sourceWidth = source.width,
+                sourceHeight = source.height,
+                modelInputWidth = targetWidth,
+                modelInputHeight = targetHeight,
+                scaledContentWidth = scaledWidth,
+                scaledContentHeight = scaledHeight,
+                paddingLeft = left,
+                paddingTop = top
+            )
+            return ModelTensor(
+                targetWidth,
+                targetHeight,
+                rgb,
+                provenance.copy(preprocessingTransform = transform)
+            )
         } finally {
             canvasBitmap.recycle()
         }
