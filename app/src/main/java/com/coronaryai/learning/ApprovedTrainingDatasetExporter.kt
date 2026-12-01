@@ -155,8 +155,10 @@ class ApprovedTrainingDatasetExporter(context: Context) {
             throw ExportRejected("invalid_sample_directory_name")
         }
         val manifestFile = File(temp, "${directory.name}.manifest")
+        val auditFile = File(temp, "${directory.name}.audit")
         try {
             EncryptedMediaStore.decryptToFile(File(directory, "manifest.caim"), manifestFile)
+            EncryptedMediaStore.decryptToFile(File(directory, "audit.caim"), auditFile)
             val manifest = JSONObject(manifestFile.readText(Charsets.UTF_8))
             val id = manifest.getString("sampleId")
             val digest = manifest.getString("frameSha256")
@@ -173,9 +175,16 @@ class ApprovedTrainingDatasetExporter(context: Context) {
             if (reviewStatus != "ACCEPTED" && reviewStatus != "EDITED") {
                 throw ExportRejected("sample_review_not_accepted")
             }
-            if (manifest.getString("reviewerId").isBlank()) {
+            val reviewerId = manifest.getString("reviewerId")
+            if (reviewerId.isBlank()) {
                 throw ExportRejected("sample_reviewer_provenance_missing")
             }
+            val audit = JSONObject(auditFile.readText(Charsets.UTF_8))
+            if (audit.getString("event") != "approved_sample_admitted" ||
+                audit.getString("sampleId") != id ||
+                audit.getString("reviewStatus") != reviewStatus ||
+                audit.getString("reviewerId") != reviewerId
+            ) throw ExportRejected("sample_audit_provenance_mismatch")
             if (manifest.getString("task") != "VESSEL_SEGMENTATION" ||
                 !manifest.getBoolean("researchOnly") ||
                 !manifest.getBoolean("deidentifiedAttested") ||
@@ -187,6 +196,7 @@ class ApprovedTrainingDatasetExporter(context: Context) {
             return Sample(id, patient, directory, width, height)
         } finally {
             manifestFile.delete()
+            auditFile.delete()
         }
     }
 
