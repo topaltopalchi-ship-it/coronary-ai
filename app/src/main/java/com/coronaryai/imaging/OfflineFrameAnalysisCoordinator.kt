@@ -12,7 +12,8 @@ import android.graphics.Bitmap
 class OfflineFrameAnalysisCoordinator(
     private val pipeline: OfflineSegmentationPipeline,
     private val inputWidth: Int,
-    private val inputHeight: Int
+    private val inputHeight: Int,
+    private val segmentationSpec: CoronarySegmentationSpec? = null
 ) : AutoCloseable {
     init {
         require(inputWidth in 16..CoronaryFramePreprocessor.MAX_SIDE)
@@ -31,7 +32,11 @@ class OfflineFrameAnalysisCoordinator(
             targetHeight = inputHeight,
             provenance = provenance
         )
-        return pipeline.analyze(tensor)
+        return if (segmentationSpec != null) {
+            pipeline.analyze(tensor, segmentationSpec)
+        } else {
+            pipeline.analyze(tensor)
+        }
     }
 
     override fun close() = pipeline.close()
