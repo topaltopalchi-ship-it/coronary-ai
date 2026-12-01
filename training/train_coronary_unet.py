@@ -46,10 +46,17 @@ def load_manifest(path: Path):
                 raise ValueError(f"Invalid split/patient_id at CSV line {line}")
             if not image.is_file() or not mask.is_file():
                 raise FileNotFoundError(f"Missing image or mask at CSV line {line}")
-            with Image.open(mask) as im:
-                if im.mode != "L":
+            with Image.open(image) as image_im, Image.open(mask) as mask_im:
+                if image_im.width < 1 or image_im.height < 1:
+                    raise ValueError(f"Image has invalid dimensions: {image}")
+                if image_im.size != mask_im.size:
+                    raise ValueError(
+                        f"Image/mask dimensions differ at CSV line {line}: "
+                        f"{image_im.size} vs {mask_im.size}"
+                    )
+                if mask_im.mode != "L":
                     raise ValueError(f"Mask must be single-channel grayscale: {mask}")
-                values = set(np.unique(np.asarray(im)).tolist())
+                values = set(np.unique(np.asarray(mask_im)).tolist())
                 if not values.issubset({0, 1, 2}):
                     raise ValueError(f"Mask labels must be 0,1,2 only: {mask}; got {values}")
             records.append({
