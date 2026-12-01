@@ -55,7 +55,22 @@ object CoronaryFramePreprocessor {
                 rgb[output++] = ((pixel ushr 8) and 0xFF) / 255f
                 rgb[output++] = (pixel and 0xFF) / 255f
             }
-            return ModelTensor(targetWidth, targetHeight, rgb, provenance)
+            val transform = FrameCoordinateTransform(
+                sourceWidth = source.width,
+                sourceHeight = source.height,
+                modelInputWidth = targetWidth,
+                modelInputHeight = targetHeight,
+                scaledContentWidth = scaledWidth,
+                scaledContentHeight = scaledHeight,
+                paddingLeft = left,
+                paddingTop = top
+            )
+            return ModelTensor(
+                targetWidth,
+                targetHeight,
+                rgb,
+                provenance.copy(preprocessingTransform = transform)
+            )
         } finally {
             canvasBitmap.recycle()
         }
