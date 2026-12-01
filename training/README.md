@@ -12,6 +12,15 @@ The repository currently has no validated coronary training set and no trained c
 
 Use only images for which you have documented authorization for research/training. Remove patient identifiers and metadata before training. Do not upload identifiable DICOMs, screenshots, or videos to public repositories, cloud notebooks, or online AI services. Keep the dataset on an access-controlled local workstation. Follow the hospital's approvals, data governance, and applicable law.
 
+## Android approved-sample admission (research only)
+
+The Android learning module contains an admission gate for a single de-identified image frame and a clinician-reviewed polygon annotation. It verifies the source SHA-256 and image dimensions, requires an accepted/edited qualified-clinician review and research authorization, rasterizes the polygon into a raw UINT8 mask (0 background, 1 vessel lumen, 2 lesion-region proposal), and stores the frame, mask, manifest, and audit record using the app's Android-Keystore-backed encrypted media format.
+
+Each admission requires a stable pseudonymous `patientGroupToken` (16–64 characters using letters, digits, underscore, or hyphen). The same token must be used for every frame from the same patient so a future export can keep all frames from one patient in a single split. Never use a name, medical-record number, date of birth, or other direct identifier as this token. Generate it through an institution-approved pseudonymization process and keep any mapping separately under institutional controls.
+
+The current Android store is **not yet a dataset exporter**: it stores the mask as encrypted raw UINT8 bytes, not PNG, and does not yet produce the CSV manifest required by the Python trainer. A reviewed local export/decryption workflow remains to be implemented. The store also cannot detect identifiers burned into image pixels; de-identification must be performed and verified before admission.
+
+
 ## Dataset format
 
 Create a CSV manifest with these columns:
