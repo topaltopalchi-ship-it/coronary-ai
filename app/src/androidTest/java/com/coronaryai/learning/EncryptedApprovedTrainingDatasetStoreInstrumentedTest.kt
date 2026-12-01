@@ -3,11 +3,13 @@ package com.coronaryai.learning
 import androidx.test.core.app.ApplicationProvider
 import android.graphics.Bitmap
 import android.content.Context
+import com.coronaryai.media.EncryptedMediaStore
 import java.io.File
 import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 
 class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
@@ -75,6 +77,8 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
         val frame = createFrame(context, "dataset-admission-frame.png")
         val frameDigest = digest(frame)
         val root = File(context.noBackupFilesDir, "coronary_training_dataset")
+        val rawMask = File(context.cacheDir, "dataset-admission-mask.raw")
+        val manifestPlain = File(context.cacheDir, "dataset-admission-manifest.json")
         try {
             val store = EncryptedApprovedTrainingDatasetStore(context)
             val result = store.admit(frame, review(frameDigest), frameDigest, 64, 48, "patient-group-token-0001")
@@ -85,11 +89,21 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
             assertTrue(File(sample, "mask.u8.caim").isFile)
             assertTrue(File(sample, "manifest.caim").isFile)
             assertTrue(File(sample, "audit.caim").isFile)
+            EncryptedMediaStore.decryptToFile(File(sample, "mask.u8.caim"), rawMask)
+            assertEquals(64 * 48, rawMask.length().toInt())
+            assertTrue(rawMask.readBytes().any { it.toInt() == 1 })
+            EncryptedMediaStore.decryptToFile(File(sample, "manifest.caim"), manifestPlain)
+            assertEquals(
+                "patient-group-token-0001",
+                JSONObject(manifestPlain.readText()).getString("patientGroupToken")
+            )
             assertFalse(File(sample, "manifest.json.tmp").exists())
             assertFalse(File(sample, "audit.json.tmp").exists())
             assertFalse(File(sample, "manifest.caim").readBytes().toString(Charsets.UTF_8).contains("reviewer-internal-id"))
 
-            val duplicate = store.admit(frame, review(frameDigest), frameDigest, 64, 48)
+            val duplicate = store.admit(
+                frame, review(frameDigest), frameDigest, 64, 48, "patient-group-token-0001"
+            )
             assertTrue(duplicate is EncryptedApprovedTrainingDatasetStore.Result.Rejected)
             assertEquals(
                 listOf("duplicate_frame"),
@@ -97,6 +111,8 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
             )
         } finally {
             frame.delete()
+            rawMask.delete()
+            manifestPlain.delete()
             File(root, frameDigest).deleteRecursively()
         }
     }
