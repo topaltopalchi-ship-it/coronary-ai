@@ -62,23 +62,12 @@ class OfflineSegmentationPipeline(
         if (inference.status != LocalInferenceStatus.OUTPUT_AVAILABLE) {
             return OfflineSegmentationAnalysis(inference, null)
         }
-        if (inference.modelId != spec.modelId || inference.modelVersion != spec.modelVersion) {
+        val incompatibility = spec.incompatibilityReason(
+            inference.modelId, inference.modelVersion, inference.outputShape
+        )
+        if (incompatibility != null) {
             return OfflineSegmentationAnalysis(
-                inference,
-                SegmentationDecodeResult.Rejected(
-                    "Segmentation specification does not match the loaded model identity/version"
-                )
-            )
-        }
-        if (inference.outputShape.size != 4 ||
-            inference.outputShape[0] != 1 ||
-            inference.outputShape[3] != spec.classCount
-        ) {
-            return OfflineSegmentationAnalysis(
-                inference,
-                SegmentationDecodeResult.Rejected(
-                    "Segmentation specification class count does not match model output"
-                )
+                inference, SegmentationDecodeResult.Rejected(incompatibility)
             )
         }
 
