@@ -135,12 +135,25 @@ def make_dataset(records, size, batch_size, training, seed=42):
         image_bytes = tf.io.read_file(image_path)
         image = tf.io.decode_image(image_bytes, channels=3, expand_animations=False)
         image.set_shape([None, None, 3])
-        image = tf.image.resize(tf.cast(image, tf.float32) / 255.0, [size, size])
+        # Match the Android preprocessor: preserve aspect ratio and center-pad
+        # with black pixels instead of stretching coronary anatomy to a square.
+        image = tf.image.resize_with_pad(
+            tf.cast(image, tf.float32) / 255.0,
+            size,
+            size,
+            method=tf.image.ResizeMethod.BILINEAR,
+            antialias=True,
+        )
 
         mask_bytes = tf.io.read_file(mask_path)
         mask = tf.io.decode_png(mask_bytes, channels=1, dtype=tf.uint8)
-        mask = tf.image.resize(tf.cast(mask, tf.float32), [size, size],
-                               method=tf.image.ResizeMethod.NEAREST_NEIGHBOR)
+        # Keep label IDs exact; nearest-neighbor interpolation only.
+        mask = tf.image.resize_with_pad(
+            tf.cast(mask, tf.float32),
+            size,
+            size,
+            method=tf.image.ResizeMethod.NEAREST_NEIGHBOR,
+        )
         mask = tf.cast(mask, tf.int32)
         tf.debugging.assert_greater_equal(mask, 0)
         tf.debugging.assert_less_equal(mask, 2)
