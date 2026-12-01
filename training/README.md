@@ -18,7 +18,7 @@ The Android learning module contains an admission gate for a single de-identifie
 
 Each admission requires a stable pseudonymous `patientGroupToken` (16–64 characters using letters, digits, underscore, or hyphen). The same token must be used for every frame from the same patient so a future export can keep all frames from one patient in a single split. Never use a name, medical-record number, date of birth, or other direct identifier as this token. Generate it through an institution-approved pseudonymization process and keep any mapping separately under institutional controls.
 
-The current Android store is **not yet a dataset exporter**: it stores the mask as encrypted raw UINT8 bytes, not PNG, and does not yet produce the CSV manifest required by the Python trainer. A reviewed local export/decryption workflow remains to be implemented. The store also cannot detect identifiers burned into image pixels; de-identification must be performed and verified before admission.
+The Android app now has a separate explicit local export workflow described below. The encrypted admission store itself still stores the mask as raw UINT8 bytes; the exporter converts it to grayscale PNG and creates the CSV manifest. The store cannot detect identifiers burned into image pixels; de-identification must be performed and verified before admission.
 
 
 ## Android encrypted-store export
