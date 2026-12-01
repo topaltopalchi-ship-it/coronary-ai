@@ -23,7 +23,9 @@ import java.io.File
  * into the research runtime; loading does not run inference or enable clinical interpretation.
  */
 @Composable
-fun LocalModelPackageInstallPanel(onRuntimeLoaded: (LocalModelRuntime, LocalModelDescriptor) -> Unit = { _, _ -> }) {
+fun LocalModelPackageInstallPanel(
+    onRuntimeLoaded: (LocalModelRuntime, LocalModelDescriptor, CoronarySegmentationSpec) -> Unit = { _, _, _ -> }
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val runtime = remember { LocalModelRuntime(TensorFlowLiteLocalEngine(numThreads = 2)) }
@@ -54,8 +56,13 @@ fun LocalModelPackageInstallPanel(onRuntimeLoaded: (LocalModelRuntime, LocalMode
                 }
                 when (loadResult) {
                     is ModelVerificationResult.Verified -> {
-                        latestOnRuntimeLoaded(runtime, loadResult.model.descriptor)
-                        runtimeStatus = "مدل ${loadResult.model.descriptor.modelId} به‌صورت خودکار در موتور پژوهشی بارگذاری شد؛ تفسیر تشخیصی فعال نیست."
+                        val semantic = LocalModelPackageRepository.readSegmentationSpec(installed.file.parentFile!!)
+                        if (semantic is CoronarySegmentationSpecResult.Accepted) {
+                            latestOnRuntimeLoaded(runtime, loadResult.model.descriptor, semantic.spec)
+                            runtimeStatus = "مدل و نقشه کلاس‌های نسخه‌دار بارگذاری شدند؛ تحلیل فقط پژوهشی است."
+                        } else {
+                            runtimeStatus = "مدل بارگذاری شد، اما نقشه معنایی معتبر ندارد؛ تحلیل عروقی غیرفعال است."
+                        }
                     }
                     is ModelVerificationResult.Rejected -> {
                         runtimeStatus = "بارگذاری خودکار رد شد: ${loadResult.reason}"
@@ -100,8 +107,13 @@ fun LocalModelPackageInstallPanel(onRuntimeLoaded: (LocalModelRuntime, LocalMode
                             }
                             when (loadResult) {
                                 is ModelVerificationResult.Verified -> {
-                                    latestOnRuntimeLoaded(runtime, loadResult.model.descriptor)
-                                    runtimeStatus = "مدل ${loadResult.model.descriptor.modelId} نسخه ${loadResult.model.descriptor.version} خودکار بارگذاری شد؛ موتور برای تحلیل فنی پژوهشی آماده است، اما خروجی تشخیصی فعال نیست."
+                                    val semantic = LocalModelPackageRepository.readSegmentationSpec(installed.file.parentFile!!)
+                                    if (semantic is CoronarySegmentationSpecResult.Accepted) {
+                                        latestOnRuntimeLoaded(runtime, loadResult.model.descriptor, semantic.spec)
+                                        runtimeStatus = "مدل و نقشه کلاس‌های نسخه‌دار بارگذاری شدند؛ تحلیل فقط پژوهشی است."
+                                    } else {
+                                        runtimeStatus = "مدل نصب و بارگذاری شد، اما نقشه معنایی معتبر ندارد؛ تحلیل عروقی غیرفعال است."
+                                    }
                                 }
                                 is ModelVerificationResult.Rejected -> {
                                     runtimeStatus = "بسته نصب شد اما بارگذاری رد شد: ${loadResult.reason}"
