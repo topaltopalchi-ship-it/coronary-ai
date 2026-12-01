@@ -67,6 +67,9 @@ data class TeacherPrediction(
         if (regions.isEmpty()) errors += "empty_prediction_regions"
         regions.forEachIndexed { index, region ->
             if (region.label.isBlank()) errors += "region_${index}_missing_label"
+            if (task == CoronaryTeacherTask.VESSEL_SEGMENTATION &&
+                region.label !in setOf("VESSEL_LUMEN", "LESION_REGION")
+            ) errors += "region_${index}_unknown_segmentation_label"
             val minimumPoints = if (region.geometry == TeacherRegionGeometry.POLYGON) 3 else 2
             if (region.points.size < minimumPoints) errors += "region_${index}_insufficient_points"
             if (task == CoronaryTeacherTask.VESSEL_SEGMENTATION &&
