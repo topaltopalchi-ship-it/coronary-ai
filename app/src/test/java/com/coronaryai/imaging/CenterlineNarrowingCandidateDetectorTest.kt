@@ -78,4 +78,54 @@ class CenterlineNarrowingCandidateDetectorTest {
         val result = CenterlineNarrowingCandidateDetector.detect(broken, calibration)
         assertTrue(result is NarrowingCandidateDetectionResult.Rejected)
     }
+
+    @Test fun returnsNoCandidatesForUniformSyntheticVessel() {
+        val uniform = samples().map { sample ->
+            sample.copy(
+                edgePair = sample.edgePair.copy(
+                    firstYPixel = 12.0,
+                    secondYPixel = 20.0
+                )
+            )
+        }
+        val result = CenterlineNarrowingCandidateDetector.detect(
+            uniform,
+            calibration,
+            CenterlineNarrowingCandidateDetector.Config(
+                referenceWindowPoints = 2,
+                referenceGapPoints = 2,
+                minimumConsecutiveCandidatePoints = 2
+            )
+        )
+        assertTrue(result is NarrowingCandidateDetectionResult.Candidates)
+        assertTrue((result as NarrowingCandidateDetectionResult.Candidates).items.isEmpty())
+    }
+
+    @Test fun maskEntryPointRejectsUnapprovedCalibration() {
+        val classes = IntArray(40 * 32)
+        for (y in 12..18) for (x in 4..35) classes[y * 40 + x] = 1
+        val mask = SpatialSegmentationMask(
+            width = 40,
+            height = 32,
+            classCount = 2,
+            classIndexByPixel = classes,
+            provenance = FrameProvenance(
+                sourceId = "narrowing-frame",
+                frameIndex = 0,
+                timestampMillis = 0,
+                sourceKind = "TEST",
+                originalWidth = 40,
+                originalHeight = 32,
+                rotationDegrees = 0
+            )
+        )
+        val skeleton = BinaryMaskSkeletonizer.extract(mask, 1) as SkeletonizationResult.Extracted
+        val result = CenterlineNarrowingCandidateDetector.detectFromMask(
+            mask,
+            skeleton.graph,
+            calibration.copy(review = MetricCalibrationReview.PENDING)
+        )
+        assertTrue(result is NarrowingCandidateDetectionResult.Rejected)
+    }
+
 }
