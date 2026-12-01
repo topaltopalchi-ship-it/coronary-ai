@@ -21,6 +21,19 @@ class LocalModelPackageManifestReaderTest {
         assertEquals(listOf("background", "vessel"), parsed.outputLabels)
     }
 
+    @Test fun parsesExplicitSemanticRoles() {
+        val withRoles = valid.dropLast(1) +
+            ",\"outputClassRoles\":[\"background\",\"vessel_lumen\"]}"
+        val parsed = LocalModelPackageManifestReader.parse(withRoles.toByteArray())
+        assertEquals(listOf("background", "vessel_lumen"), parsed.outputClassRoles)
+        assertTrue(parsed.toCoronarySegmentationSpec() is CoronarySegmentationSpecResult.Accepted)
+    }
+
+    @Test fun legacyManifestDoesNotInventSemanticClassRoles() {
+        val parsed = LocalModelPackageManifestReader.parse(valid.toByteArray())
+        assertTrue(parsed.toCoronarySegmentationSpec() is CoronarySegmentationSpecResult.Rejected)
+    }
+
     @Test fun rejectsUnknownFieldsAndWrongTypes() {
         val unknown = valid.dropLast(1) + ",\"unexpected\":true}"
         assertThrows(IllegalArgumentException::class.java) {
