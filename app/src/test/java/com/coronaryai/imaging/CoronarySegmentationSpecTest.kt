@@ -13,6 +13,33 @@ class CoronarySegmentationSpecTest {
     )
 
     @Test
+    fun acceptsOnlyExactModelIdentityVersionAndSpatialOutputContract() {
+        val spec = (CoronarySegmentationSpec.create(
+            "coronary-research", "0.1.0", 3, validBindings
+        ) as CoronarySegmentationSpecResult.Accepted).spec
+
+        assertEquals(
+            null,
+            spec.incompatibilityReason("coronary-research", "0.1.0", listOf(1, 64, 64, 3))
+        )
+        assertTrue(
+            spec.incompatibilityReason("other-model", "0.1.0", listOf(1, 64, 64, 3)) != null
+        )
+        assertTrue(
+            spec.incompatibilityReason("coronary-research", "0.2.0", listOf(1, 64, 64, 3)) != null
+        )
+        assertTrue(
+            spec.incompatibilityReason("coronary-research", "0.1.0", listOf(1, 64, 64, 4)) != null
+        )
+        assertTrue(
+            spec.incompatibilityReason("coronary-research", "0.1.0", listOf(1, 64, 0, 3)) != null
+        )
+        assertTrue(
+            spec.incompatibilityReason("coronary-research", "0.1.0", listOf(2, 64, 64, 3)) != null
+        )
+    }
+
+    @Test
     fun acceptsExplicitVersionedClassMapping() {
         val result = CoronarySegmentationSpec.create("coronary-research", "0.1.0", 3, validBindings)
         assertTrue(result is CoronarySegmentationSpecResult.Accepted)
