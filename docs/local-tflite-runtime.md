@@ -7,6 +7,9 @@ This document describes the on-device TensorFlow Lite interpreter boundary and i
 - Accepted input: one FLOAT32 NHWC RGB tensor with shape [1,height,width,3], normalized to [0,1].
 - Accepted output: one FLOAT32 tensor whose complete shape must exactly match the installed model descriptor. This supports both small output vectors and spatial segmentation tensors such as [1,height,width,classes].
 - Output values remain raw FLOAT32 values. Their meaning (logits, probabilities, or another representation) must be declared and handled by a model-specific post-processor.
+- The frame preprocessor records the exact source-to-model letterbox geometry (scaled content size and padding) in frame provenance.
+- Spatial masks can be reprojected to the original source-frame pixel grid using that recorded transform. If transform metadata is absent or inconsistent, source-frame projection is rejected rather than guessing coordinates.
+- Millimetre measurements still require a separately approved calibration tied to the same source frame and imaging plane; reprojection only restores pixel coordinates.
 - The coronary segmentation adapter additionally requires an explicit, version-bound class-role mapping before it interprets a channel as vessel lumen.
 
 Runtime results always carry researchOnly=true and clinicalInterpretationAllowed=false.
