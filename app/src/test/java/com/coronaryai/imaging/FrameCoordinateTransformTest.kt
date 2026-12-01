@@ -65,6 +65,43 @@ class FrameCoordinateTransformTest {
     }
 
     @Test
+    fun reprojectsLowerResolutionMaskWithoutSamplingLetterboxRowOnTie() {
+        val transform = FrameCoordinateTransform(
+            sourceWidth = 4,
+            sourceHeight = 3,
+            modelInputWidth = 8,
+            modelInputHeight = 8,
+            scaledContentWidth = 8,
+            scaledContentHeight = 6,
+            paddingLeft = 0,
+            paddingTop = 1
+        )
+        val provenance = FrameProvenance(
+            sourceId = "synthetic-downsample",
+            frameIndex = 1,
+            timestampMillis = null,
+            sourceKind = "LOCAL_TEST",
+            originalWidth = 4,
+            originalHeight = 3,
+            rotationDegrees = 0,
+            preprocessingTransform = transform
+        )
+        // For a 4x4 output, the final row represents the lower letterbox edge.
+        val classes = IntArray(16)
+        for (y in 0..2) for (x in 0..3) classes[y * 4 + x] = 1
+        val projected = SpatialSegmentationMask(
+            width = 4,
+            height = 4,
+            classCount = 2,
+            classIndexByPixel = classes,
+            provenance = provenance
+        ).projectToSourceFrame()
+
+        assertNotNull(projected)
+        assertArrayEquals(IntArray(12) { 1 }, projected!!.classIndexByPixel)
+    }
+
+    @Test
     fun refusesToAssumeSourceGeometryWhenTransformIsMissing() {
         val mask = SpatialSegmentationMask(
             width = 8,
