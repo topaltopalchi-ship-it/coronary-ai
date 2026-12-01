@@ -348,7 +348,8 @@ private fun CoronaryAiApp() {
                 Text("ورود تصاویر", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ElevatedCard(
-                        modifier = Modifier.weight(1f).height(112.dp).clickable { activeDashboardSection = "camera" },
+                        onClick = { activeDashboardSection = "camera" },
+                        modifier = Modifier.weight(1f).height(112.dp),
                         colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF173D59))
                     ) {
                         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -358,7 +359,8 @@ private fun CoronaryAiApp() {
                         }
                     }
                     ElevatedCard(
-                        modifier = Modifier.weight(1f).height(112.dp).clickable { activeDashboardSection = "import" },
+                        onClick = { activeDashboardSection = "import" },
+                        modifier = Modifier.weight(1f).height(112.dp),
                         colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF24405B))
                     ) {
                         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -370,7 +372,8 @@ private fun CoronaryAiApp() {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ElevatedCard(
-                        modifier = Modifier.weight(1f).height(112.dp).clickable { activeDashboardSection = "import" },
+                        onClick = { activeDashboardSection = "import" },
+                        modifier = Modifier.weight(1f).height(112.dp),
                         colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF28405A))
                     ) {
                         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -382,7 +385,8 @@ private fun CoronaryAiApp() {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ElevatedCard(
-                        modifier = Modifier.weight(1f).height(112.dp).clickable { activeDashboardSection = "training" },
+                        onClick = { activeDashboardSection = "training" },
+                        modifier = Modifier.weight(1f).height(112.dp),
                         colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF174B62))
                     ) {
                         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
