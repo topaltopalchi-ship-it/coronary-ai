@@ -41,7 +41,12 @@ class OfflineSegmentationPipelineTest {
             assertTrue(pipeline.loadModel(descriptor) is ModelVerificationResult.Verified)
             val input = ModelTensor(
                 16, 16, FloatArray(16 * 16 * 3) { 0.25f },
-                FrameProvenance("synthetic", 3, 600, "LOCAL_TEST", 640, 480, 0)
+                FrameProvenance(
+                    "synthetic", 3, 600, "LOCAL_TEST", 2, 2, 0,
+                    preprocessingTransform = FrameCoordinateTransform(
+                        2, 2, 16, 16, 16, 16, 0, 0
+                    )
+                )
             )
             val validSpec = CoronarySegmentationSpec.create(
                 "synthetic-mask", "test-only", 3,
@@ -58,6 +63,8 @@ class OfflineSegmentationPipelineTest {
                 1,
                 (accepted.segmentation as SegmentationDecodeResult.Decoded).mask.classAt(0, 0)
             )
+            assertNotNull(accepted.sourceFrameMask)
+            assertEquals(2, accepted.sourceFrameMask!!.width)
             assertNotNull(accepted.skeletonization)
             assertTrue(accepted.researchOnly)
             assertFalse(accepted.clinicalInterpretationAllowed)
@@ -68,6 +75,7 @@ class OfflineSegmentationPipelineTest {
             ) as CoronarySegmentationSpecResult.Accepted
             val rejected = pipeline.analyze(input, wrongVersion.spec)
             assertTrue(rejected.segmentation is SegmentationDecodeResult.Rejected)
+            assertNull(rejected.sourceFrameMask)
             assertNull(rejected.skeletonization)
             pipeline.close()
         } finally {
@@ -96,7 +104,12 @@ class OfflineSegmentationPipelineTest {
             )
             val input = ModelTensor(
                 16, 16, FloatArray(16 * 16 * 3) { 0.25f },
-                FrameProvenance("synthetic", 4, 800, "LOCAL_TEST", 640, 480, 0)
+                FrameProvenance(
+                    "synthetic", 4, 800, "LOCAL_TEST", 2, 2, 0,
+                    preprocessingTransform = FrameCoordinateTransform(
+                        2, 2, 16, 16, 16, 16, 0, 0
+                    )
+                )
             )
             val wrongClassCount = CoronarySegmentationSpec.create(
                 "synthetic-mask", "test-only", 4,
@@ -140,13 +153,20 @@ class OfflineSegmentationPipelineTest {
                 16,
                 16,
                 FloatArray(16 * 16 * 3) { 0.25f },
-                FrameProvenance("synthetic", 3, 600, "LOCAL_TEST", 640, 480, 0)
+                FrameProvenance(
+                    "synthetic", 3, 600, "LOCAL_TEST", 2, 2, 0,
+                    preprocessingTransform = FrameCoordinateTransform(
+                        2, 2, 16, 16, 16, 16, 0, 0
+                    )
+                )
             )
             val output = pipeline.analyze(input)
             assertEquals(LocalInferenceStatus.OUTPUT_AVAILABLE, output.inference.status)
             assertTrue(output.segmentation is SegmentationDecodeResult.Decoded)
             val mask = (output.segmentation as SegmentationDecodeResult.Decoded).mask
             assertArrayEquals(intArrayOf(1, 0, 2, 1), mask.classIndexByPixel)
+            assertNotNull(output.sourceFrameMask)
+            assertArrayEquals(intArrayOf(1, 0, 2, 1), output.sourceFrameMask!!.classIndexByPixel)
             assertTrue(output.researchOnly)
             assertFalse(output.clinicalInterpretationAllowed)
             val skeletonized = pipeline.analyze(input, targetClassIndex = 1, minimumForegroundPixels = 1)
