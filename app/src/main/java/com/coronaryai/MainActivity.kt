@@ -332,31 +332,6 @@ private fun CoronaryAiApp() {
                             Text("انتخاب تصاویر آنژیو", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    ElevatedCard(
-                        modifier = Modifier.weight(1f).height(112.dp).clickable { activeDashboardSection = "model" },
-                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF164B4B))
-                    ) {
-                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Text("🧠", style = MaterialTheme.typography.headlineMedium)
-                            Text("مدل هوشمند", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
-                            Text("مدیریت مدل آفلاین", color = androidx.compose.ui.graphics.Color(0xFFC4E7E1), style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-                Text("بخش‌های نرم‌افزار", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("QCA", "عروق", "SYNTAX", "گزارش").forEach { label ->
-                        Surface(
-                            color = androidx.compose.ui.graphics.Color(0xFF202F42),
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(when(label) { "QCA" -> "⌁"; "عروق" -> "⑂"; "SYNTAX" -> "▦"; else -> "▤" }, color = androidx.compose.ui.graphics.Color(0xFF65D9CF), style = MaterialTheme.typography.titleLarge)
-                                Text(label, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
                 }
                 if (activeDashboardSection != "home") {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -391,7 +366,7 @@ private fun CoronaryAiApp() {
                         }
                     )
                 }
-                if (activeDashboardSection == "model") {
+                if (activeDashboardSection == "import") {
                     LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor ->
                         if (sequenceCoordinator == null) {
                             sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
@@ -404,8 +379,6 @@ private fun CoronaryAiApp() {
                             frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
                         }
                     })
-                }
-                if (activeDashboardSection == "import") {
                     MediaImportPanel { asset ->
                         analysisGeneration += 1
                         latestImportedDicomFrames?.closeOwner()
