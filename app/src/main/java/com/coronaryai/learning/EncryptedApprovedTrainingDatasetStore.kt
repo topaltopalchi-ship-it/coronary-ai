@@ -130,7 +130,7 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
             region.points.forEach { point ->
                 points.put(JSONObject().put("x", point.x).put("y", point.y))
             }
-            regions.put(JSONObject().put("label", region.label).put("points", points))
+            regions.put(JSONObject().put("label", region.label).put("geometry", region.geometry.name).put("points", points))
         }
         return JSONObject()
             .put("schemaVersion", 1)
