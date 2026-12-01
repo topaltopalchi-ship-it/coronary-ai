@@ -11,6 +11,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -47,9 +48,14 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import com.coronaryai.media.EncryptedMediaStore
+import com.coronaryai.imaging.FrameProvenance
+import com.coronaryai.imaging.FrameQualityAssessor
+import com.coronaryai.imaging.FrameQualityIssue
+import com.coronaryai.imaging.FrameQualityResult
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 data class CapturedFrame(
     val id: String,
@@ -88,12 +94,16 @@ internal fun resolveAnalysisTimestampMillis(
 @Composable
 fun CameraCapturePanel(
     onFrameCaptured: (CapturedFrame) -> Unit,
-    onVideoRecorded: (File) -> Unit = {}
+    onVideoRecorded: (File) -> Unit = {},
+    onLiveQualityResult: (FrameQualityResult) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val captureExecutor = remember(context) { Executors.newSingleThreadExecutor() }
+    val analysisExecutor = remember(context) { Executors.newSingleThreadExecutor() }
+    val qualityCallback by rememberUpdatedState(onLiveQualityResult)
+    var liveQualityStatus by remember { mutableStateOf("کنترل کیفیت زنده در حال آماده‌سازی است.") }
     val mediaEncryptionExecutor = remember(context) { Executors.newSingleThreadExecutor() }
     val callbacksActive = remember { AtomicBoolean(true) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
@@ -101,11 +111,12 @@ fun CameraCapturePanel(
     var isRecording by remember { mutableStateOf(false) }
     var recordingStatus by remember { mutableStateOf("ویدئو در صورت نیاز بدون صدا و به‌صورت موقت ضبط می‌شود.") }
 
-    DisposableEffect(captureExecutor) {
+    DisposableEffect(captureExecutor, analysisExecutor) {
         callbacksActive.set(true)
         onDispose {
             callbacksActive.set(false)
             latestRecording?.stop()
+            analysisExecutor.shutdown()
             captureExecutor.shutdown()
             mediaEncryptionExecutor.shutdown()
         }
@@ -142,6 +153,7 @@ fun CameraCapturePanel(
         var boundPreview: Preview? = null
         var boundCapture: ImageCapture? = null
         var boundVideo: VideoCapture<Recorder>? = null
+        var boundAnalysis: ImageAnalysis? = null
         if (hasPermission) {
             val providerFuture = ProcessCameraProvider.getInstance(context)
             providerFuture.addListener({
@@ -164,17 +176,61 @@ fun CameraCapturePanel(
                             )
                             .build()
                         val video = VideoCapture.withOutput(recorder)
+                        val assessor = FrameQualityAssessor()
+                        val frameCounter = AtomicLong(0L)
+                        val sessionId = "camera-${System.currentTimeMillis()}"
+                        var previousSample: Bitmap? = null
+                        var lastUiUpdateNanos = 0L
+                        val analysis = ImageAnalysis.Builder()
+                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .setImageQueueDepth(1)
+                            .build()
+                        analysis.setAnalyzer(analysisExecutor) { image ->
+                            var sample: Bitmap? = null
+                            try {
+                                sample = image.toLuminanceSampleBitmap()
+                                val provenance = FrameProvenance(
+                                    sourceId = sessionId,
+                                    frameIndex = frameCounter.incrementAndGet(),
+                                    timestampMillis = image.imageInfo.timestamp / 1_000_000L,
+                                    sourceKind = "CAMERA_MONITOR",
+                                    originalWidth = image.width,
+                                    originalHeight = image.height,
+                                    rotationDegrees = image.imageInfo.rotationDegrees
+                                )
+                                val result = assessor.assess(sample, provenance, previousSample)
+                                previousSample?.takeIf { it !== sample }?.let { if (!it.isRecycled) it.recycle() }
+                                previousSample = sample
+                                sample = null
+                                val now = System.nanoTime()
+                                if (now - lastUiUpdateNanos >= 500_000_000L) {
+                                    lastUiUpdateNanos = now
+                                    mainExecutor.execute {
+                                        if (callbacksActive.get()) {
+                                            liveQualityStatus = qualitySummary(result)
+                                            qualityCallback(result)
+                                        }
+                                    }
+                                }
+                            } catch (_: Exception) {
+                                sample?.let { if (!it.isRecycled) it.recycle() }
+                            } finally {
+                                image.close()
+                            }
+                        }
                         val camera = provider.bindToLifecycle(
                             lifecycleOwner,
                             CameraSelector.DEFAULT_BACK_CAMERA,
                             preview,
                             capture,
-                            video
+                            video,
+                            analysis
                         )
                         boundProvider = provider
                         boundPreview = preview
                         boundCapture = capture
                         boundVideo = video
+                        boundAnalysis = analysis
                         imageCapture = capture
                         videoCapture = video
                         boundCamera = camera
@@ -191,7 +247,8 @@ fun CameraCapturePanel(
         onDispose {
             active = false
             val provider = boundProvider
-            val useCases = listOfNotNull(boundPreview, boundCapture, boundVideo)
+            boundAnalysis?.clearAnalyzer()
+            val useCases = listOfNotNull(boundPreview, boundCapture, boundVideo, boundAnalysis)
             if (provider != null && useCases.isNotEmpty()) {
                 provider.unbind(*useCases.toTypedArray())
             }
@@ -249,6 +306,7 @@ fun CameraCapturePanel(
                     }
                 )
                 Text(focusStatus, style = MaterialTheme.typography.bodySmall)
+                Text(liveQualityStatus, style = MaterialTheme.typography.bodySmall)
                 Button(
                     enabled = isBound && imageCapture != null,
                     onClick = {
@@ -448,4 +506,42 @@ fun CameraCapturePanel(
             cameraError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }
+}
+
+
+/** Builds a small grayscale sample directly from the Y plane; never retains the camera buffer. */
+private fun ImageProxy.toLuminanceSampleBitmap(maxSide: Int = 96): Bitmap {
+    require(format == android.graphics.ImageFormat.YUV_420_888) { "Unsupported camera image format" }
+    val plane = planes.firstOrNull() ?: error("Camera luminance plane is missing")
+    val buffer = plane.buffer
+    val base = buffer.position()
+    val outWidth = minOf(maxSide, width).coerceAtLeast(1)
+    val outHeight = minOf(maxSide, height).coerceAtLeast(1)
+    val pixels = IntArray(outWidth * outHeight)
+    for (outY in 0 until outHeight) {
+        val sourceY = (outY.toLong() * height / outHeight).toInt().coerceAtMost(height - 1)
+        for (outX in 0 until outWidth) {
+            val sourceX = (outX.toLong() * width / outWidth).toInt().coerceAtMost(width - 1)
+            val index = base + sourceY * plane.rowStride + sourceX * plane.pixelStride
+            val luminance = buffer.get(index).toInt() and 0xff
+            pixels[outY * outWidth + outX] =
+                android.graphics.Color.rgb(luminance, luminance, luminance)
+        }
+    }
+    return Bitmap.createBitmap(pixels, outWidth, outHeight, Bitmap.Config.ARGB_8888)
+}
+
+private fun qualitySummary(result: FrameQualityResult): String {
+    val labels = result.issues.mapNotNull {
+        when (it) {
+            FrameQualityIssue.INVALID_FRAME -> "فریم نامعتبر"
+            FrameQualityIssue.TOO_DARK -> "نور کم"
+            FrameQualityIssue.TOO_BRIGHT -> "نور زیاد"
+            FrameQualityIssue.LOW_CONTRAST -> "کنتراست پایین"
+            FrameQualityIssue.POSSIBLE_BLUR -> "احتمال تاری"
+            FrameQualityIssue.HIGH_INTERFRAME_MOTION -> "حرکت زیاد تصویر"
+        }
+    }
+    val details = if (labels.isEmpty()) "هشدار فنی شناسایی نشد" else labels.joinToString("، ")
+    return "کیفیت تصویری آزمایشی: ${result.qualityScore}/100؛ ${details}. این امتیاز تشخیصی نیست."
 }
