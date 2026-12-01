@@ -31,6 +31,37 @@ class LocalModelPackageContractTest {
     )
 
     @Test
+    fun createsSemanticSpecOnlyFromExplicitPerChannelRoles() {
+        val explicit = contract(
+            outputShape = listOf(1, 128, 128, 3),
+            outputLabels = listOf("background", "lumen", "lesion")
+        ).copy(outputClassRoles = listOf("background", "vessel_lumen", "lesion_region"))
+        val accepted = explicit.toCoronarySegmentationSpec()
+        assertTrue(accepted is CoronarySegmentationSpecResult.Accepted)
+        val spec = (accepted as CoronarySegmentationSpecResult.Accepted).spec
+        assertEquals(1, spec.classIndexFor(CoronarySegmentationRole.VESSEL_LUMEN))
+        assertEquals(2, spec.classIndexFor(CoronarySegmentationRole.LESION_REGION))
+
+        val legacy = contract().toCoronarySegmentationSpec()
+        assertTrue(legacy is CoronarySegmentationSpecResult.Rejected)
+    }
+
+    @Test
+    fun rejectsUnknownOrAmbiguousManifestRoles() {
+        val unknown = contract().copy(
+            outputClassRoles = listOf("background", "LAD", "LCX", "RCA")
+        ).toCoronarySegmentationSpec()
+        assertTrue(unknown is CoronarySegmentationSpecResult.Rejected)
+
+        val duplicate = contract(
+            outputShape = listOf(1, 128, 128, 3),
+            outputLabels = listOf("background", "lumen", "second-lumen")
+        ).copy(outputClassRoles = listOf("background", "vessel_lumen", "vessel_lumen"))
+            .toCoronarySegmentationSpec()
+        assertTrue(duplicate is CoronarySegmentationSpecResult.Rejected)
+    }
+
+    @Test
     fun createsDescriptorForValidPackageContract() {
         val root = Files.createTempDirectory("coronary-model-package").toFile()
         try {
