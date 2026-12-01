@@ -24,34 +24,34 @@ class DashboardNavigationInstrumentedTest {
 
     private fun returnToDashboard() {
         composeRule.onNodeWithText("← بازگشت به داشبورد").performClick()
-        composeRule.onNodeWithText("ورود تصاویر").assertExists()
+        composeRule.onNodeWithText("ورود تصاویر").assertIsDisplayed()
     }
 
     @Test
     fun cameraCardOpensCameraPanelAndBackReturnsHome() {
         openCard("دوربین زنده")
-        composeRule.onNodeWithText("دریافت تصویر زنده").assertExists()
+        composeRule.onNodeWithText("دریافت تصویر زنده").assertIsDisplayed()
         returnToDashboard()
     }
 
     @Test
     fun usbCardOpensLocalImportPanelAndBackReturnsHome() {
         openCard("ورود از USB")
-        composeRule.onNodeWithText("ورود آنژیو از حافظه دستگاه").assertExists()
+        composeRule.onNodeWithText("ورود آنژیو از حافظه دستگاه").assertIsDisplayed()
         returnToDashboard()
     }
 
     @Test
     fun dicomCardOpensLocalImportPanelAndBackReturnsHome() {
         openCard("ورود DICOM")
-        composeRule.onNodeWithText("ورود آنژیو از حافظه دستگاه").assertExists()
+        composeRule.onNodeWithText("ورود آنژیو از حافظه دستگاه").assertIsDisplayed()
         returnToDashboard()
     }
 
     @Test
     fun trainingCardOpensResearchDatasetPanelAndBackReturnsHome() {
         openCard("آموزش پژوهشی")
-        composeRule.onNodeWithText("بسته‌بندی داده‌های تأییدشده").assertExists()
+        composeRule.onNodeWithText("بسته‌بندی داده‌های تأییدشده").assertIsDisplayed()
         returnToDashboard()
     }
 }
