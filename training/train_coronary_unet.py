@@ -76,12 +76,12 @@ def load_manifest(path: Path):
     return by_split
 
 
-def make_dataset(records, size, batch_size, training):
+def make_dataset(records, size, batch_size, training, seed=42):
     image_paths = [r["image"] for r in records]
     mask_paths = [r["mask"] for r in records]
     ds = tf.data.Dataset.from_tensor_slices((image_paths, mask_paths))
     if training:
-        ds = ds.shuffle(len(records), seed=42, reshuffle_each_iteration=True)
+        ds = ds.shuffle(len(records), seed=seed, reshuffle_each_iteration=True)
 
     def decode(image_path, mask_path):
         image_bytes = tf.io.read_file(image_path)
@@ -194,7 +194,9 @@ def main():
                               for s, rows in splits.items()})
     print("Image counts:", {s: len(rows) for s, rows in splits.items()})
 
-    train_ds = make_dataset(splits["train"], args.image_size, args.batch_size, True)
+    train_ds = make_dataset(
+        splits["train"], args.image_size, args.batch_size, True, seed=args.seed
+    )
     val_ds = make_dataset(splits["val"], args.image_size, args.batch_size, False)
     test_ds = make_dataset(splits["test"], args.image_size, args.batch_size, False)
 
