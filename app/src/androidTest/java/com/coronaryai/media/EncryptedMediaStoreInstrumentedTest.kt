@@ -193,4 +193,51 @@ class EncryptedMediaStoreInstrumentedTest {
         }
     }
 
+
+    @Test
+    fun decryptToFileRestoresAuthenticatedPlaintext() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = File(context.cacheDir, "media-decrypt-source.bin")
+        val encrypted = File(context.cacheDir, "media-decrypt-source.caim")
+        val restored = File(context.cacheDir, "media-decrypt-restored.bin")
+        val expected = ByteArray(700_123).also { Random(947).nextBytes(it) }
+        try {
+            source.writeBytes(expected)
+            EncryptedMediaStore.encrypt(source, encrypted)
+            EncryptedMediaStore.decryptToFile(encrypted, restored)
+            assertArrayEquals(expected, restored.readBytes())
+        } finally {
+            source.delete()
+            encrypted.delete()
+            restored.delete()
+        }
+    }
+
+    @Test
+    fun decryptToFileRejectsTamperedCiphertextAndRemovesPartialOutput() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = File(context.cacheDir, "media-decrypt-tamper-source.bin")
+        val encrypted = File(context.cacheDir, "media-decrypt-tamper-source.caim")
+        val restored = File(context.cacheDir, "media-decrypt-tamper-restored.bin")
+        try {
+            source.writeBytes(ByteArray(4096) { (it % 233).toByte() })
+            EncryptedMediaStore.encrypt(source, encrypted)
+            RandomAccessFile(encrypted, "rw").use { file ->
+                file.seek(file.length() - 1L)
+                val value = file.readByte()
+                file.seek(file.length() - 1L)
+                file.writeByte(value.toInt() xor 0x01)
+            }
+            assertThrows(java.io.IOException::class.java) {
+                EncryptedMediaStore.decryptToFile(encrypted, restored)
+            }
+            assertFalse(restored.exists())
+            assertFalse(File(restored.parentFile, restored.name + ".partial").exists())
+        } finally {
+            source.delete()
+            encrypted.delete()
+            restored.delete()
+        }
+    }
+
 }
