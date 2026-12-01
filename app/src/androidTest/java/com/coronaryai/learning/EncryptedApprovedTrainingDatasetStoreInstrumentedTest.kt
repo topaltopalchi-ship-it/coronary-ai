@@ -77,7 +77,7 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
         val root = File(context.noBackupFilesDir, "coronary_training_dataset")
         try {
             val store = EncryptedApprovedTrainingDatasetStore(context)
-            val result = store.admit(frame, review(frameDigest), frameDigest, 64, 48)
+            val result = store.admit(frame, review(frameDigest), frameDigest, 64, 48, "patient-group-token-0001")
             assertTrue("Expected stored result, got $result", result is EncryptedApprovedTrainingDatasetStore.Result.Stored)
 
             val sample = File(root, frameDigest)
@@ -110,7 +110,7 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
         try {
             val store = EncryptedApprovedTrainingDatasetStore(context)
             val pending = store.admit(
-                frame, review(frameDigest, TeacherReviewStatus.PENDING), frameDigest, 64, 48
+                frame, review(frameDigest, TeacherReviewStatus.PENDING), frameDigest, 64, 48, "patient-group-token-0001"
             )
             assertTrue(pending is EncryptedApprovedTrainingDatasetStore.Result.Rejected)
             assertFalse(File(root, frameDigest).exists())
@@ -120,7 +120,8 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
                 review(frameDigest).copy(researchUseAuthorized = false),
                 frameDigest,
                 64,
-                48
+                48,
+                "patient-group-token-0001"
             )
             assertTrue(unauthorized is EncryptedApprovedTrainingDatasetStore.Result.Rejected)
             assertFalse(File(root, frameDigest).exists())
@@ -139,7 +140,7 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
         val root = File(context.noBackupFilesDir, "coronary_training_dataset")
         try {
             val result = EncryptedApprovedTrainingDatasetStore(context).admit(
-                frame, review(actualDigest), wrongDigest, 64, 48
+                frame, review(actualDigest), wrongDigest, 64, 48, "patient-group-token-0001"
             )
             assertTrue(result is EncryptedApprovedTrainingDatasetStore.Result.Rejected)
             assertFalse(File(root, actualDigest).exists())
