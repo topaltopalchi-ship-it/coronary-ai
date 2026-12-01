@@ -17,7 +17,7 @@ class TeacherStudentContractsTest {
         sourceHeight = 768,
         confidence = 0.91,
         regions = listOf(
-            TeacherRegion("LAD", listOf(NormalizedImagePoint(0.1, 0.2), NormalizedImagePoint(0.4, 0.7)))
+            TeacherRegion("VESSEL_LUMEN", listOf(NormalizedImagePoint(0.1, 0.2), NormalizedImagePoint(0.4, 0.2), NormalizedImagePoint(0.4, 0.7), NormalizedImagePoint(0.1, 0.7)))
         ),
         createdAtEpochMillis = 1_800_000_000_000L
     )
@@ -102,7 +102,7 @@ class TeacherStudentContractsTest {
     fun validClinicianEditedPredictionCanBecomeTrainingEligible() {
         val corrected = prediction().copy(
             regions = listOf(
-                TeacherRegion("LAD", listOf(NormalizedImagePoint(0.12, 0.2), NormalizedImagePoint(0.42, 0.7)))
+                TeacherRegion("VESSEL_LUMEN", listOf(NormalizedImagePoint(0.12, 0.2), NormalizedImagePoint(0.42, 0.2), NormalizedImagePoint(0.42, 0.7), NormalizedImagePoint(0.12, 0.7)))
             )
         )
         val result = TeacherTrainingEligibility.evaluate(
@@ -118,12 +118,30 @@ class TeacherStudentContractsTest {
     @Test
     fun invalidNormalizedCoordinatesBlockTraining() {
         val invalid = prediction().copy(
-            regions = listOf(TeacherRegion("LAD", listOf(NormalizedImagePoint(1.2, 0.5), NormalizedImagePoint(0.2, 0.4))))
+            regions = listOf(TeacherRegion("VESSEL_LUMEN", listOf(NormalizedImagePoint(1.2, 0.5), NormalizedImagePoint(0.2, 0.4), NormalizedImagePoint(0.2, 0.6))))
         )
         val result = TeacherTrainingEligibility.evaluate(
             acceptedReview().copy(prediction = invalid), digest, 1024, 768
         )
         assertFalse(result.eligible)
         assertTrue("region_0_coordinate_out_of_bounds" in result.reasons)
+    } 
+    @Test
+    fun segmentationPolylinesAreNotAcceptedAsPixelMasks() {
+        val invalid = prediction().copy(
+            regions = listOf(
+                TeacherRegion(
+                    "VESSEL_LUMEN",
+                    listOf(NormalizedImagePoint(0.1, 0.2), NormalizedImagePoint(0.8, 0.7)),
+                    TeacherRegionGeometry.POLYLINE
+                )
+            )
+        )
+        val result = TeacherTrainingEligibility.evaluate(
+            acceptedReview().copy(prediction = invalid), digest, 1024, 768
+        )
+        assertFalse(result.eligible)
+        assertTrue("region_0_segmentation_requires_polygon" in result.reasons)
     }
+
 }
