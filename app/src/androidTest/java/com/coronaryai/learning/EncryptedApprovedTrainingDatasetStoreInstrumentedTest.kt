@@ -149,4 +149,26 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
             File(root, actualDigest).deleteRecursively()
         }
     }
+    @Test
+    fun invalidPatientGroupingTokenCannotBeStored() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val frame = createFrame(context, "dataset-admission-invalid-group.png")
+        val frameDigest = digest(frame)
+        val root = File(context.noBackupFilesDir, "coronary_training_dataset")
+        try {
+            val result = EncryptedApprovedTrainingDatasetStore(context).admit(
+                frame, review(frameDigest), frameDigest, 64, 48, "patient-123"
+            )
+            assertTrue(result is EncryptedApprovedTrainingDatasetStore.Result.Rejected)
+            assertEquals(
+                listOf("invalid_patient_group_token"),
+                (result as EncryptedApprovedTrainingDatasetStore.Result.Rejected).reasons
+            )
+            assertFalse(File(root, frameDigest).exists())
+        } finally {
+            frame.delete()
+            File(root, frameDigest).deleteRecursively()
+        }
+    }
+
 }
