@@ -122,7 +122,7 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
                     .put("event", "approved_sample_admitted")
                     .put("sampleId", sampleId)
                     .put("reviewStatus", review.status.name)
-                    .put("reviewerReference", reviewerToken)
+                    .put("reviewerId", reviewerId)
                     .put("reviewedAtEpochMillis", review.reviewedAtEpochMillis!!)
                     .put("recordedAtEpochMillis", System.currentTimeMillis())
                     .put("researchOnly", true)
@@ -151,7 +151,7 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
         sampleId: String,
         review: TeacherReviewRecord,
         reviewed: TeacherPrediction,
-        reviewerToken: String,
+        reviewerId: String,
         patientGroupToken: String
     ): JSONObject {
         val regions = JSONArray()
@@ -175,7 +175,7 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
             .put("teacherModelId", reviewed.modelId)
             .put("teacherModelVersion", reviewed.modelVersion)
             .put("reviewStatus", review.status.name)
-            .put("reviewerReference", reviewerToken)
+            .put("reviewerId", reviewerId)
             .put("reviewedAtEpochMillis", review.reviewedAtEpochMillis!!)
             .put("deidentifiedAttested", true)
             .put("researchUseAuthorized", true)
