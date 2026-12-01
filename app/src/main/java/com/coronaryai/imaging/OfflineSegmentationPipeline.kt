@@ -9,6 +9,8 @@ package com.coronaryai.imaging
 data class OfflineSegmentationAnalysis(
     val inference: LocalInferenceResult,
     val segmentation: SegmentationDecodeResult?,
+    /** Segmentation mask mapped back to original source-frame pixel coordinates. */
+    val sourceFrameMask: SpatialSegmentationMask? = null,
     val skeletonization: SkeletonizationResult? = null
 ) {
     val researchOnly: Boolean = true
@@ -35,16 +37,21 @@ class OfflineSegmentationPipeline(
         } else {
             null
         }
-        val skeletonization = if (targetClassIndex != null &&
-            segmentation is SegmentationDecodeResult.Decoded
-        ) {
+        val sourceFrameMask = (segmentation as? SegmentationDecodeResult.Decoded)
+            ?.mask?.projectToSourceFrame()
+        val skeletonization = if (targetClassIndex != null && sourceFrameMask != null) {
             BinaryMaskSkeletonizer.extract(
-                segmentation.mask, targetClassIndex, minimumForegroundPixels
+                sourceFrameMask, targetClassIndex, minimumForegroundPixels
             )
         } else {
             null
         }
-        return OfflineSegmentationAnalysis(inference, segmentation, skeletonization)
+        return OfflineSegmentationAnalysis(
+            inference = inference,
+            segmentation = segmentation,
+            sourceFrameMask = sourceFrameMask,
+            skeletonization = skeletonization
+        )
     }
 
     /**
@@ -73,16 +80,21 @@ class OfflineSegmentationPipeline(
 
         val segmentation = SpatialSegmentationDecoder.decode(inference)
         val vesselClassIndex = spec.classIndexFor(CoronarySegmentationRole.VESSEL_LUMEN)
-        val skeletonization = if (
-            segmentation is SegmentationDecodeResult.Decoded && vesselClassIndex != null
-        ) {
+        val sourceFrameMask = (segmentation as? SegmentationDecodeResult.Decoded)
+            ?.mask?.projectToSourceFrame()
+        val skeletonization = if (sourceFrameMask != null && vesselClassIndex != null) {
             BinaryMaskSkeletonizer.extract(
-                segmentation.mask, vesselClassIndex, minimumForegroundPixels
+                sourceFrameMask, vesselClassIndex, minimumForegroundPixels
             )
         } else {
             null
         }
-        return OfflineSegmentationAnalysis(inference, segmentation, skeletonization)
+        return OfflineSegmentationAnalysis(
+            inference = inference,
+            segmentation = segmentation,
+            sourceFrameMask = sourceFrameMask,
+            skeletonization = skeletonization
+        )
     }
 
     override fun close() = runtime.close()
