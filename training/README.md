@@ -17,7 +17,7 @@ Create a CSV manifest with these columns:
 
 `split,patient_id,image_path,mask_path`
 
-Each row is one image/mask pair. Paths may be absolute or relative to the manifest. Each mask must be a single-channel PNG with pixel values:
+Each row is one image/mask pair. Image and mask paths must be relative to the manifest directory and must resolve inside that dataset directory; absolute paths and paths escaping the dataset folder are rejected. Each mask must be a single-channel PNG with pixel values:
 - 0 = background
 - 1 = vessel lumen
 - 2 = lesion-region proposal
@@ -38,7 +38,7 @@ python training/annotate_masks.py --images /secure/data/frames --masks /secure/d
 
 Annotate each frame with the keyboard shortcuts shown in the window: 1 = background/erase, 2 = vessel lumen, 3 = lesion-region proposal. Save each mask before moving on. Use only de-identified, authorized frames and have labels reviewed by a qualified clinician.
 
-Build the CSV manifest using paths relative to the manifest directory, then run the structural validator before training:
+Build the CSV manifest using paths relative to the manifest directory (for example, `frames/frame_001.png` and `masks/frame_001.png`). Keep both folders under the same dataset directory as the CSV. The validator rejects absolute paths and any path that resolves outside that directory. Then run the structural validator before training:
 
 ```bash
 python training/validate_dataset.py --manifest /secure/data/coronary_manifest.csv --report /secure/data/dataset-validation.json
