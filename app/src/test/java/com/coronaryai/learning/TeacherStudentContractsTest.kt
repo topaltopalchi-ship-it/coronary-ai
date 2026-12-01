@@ -75,6 +75,47 @@ class TeacherStudentContractsTest {
     }
 
     @Test
+    fun editedReviewRequiresCorrectedPrediction() {
+        val result = TeacherTrainingEligibility.evaluate(
+            acceptedReview().copy(status = TeacherReviewStatus.EDITED),
+            digest, 1024, 768
+        )
+        assertFalse(result.eligible)
+        assertTrue("edited_review_requires_corrected_prediction" in result.reasons)
+    }
+
+    @Test
+    fun correctedPredictionMustPreserveOriginalFrameAndModelProvenance() {
+        val changed = prediction().copy(modelVersion = "different-model-version")
+        val result = TeacherTrainingEligibility.evaluate(
+            acceptedReview().copy(
+                status = TeacherReviewStatus.EDITED,
+                correctedPrediction = changed
+            ),
+            digest, 1024, 768
+        )
+        assertFalse(result.eligible)
+        assertTrue("correction_provenance_mismatch" in result.reasons)
+    }
+
+    @Test
+    fun validClinicianEditedPredictionCanBecomeTrainingEligible() {
+        val corrected = prediction().copy(
+            regions = listOf(
+                TeacherRegion("LAD", listOf(NormalizedImagePoint(0.12, 0.2), NormalizedImagePoint(0.42, 0.7)))
+            )
+        )
+        val result = TeacherTrainingEligibility.evaluate(
+            acceptedReview().copy(
+                status = TeacherReviewStatus.EDITED,
+                correctedPrediction = corrected
+            ),
+            digest, 1024, 768
+        )
+        assertTrue(result.eligible)
+    }
+
+    @Test
     fun invalidNormalizedCoordinatesBlockTraining() {
         val invalid = prediction().copy(
             regions = listOf(TeacherRegion("LAD", listOf(NormalizedImagePoint(1.2, 0.5), NormalizedImagePoint(0.2, 0.4))))
