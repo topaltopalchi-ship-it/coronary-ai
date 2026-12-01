@@ -32,9 +32,10 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
         review: TeacherReviewRecord,
         expectedFrameSha256: String,
         expectedWidth: Int,
-        expectedHeight: Int
+        expectedHeight: Int,
+        patientGroupToken: String
     ): Result = synchronized(ADMISSION_LOCK) {
-        admitLocked(sourceFrame, review, expectedFrameSha256, expectedWidth, expectedHeight)
+        admitLocked(sourceFrame, review, expectedFrameSha256, expectedWidth, expectedHeight, patientGroupToken)
     }
 
     private fun admitLocked(
@@ -42,8 +43,12 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
         review: TeacherReviewRecord,
         expectedFrameSha256: String,
         expectedWidth: Int,
-        expectedHeight: Int
+        expectedHeight: Int,
+        patientGroupToken: String
     ): Result {
+        if (!patientGroupToken.matches(Regex("^[A-Za-z0-9_-]{16,64}$"))) {
+            return Result.Rejected(listOf("invalid_patient_group_token"))
+        }
         val eligibility = TeacherTrainingEligibility.evaluate(
             review, expectedFrameSha256, expectedWidth, expectedHeight
         )
@@ -102,7 +107,8 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
                     sampleId = sampleId,
                     review = review,
                     reviewed = reviewed,
-                    reviewerToken = reviewerToken
+                    reviewerToken = reviewerToken,
+                    patientGroupToken = patientGroupToken
                 )
                 val manifestPlain = File(staging, "manifest.json.tmp")
                 manifestPlain.writeText(manifest.toString(), Charsets.UTF_8)
@@ -145,7 +151,8 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
         sampleId: String,
         review: TeacherReviewRecord,
         reviewed: TeacherPrediction,
-        reviewerToken: String
+        reviewerToken: String,
+        patientGroupToken: String
     ): JSONObject {
         val regions = JSONArray()
         reviewed.regions.forEach { region ->
@@ -158,6 +165,7 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
         return JSONObject()
             .put("schemaVersion", 1)
             .put("sampleId", sampleId)
+            .put("patientGroupToken", patientGroupToken)
             .put("frameSha256", reviewed.sourceFrameSha256.lowercase())
             .put("sourceWidth", reviewed.sourceWidth)
             .put("sourceHeight", reviewed.sourceHeight)
