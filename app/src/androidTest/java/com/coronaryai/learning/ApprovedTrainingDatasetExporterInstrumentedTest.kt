@@ -2,6 +2,7 @@ package com.coronaryai.learning
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.test.core.app.ApplicationProvider
 import com.coronaryai.media.EncryptedMediaStore
 import java.io.File
@@ -116,7 +117,7 @@ class ApprovedTrainingDatasetExporterInstrumentedTest {
             val maskBytes = maskFile.readBytes()
             assertEquals(0, maskBytes[25].toInt()) // PNG grayscale color type
             assertEquals(8, maskBytes[24].toInt()) // 8-bit depth
-            assertTrue(Bitmap.decodeFile(maskFile.absolutePath) != null)
+            assertTrue(BitmapFactory.decodeFile(maskFile.absolutePath) != null)
             assertTrue(File(destination, "EXPORT_README.txt").isFile)
         } finally {
             destination.deleteRecursively()
