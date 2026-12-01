@@ -31,7 +31,7 @@ The Android app now includes an explicit local exporter, `ApprovedTrainingDatase
 - Requires at least three distinct stable pseudonymous patient-group tokens and assigns whole patients deterministically across train/val/test.
 - Produces `manifest.csv` with `split,patient_id,image_path,mask_path` and `mask-review.csv` with every decision initially `unreviewed`.
 
-The export is plaintext, but stays under app-private storage. It is not automatically uploaded or shared. A later explicit user-controlled transfer/export UI is still required before a desktop training environment can access it. Delete the plaintext export after controlled transfer/use. Do not copy direct identifiers into patient-group tokens.
+The export is plaintext, but initially stays under app-private storage. The Android dashboard provides a second, explicit Storage Access Framework action that lets the user choose a destination and writes the package into a ZIP archive. It is not automatically uploaded or shared. Only transfer to an approved, access-controlled workstation or institutional destination. Delete the plaintext app-private export and any temporary copies after controlled transfer/use. Do not copy direct identifiers into patient-group tokens.
 
 Before training, manually review every exported image/mask pair with the desktop review tool. Only accepted decisions are eligible for training. A valid PNG/CSV package or a passing structural validator does not establish that the annotations are anatomically correct or clinically valid.
 
