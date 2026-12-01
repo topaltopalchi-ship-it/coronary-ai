@@ -18,7 +18,9 @@ data class FrameProvenance(
     /** Primary C-arm angle copied from source metadata or explicitly entered by the operator. */
     val acquisitionAngleDegrees: Double? = null,
     /** Secondary C-arm angle copied from DICOM metadata when present. */
-    val acquisitionSecondaryAngleDegrees: Double? = null
+    val acquisitionSecondaryAngleDegrees: Double? = null,
+    /** Exact letterbox geometry used to map model-output pixels back to source-frame pixels. */
+    val preprocessingTransform: FrameCoordinateTransform? = null
 )
 
 data class ModelTensor(
