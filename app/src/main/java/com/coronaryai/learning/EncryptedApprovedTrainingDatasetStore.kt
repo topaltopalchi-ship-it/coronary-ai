@@ -102,12 +102,13 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
                     maskPlain.delete()
                 }
 
-                val reviewerToken = UUID.randomUUID().toString()
+                val reviewerId = review.reviewerId
+                    ?: throw IllegalStateException("Eligible review is missing its reviewer identity.")
                 val manifest = buildManifest(
                     sampleId = sampleId,
                     review = review,
                     reviewed = reviewed,
-                    reviewerToken = reviewerToken,
+                    reviewerId = reviewerId,
                     patientGroupToken = patientGroupToken
                 )
                 val manifestPlain = File(staging, "manifest.json.tmp")
