@@ -30,9 +30,15 @@ data class NormalizedImagePoint(val x: Double, val y: Double) {
         x.isFinite() && y.isFinite() && x in 0.0..1.0 && y in 0.0..1.0
 }
 
+enum class TeacherRegionGeometry {
+    POLYLINE,
+    POLYGON
+}
+
 data class TeacherRegion(
     val label: String,
-    val points: List<NormalizedImagePoint>
+    val points: List<NormalizedImagePoint>,
+    val geometry: TeacherRegionGeometry = TeacherRegionGeometry.POLYGON
 )
 
 data class TeacherPrediction(
@@ -61,7 +67,11 @@ data class TeacherPrediction(
         if (regions.isEmpty()) errors += "empty_prediction_regions"
         regions.forEachIndexed { index, region ->
             if (region.label.isBlank()) errors += "region_${index}_missing_label"
-            if (region.points.size < 2) errors += "region_${index}_insufficient_points"
+            val minimumPoints = if (region.geometry == TeacherRegionGeometry.POLYGON) 3 else 2
+            if (region.points.size < minimumPoints) errors += "region_${index}_insufficient_points"
+            if (task == CoronaryTeacherTask.VESSEL_SEGMENTATION &&
+                region.geometry != TeacherRegionGeometry.POLYGON
+            ) errors += "region_${index}_segmentation_requires_polygon"
             if (region.points.any { !it.isInsideFrame() }) errors += "region_${index}_coordinate_out_of_bounds"
         }
         return errors
