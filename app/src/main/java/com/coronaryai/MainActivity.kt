@@ -367,13 +367,14 @@ private fun CoronaryAiApp() {
                     )
                 }
                 if (activeDashboardSection == "import") {
-                    LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor ->
+                    LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor, segmentationSpec ->
                         if (sequenceCoordinator == null) {
                             sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
                                 frameCoordinator = OfflineFrameAnalysisCoordinator(
                                     pipeline = OfflineSegmentationPipeline(runtime),
                                     inputWidth = descriptor.inputWidth,
-                                    inputHeight = descriptor.inputHeight
+                                    inputHeight = descriptor.inputHeight,
+                                    segmentationSpec = segmentationSpec
                                 )
                             )
                             frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
