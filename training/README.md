@@ -28,6 +28,24 @@ Images can be PNG/JPEG. Masks must be created or checked by appropriately qualif
 
 Start with a small, quality-reviewed pilot set to verify the annotation format and pipeline. For a useful model, collect diverse cases, views, acquisition settings, normal anatomy, overlapping vessels, branches, motion, and difficult/ambiguous frames. Have a qualified clinician review labels and disagreements.
 
+## Local mask annotation and dataset checks
+
+The optional desktop annotator uses Tkinter and Pillow. It reads image files from a local folder and saves grayscale PNG masks locally; it does not upload data.
+
+```bash
+python training/annotate_masks.py --images /secure/data/frames --masks /secure/data/masks
+```
+
+Annotate each frame with the keyboard shortcuts shown in the window: 1 = background/erase, 2 = vessel lumen, 3 = lesion-region proposal. Save each mask before moving on. Use only de-identified, authorized frames and have labels reviewed by a qualified clinician.
+
+Build the CSV manifest using paths relative to the manifest directory, then run the structural validator before training:
+
+```bash
+python training/validate_dataset.py --manifest /secure/data/coronary_manifest.csv --report /secure/data/dataset-validation.json
+```
+
+The validator checks file readability, image/mask dimensions, grayscale mask format, allowed label values, duplicate paths, non-empty splits, and patient-level split leakage. It warns when a mask has no lumen or lesion pixels. A passing report verifies file structure only; it does not establish that the annotations are anatomically correct.
+
 ## Train and export
 
 Python 3.10/3.11 is recommended. On a machine with a supported TensorFlow build:
