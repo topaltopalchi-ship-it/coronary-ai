@@ -96,6 +96,9 @@ class ApprovedTrainingDatasetExporter(context: Context) {
                 try {
                     EncryptedMediaStore.decryptToFile(frameEncrypted, framePlain)
                     EncryptedMediaStore.decryptToFile(maskEncrypted, maskPlain)
+                    if (!sha256(framePlain).equals(sample.id, ignoreCase = true)) {
+                        throw ExportRejected("sample_${sample.id}_source_digest_mismatch")
+                    }
                     val maskBytes = maskPlain.readBytes()
                     if (maskBytes.size.toLong() != sample.width.toLong() * sample.height.toLong()) {
                         throw ExportRejected("sample_${sample.id}_mask_size_mismatch")
@@ -166,8 +169,15 @@ class ApprovedTrainingDatasetExporter(context: Context) {
             if (!patient.matches(Regex("^[A-Za-z0-9_-]{16,64}$"))) {
                 throw ExportRejected("sample_patient_group_token_invalid")
             }
+            val reviewStatus = manifest.getString("reviewStatus")
+            if (reviewStatus != "ACCEPTED" && reviewStatus != "EDITED") {
+                throw ExportRejected("sample_review_not_accepted")
+            }
+            if (manifest.getString("reviewerId").isBlank()) {
+                throw ExportRejected("sample_reviewer_provenance_missing")
+            }
             if (manifest.getString("task") != "VESSEL_SEGMENTATION" ||
-                manifest.getBoolean("researchOnly").not() ||
+                !manifest.getBoolean("researchOnly") ||
                 !manifest.getBoolean("deidentifiedAttested") ||
                 !manifest.getBoolean("researchUseAuthorized")
             ) throw ExportRejected("sample_manifest_not_eligible_for_research_export")
@@ -204,6 +214,23 @@ class ApprovedTrainingDatasetExporter(context: Context) {
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(8192)
+            try {
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            } finally {
+                buffer.fill(0)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     private class ExportRejected(message: String) : Exception(message)
 }
