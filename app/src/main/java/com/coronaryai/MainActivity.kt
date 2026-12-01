@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -66,6 +67,7 @@ private fun CoronaryAiApp() {
         var videoSequenceStatus by remember { mutableStateOf("پس از بارگذاری مدل پژوهشی، تحلیل چندفریمی ویدئوی رمزگذاری‌شده فعال می‌شود.") }
         var researchReportDraft by remember { mutableStateOf<CaseReportDraft?>(null) }
         var analysisGeneration by remember { mutableIntStateOf(0) }
+        var activeDashboardSection by remember { mutableStateOf("home") }
         val scope = rememberCoroutineScope()
 
         DisposableEffect(sequenceCoordinator) {
@@ -246,83 +248,177 @@ private fun CoronaryAiApp() {
             }
         }
 
-        Scaffold { padding ->
+        Scaffold(containerColor = androidx.compose.ui.graphics.Color(0xFF101827)) { padding ->
+            val tileModifier = Modifier
+                .height(112.dp)
+                .clickable { section -> }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("CORONARY AI", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "سامانه دریافت و تحلیل آفلاین آنژیوگرافی",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    "اندازه‌گیری دستی قطر و تنگی از این نسخه حذف شده است. هدف نسخه‌های بعدی، تحلیل خودکار تصویر با مدل هوش مصنوعی محلی است.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                ElevatedCard {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("پروفایل دریافت مستقیم", style = MaterialTheme.typography.titleMedium)
-                        Text("دستگاه هدف: Philips AlluraClarity")
-                        Text("روش دریافت: دوربین پشت گوشی روبه‌روی مانیتور دستگاه")
-                        Text(
-                            "تصویر دوربین از مانیتور، ویدئوی اصلی DICOM دستگاه نیست. به‌علت پرسپکتیو، بزرگ‌نمایی و نبود مقیاس معتبر، اندازه‌گیری میلی‌متری و درصد تنگی از این ورودی غیرفعال است.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                Surface(
+                    color = androidx.compose.ui.graphics.Color(0xFF17263A),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("CORONARY AI", style = MaterialTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White)
+                            Text("سامانه تحلیل تصاویر عروق کرونر", style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFFB7C9DA))
+                        }
+                        Text("♥", style = MaterialTheme.typography.headlineLarge, color = androidx.compose.ui.graphics.Color(0xFF55D8C5))
                     }
                 }
-
-                CameraCapturePanel(
-                    onFrameCaptured = { frame ->
-                        analysisGeneration += 1
-                        latestImportedDicomFrames?.closeOwner()
-                        latestImportedDicomFrames = null
-                        latestImportedMedia = null
-                        latestRecordedVideo = null
-                        researchReportDraft = null
-                        // Optical monitor capture has no validated pixel-to-millimetre calibration.
-                        latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
-                    },
-                    onVideoRecorded = { videoFile ->
-                        analysisGeneration += 1
-                        latestImportedDicomFrames?.closeOwner()
-                        latestImportedDicomFrames = null
-                        latestImportedMedia = null
-                        latestCapturedFrame = null
-                        researchReportDraft = null
-                        latestRecordedVideo = videoFile
-                    }
-                )
-
-                LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor ->
-                    if (sequenceCoordinator == null) {
-                        sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
-                            frameCoordinator = OfflineFrameAnalysisCoordinator(
-                                pipeline = OfflineSegmentationPipeline(runtime),
-                                inputWidth = descriptor.inputWidth,
-                                inputHeight = descriptor.inputHeight
+                Surface(
+                    color = androidx.compose.ui.graphics.Color(0xFF1D3445),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("◉", style = MaterialTheme.typography.headlineMedium, color = androidx.compose.ui.graphics.Color(0xFF58D9C6))
+                        Column(Modifier.weight(1f)) {
+                            Text("موتور هوشمند آفلاین", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (sequenceCoordinator == null) "مدل محلی هنوز بارگذاری نشده" else "موتور محلی بارگذاری شده",
+                                color = androidx.compose.ui.graphics.Color(0xFFB7C9DA),
+                                style = MaterialTheme.typography.bodySmall
                             )
-                        )
-                        frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
+                        }
+                        Surface(color = androidx.compose.ui.graphics.Color(0xFF34465A), shape = MaterialTheme.shapes.small) {
+                            Text(if (sequenceCoordinator == null) "در انتظار مدل" else "آماده", modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
                     }
-                })
-
-                MediaImportPanel { asset ->
-                    analysisGeneration += 1
-                    latestImportedDicomFrames?.closeOwner()
-                    latestImportedDicomFrames = null
-                    researchReportDraft = null
-                    latestImportedMedia = asset
-                    latestRecordedVideo = null
-                    latestCapturedFrame = null
                 }
-
+                Text("ورود تصاویر", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ElevatedCard(
+                        modifier = Modifier.weight(1f).height(112.dp).clickable { activeDashboardSection = "camera" },
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF173D59))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("📷", style = MaterialTheme.typography.headlineMedium)
+                            Text("دوربین زنده", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text("تصویربرداری از مانیتور", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    ElevatedCard(
+                        modifier = Modifier.weight(1f).height(112.dp).clickable { activeDashboardSection = "import" },
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF24405B))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("📁", style = MaterialTheme.typography.headlineMedium)
+                            Text("ورود از USB", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text("انتخاب فایل و ویدئو", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ElevatedCard(
+                        modifier = Modifier.weight(1f).height(112.dp).clickable { activeDashboardSection = "import" },
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF28405A))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("🩻", style = MaterialTheme.typography.headlineMedium)
+                            Text("ورود DICOM", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text("انتخاب تصاویر آنژیو", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    ElevatedCard(
+                        modifier = Modifier.weight(1f).height(112.dp).clickable { activeDashboardSection = "model" },
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF164B4B))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("🧠", style = MaterialTheme.typography.headlineMedium)
+                            Text("مدل هوشمند", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text("مدیریت مدل آفلاین", color = androidx.compose.ui.graphics.Color(0xFFC4E7E1), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                Text("بخش‌های نرم‌افزار", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("QCA", "عروق", "SYNTAX", "گزارش").forEach { label ->
+                        Surface(
+                            color = androidx.compose.ui.graphics.Color(0xFF202F42),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(when(label) { "QCA" -> "⌁"; "عروق" -> "⑂"; "SYNTAX" -> "▦"; else -> "▤" }, color = androidx.compose.ui.graphics.Color(0xFF65D9CF), style = MaterialTheme.typography.titleLarge)
+                                Text(label, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+                if (activeDashboardSection != "home") {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        TextButton(onClick = { activeDashboardSection = "home" }) { Text("← بازگشت به داشبورد") }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            when (activeDashboardSection) { "camera" -> "دوربین زنده"; "import" -> "ورود فایل"; "model" -> "مدیریت مدل"; else -> "داشبورد" },
+                            color = androidx.compose.ui.graphics.Color.White,
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+                }
+                if (activeDashboardSection == "camera") {
+                    CameraCapturePanel(
+                        onFrameCaptured = { frame ->
+                            analysisGeneration += 1
+                            latestImportedDicomFrames?.closeOwner()
+                            latestImportedDicomFrames = null
+                            latestImportedMedia = null
+                            latestRecordedVideo = null
+                            researchReportDraft = null
+                            latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
+                        },
+                        onVideoRecorded = { videoFile ->
+                            analysisGeneration += 1
+                            latestImportedDicomFrames?.closeOwner()
+                            latestImportedDicomFrames = null
+                            latestImportedMedia = null
+                            latestCapturedFrame = null
+                            researchReportDraft = null
+                            latestRecordedVideo = videoFile
+                        }
+                    )
+                }
+                if (activeDashboardSection == "model") {
+                    LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor ->
+                        if (sequenceCoordinator == null) {
+                            sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
+                                frameCoordinator = OfflineFrameAnalysisCoordinator(
+                                    pipeline = OfflineSegmentationPipeline(runtime),
+                                    inputWidth = descriptor.inputWidth,
+                                    inputHeight = descriptor.inputHeight
+                                )
+                            )
+                            frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
+                        }
+                    })
+                }
+                if (activeDashboardSection == "import") {
+                    MediaImportPanel { asset ->
+                        analysisGeneration += 1
+                        latestImportedDicomFrames?.closeOwner()
+                        latestImportedDicomFrames = null
+                        researchReportDraft = null
+                        latestImportedMedia = asset
+                        latestRecordedVideo = null
+                        latestCapturedFrame = null
+                    }
+                }
                 latestRecordedVideo?.let { video ->
                     ElevatedCard {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
