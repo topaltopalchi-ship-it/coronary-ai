@@ -154,6 +154,7 @@ fun CameraCapturePanel(
         var boundCapture: ImageCapture? = null
         var boundVideo: VideoCapture<Recorder>? = null
         var boundAnalysis: ImageAnalysis? = null
+        var previousAnalysisSample: Bitmap? = null
         if (hasPermission) {
             val providerFuture = ProcessCameraProvider.getInstance(context)
             providerFuture.addListener({
@@ -179,7 +180,6 @@ fun CameraCapturePanel(
                         val assessor = FrameQualityAssessor()
                         val frameCounter = AtomicLong(0L)
                         val sessionId = "camera-${System.currentTimeMillis()}"
-                        var previousSample: Bitmap? = null
                         var lastUiUpdateNanos = 0L
                         val analysis = ImageAnalysis.Builder()
                             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -198,9 +198,9 @@ fun CameraCapturePanel(
                                     originalHeight = image.height,
                                     rotationDegrees = image.imageInfo.rotationDegrees
                                 )
-                                val result = assessor.assess(sample, provenance, previousSample)
-                                previousSample?.takeIf { it !== sample }?.let { if (!it.isRecycled) it.recycle() }
-                                previousSample = sample
+                                val result = assessor.assess(sample, provenance, previousAnalysisSample)
+                                previousAnalysisSample?.takeIf { it !== sample }?.let { if (!it.isRecycled) it.recycle() }
+                                previousAnalysisSample = sample
                                 sample = null
                                 val now = System.nanoTime()
                                 if (now - lastUiUpdateNanos >= 500_000_000L) {
@@ -223,14 +223,25 @@ fun CameraCapturePanel(
                             CameraSelector.DEFAULT_BACK_CAMERA,
                             preview,
                             capture,
-                            video,
-                            analysis
+                            video
                         )
+                        // Some phones cannot stream four camera use cases simultaneously.
+                        // Keep capture/recording available if live analysis is unsupported.
+                        try {
+                            provider.bindToLifecycle(
+                                lifecycleOwner,
+                                CameraSelector.DEFAULT_BACK_CAMERA,
+                                analysis
+                            )
+                            boundAnalysis = analysis
+                        } catch (_: Exception) {
+                            analysis.clearAnalyzer()
+                            liveQualityStatus = "این گوشی هم‌زمانی تحلیل زنده با ضبط را پشتیبانی نکرد؛ عکس و ویدئو همچنان فعال‌اند."
+                        }
                         boundProvider = provider
                         boundPreview = preview
                         boundCapture = capture
                         boundVideo = video
-                        boundAnalysis = analysis
                         imageCapture = capture
                         videoCapture = video
                         boundCamera = camera
@@ -248,6 +259,7 @@ fun CameraCapturePanel(
             active = false
             val provider = boundProvider
             boundAnalysis?.clearAnalyzer()
+            previousAnalysisSample?.let { if (!it.isRecycled) it.recycle() }
             val useCases = listOfNotNull(boundPreview, boundCapture, boundVideo, boundAnalysis)
             if (provider != null && useCases.isNotEmpty()) {
                 provider.unbind(*useCases.toTypedArray())
