@@ -1,6 +1,6 @@
 package com.coronaryai.imaging
 
-import kotlin.math.roundToInt
+import kotlin.math.floor
 
 /**
  * Exact geometric letterbox transform used before model inference.
@@ -53,10 +53,14 @@ data class FrameCoordinateTransform(
             modelY > paddingTop + scaledContentHeight - 0.5
         ) return null
 
-        val outputX = ((modelX + 0.5) * outputWidth / modelInputWidth - 0.5)
-            .roundToInt().coerceIn(0, outputWidth - 1)
-        val outputY = ((modelY + 0.5) * outputHeight / modelInputHeight - 0.5)
-            .roundToInt().coerceIn(0, outputHeight - 1)
+        // At exact half-pixel ties choose the lower index. This avoids selecting
+        // an output sample whose center lies in the letterbox padding after downsampling.
+        val outputXCoordinate = (modelX + 0.5) * outputWidth / modelInputWidth - 0.5
+        val outputYCoordinate = (modelY + 0.5) * outputHeight / modelInputHeight - 0.5
+        val outputX = floor(outputXCoordinate + 0.5 - 1e-9)
+            .toInt().coerceIn(0, outputWidth - 1)
+        val outputY = floor(outputYCoordinate + 0.5 - 1e-9)
+            .toInt().coerceIn(0, outputHeight - 1)
         return outputX to outputY
     }
 }
