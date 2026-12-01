@@ -21,6 +21,20 @@ Each admission requires a stable pseudonymous `patientGroupToken` (16–64 chara
 The current Android store is **not yet a dataset exporter**: it stores the mask as encrypted raw UINT8 bytes, not PNG, and does not yet produce the CSV manifest required by the Python trainer. A reviewed local export/decryption workflow remains to be implemented. The store also cannot detect identifiers burned into image pixels; de-identification must be performed and verified before admission.
 
 
+## Android encrypted-store export
+
+The Android app now includes an explicit local exporter, `ApprovedTrainingDatasetExporter`, which reads admitted encrypted samples and writes a training-ready package under the app-private `noBackupFilesDir`. The caller must pass a new destination directory inside that private root. The exporter:
+
+- Authenticates/decrypts the image, mask, and manifest with the app media store.
+- Verifies the decrypted frame SHA-256 against the sample identity and validates image/mask dimensions and class IDs.
+- Converts the source frame to PNG and writes masks as PNG grayscale color type 0 (8-bit), preserving values 0, 1, and 2 exactly.
+- Requires at least three distinct stable pseudonymous patient-group tokens and assigns whole patients deterministically across train/val/test.
+- Produces `manifest.csv` with `split,patient_id,image_path,mask_path` and `mask-review.csv` with every decision initially `unreviewed`.
+
+The export is plaintext, but stays under app-private storage. It is not automatically uploaded or shared. A later explicit user-controlled transfer/export UI is still required before a desktop training environment can access it. Delete the plaintext export after controlled transfer/use. Do not copy direct identifiers into patient-group tokens.
+
+Before training, manually review every exported image/mask pair with the desktop review tool. Only accepted decisions are eligible for training. A valid PNG/CSV package or a passing structural validator does not establish that the annotations are anatomically correct or clinically valid.
+
 ## Dataset format
 
 Create a CSV manifest with these columns:
