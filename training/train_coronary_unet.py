@@ -21,6 +21,8 @@ VALID_SPLITS = {"train", "val", "test"}
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("--review-log", required=True, type=Path,
+                        help="CSV produced by review_masks.py; every sample must be accepted")
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--batch-size", type=int, default=4)
@@ -29,8 +31,30 @@ def parse_args():
     return parser.parse_args()
 
 
-def load_manifest(path: Path):
+def load_review_log(path: Path, root: Path):
+    decisions = {}
+    with path.open("r", newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        required = {"image_path", "mask_path", "decision"}
+        if not reader.fieldnames or not required.issubset(reader.fieldnames):
+            raise ValueError(f"Review log must contain columns: {sorted(required)}")
+        for line, row in enumerate(reader, start=2):
+            image = (root / row["image_path"]).resolve()
+            mask = (root / row["mask_path"]).resolve()
+            if not image.is_relative_to(root) or not mask.is_relative_to(root):
+                raise ValueError(f"Review log line {line}: paths must stay inside dataset directory")
+            key = str(image)
+            if key in decisions:
+                raise ValueError(f"Duplicate image in review log at line {line}: {key}")
+            decisions[key] = (str(mask), row["decision"].strip().lower())
+    return decisions
+
+
+def load_manifest(path: Path, review_log: Path):
     root = path.resolve().parent
+    if not review_log.is_file():
+        raise FileNotFoundError(f"Review log does not exist: {review_log}")
+    decisions = load_review_log(review_log.resolve(), root)
     records = []
     with path.open("r", newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
@@ -42,6 +66,8 @@ def load_manifest(path: Path):
             patient = row["patient_id"].strip()
             image = (root / row["image_path"]).resolve()
             mask = (root / row["mask_path"]).resolve()
+            if not image.is_relative_to(root) or not mask.is_relative_to(root):
+                raise ValueError(f"Paths must stay inside dataset directory at CSV line {line}")
             if split not in VALID_SPLITS or not patient:
                 raise ValueError(f"Invalid split/patient_id at CSV line {line}")
             if not image.is_file() or not mask.is_file():
@@ -59,10 +85,25 @@ def load_manifest(path: Path):
                 values = set(np.unique(np.asarray(mask_im)).tolist())
                 if not values.issubset({0, 1, 2}):
                     raise ValueError(f"Mask labels must be 0,1,2 only: {mask}; got {values}")
+            review = decisions.get(str(image))
+            if review is None:
+                raise ValueError(f"No review decision for image at CSV line {line}: {image}")
+            reviewed_mask, decision = review
+            if reviewed_mask != str(mask):
+                raise ValueError(f"Review log mask path mismatch for image at CSV line {line}")
+            if decision != "accepted":
+                raise ValueError(
+                    f"Training blocked: {image.name} review decision is '{decision}', not 'accepted'"
+                )
             records.append({
                 "split": split, "patient_id": patient,
                 "image": str(image), "mask": str(mask)
             })
+
+    manifest_images = {r["image"] for r in records}
+    extra_reviews = set(decisions) - manifest_images
+    if extra_reviews:
+        raise ValueError(f"Review log contains {len(extra_reviews)} images not present in manifest")
 
     by_split = {
         split: [r for r in records if r["split"] == split]
@@ -196,7 +237,7 @@ def main():
     tf.random.set_seed(args.seed)
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    splits = load_manifest(args.manifest)
+    splits = load_manifest(args.manifest, args.review_log)
     print("Patient counts:", {s: len({r["patient_id"] for r in rows})
                               for s, rows in splits.items()})
     print("Image counts:", {s: len(rows) for s, rows in splits.items()})
