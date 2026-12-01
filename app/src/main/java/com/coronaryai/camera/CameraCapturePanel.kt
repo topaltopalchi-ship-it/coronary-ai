@@ -218,25 +218,28 @@ fun CameraCapturePanel(
                                 image.close()
                             }
                         }
-                        val camera = provider.bindToLifecycle(
-                            lifecycleOwner,
-                            CameraSelector.DEFAULT_BACK_CAMERA,
-                            preview,
-                            capture,
-                            video
-                        )
-                        // Some phones cannot stream four camera use cases simultaneously.
-                        // Keep capture/recording available if live analysis is unsupported.
-                        try {
+                        // Bind all use cases together so CameraX negotiates one camera session.
+                        // Fall back to the established capture path if this device cannot support analysis.
+                        val camera = try {
                             provider.bindToLifecycle(
                                 lifecycleOwner,
                                 CameraSelector.DEFAULT_BACK_CAMERA,
+                                preview,
+                                capture,
+                                video,
                                 analysis
-                            )
-                            boundAnalysis = analysis
+                            ).also { boundAnalysis = analysis }
                         } catch (_: Exception) {
                             analysis.clearAnalyzer()
-                            liveQualityStatus = "این گوشی هم‌زمانی تحلیل زنده با ضبط را پشتیبانی نکرد؛ عکس و ویدئو همچنان فعال‌اند."
+                            provider.unbind(preview, capture, video, analysis)
+                            liveQualityStatus = "این گوشی تحلیل زنده هم‌زمان با ضبط را پشتیبانی نکرد؛ عکس و ویدئو فعال‌اند."
+                            provider.bindToLifecycle(
+                                lifecycleOwner,
+                                CameraSelector.DEFAULT_BACK_CAMERA,
+                                preview,
+                                capture,
+                                video
+                            )
                         }
                         boundProvider = provider
                         boundPreview = preview
@@ -259,7 +262,8 @@ fun CameraCapturePanel(
             active = false
             val provider = boundProvider
             boundAnalysis?.clearAnalyzer()
-            previousAnalysisSample?.let { if (!it.isRecycled) it.recycle() }
+            // The final 96x96 sample is small and becomes collectible with this effect.
+            previousAnalysisSample = null
             val useCases = listOfNotNull(boundPreview, boundCapture, boundVideo, boundAnalysis)
             if (provider != null && useCases.isNotEmpty()) {
                 provider.unbind(*useCases.toTypedArray())
