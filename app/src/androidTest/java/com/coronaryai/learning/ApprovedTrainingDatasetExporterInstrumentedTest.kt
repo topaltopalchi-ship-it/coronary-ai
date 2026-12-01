@@ -59,7 +59,14 @@ class ApprovedTrainingDatasetExporterInstrumentedTest {
         val manifestFile = File(context.cacheDir, "export-manifest-$index.json")
         manifestFile.writeText(manifest.toString())
         val auditFile = File(context.cacheDir, "export-audit-$index.json")
-        auditFile.writeText("{\"event\":\"approved_sample_admitted\"}")
+        auditFile.writeText(
+            JSONObject()
+                .put("event", "approved_sample_admitted")
+                .put("sampleId", sampleId)
+                .put("reviewStatus", "ACCEPTED")
+                .put("reviewerId", "reviewer-test")
+                .toString()
+        )
         try {
             EncryptedMediaStore.encrypt(frame, File(sampleDir, "frame.caim"))
             EncryptedMediaStore.encrypt(mask, File(sampleDir, "mask.u8.caim"))
