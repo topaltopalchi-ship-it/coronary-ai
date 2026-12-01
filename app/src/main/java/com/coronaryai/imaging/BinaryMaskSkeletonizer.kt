@@ -33,43 +33,52 @@ data class BinarySkeletonGraph(
      * Branched, cyclic, or topologically ambiguous graphs are rejected.
      */
     fun orderedSimplePathOrNull(): List<SkeletonPixel>? {
-        // Recompute topology from the actual coordinate set. Stored neighbor counts are
-        // diagnostic metadata and may differ from the no-corner-cut path adjacency.
-        val byCoordinate = skeletonPixels.associateBy { it.x to it.y }
-        if (byCoordinate.size != skeletonPixels.size) return null
-        val neighbors = skeletonPixels.associate { pixel ->
-            val adjacent = ArrayList<SkeletonPixel>(2)
+        // Build an explicitly undirected graph. Packed coordinate keys avoid relying on
+        // Pair/infix-expression parsing and ensure every accepted edge is reciprocal.
+        fun key(x: Int, y: Int): Long =
+            (x.toLong() shl 32) xor (y.toLong() and 0xffffffffL)
+
+        val pixelsByKey = HashMap<Long, SkeletonPixel>(skeletonPixels.size)
+        for (pixel in skeletonPixels) {
+            if (pixelsByKey.put(key(pixel.x, pixel.y), pixel) != null) return null
+        }
+        val adjacency = HashMap<Long, MutableSet<Long>>(skeletonPixels.size)
+        pixelsByKey.keys.forEach { adjacency[it] = LinkedHashSet() }
+
+        for (pixel in skeletonPixels) {
+            val source = key(pixel.x, pixel.y)
             for (dy in -1..1) for (dx in -1..1) {
                 if (dx == 0 && dy == 0) continue
-                val candidate = byCoordinate[pixel.x + dx to pixel.y + dy] ?: continue
+                val target = key(pixel.x + dx, pixel.y + dy)
+                if (target !in pixelsByKey || source >= target) continue
+                // Do not create a diagonal shortcut when either orthogonal bridge exists.
                 if (dx != 0 && dy != 0 &&
-                    (byCoordinate[pixel.x + dx to pixel.y] != null ||
-                        byCoordinate[pixel.x to pixel.y + dy] != null)
+                    (key(pixel.x + dx, pixel.y) in pixelsByKey ||
+                        key(pixel.x, pixel.y + dy) in pixelsByKey)
                 ) continue
-                adjacent += candidate
+                adjacency.getValue(source).add(target)
+                adjacency.getValue(target).add(source)
             }
-            (pixel.x to pixel.y) to adjacent
         }
-        val degrees = neighbors.values.map { it.size }
-        if (degrees.count { it == 1 } != 2 || degrees.any { it !in 1..2 }) return null
-        val start = skeletonPixels.singleOrNull { neighbors[it.x to it.y]?.size == 1 } ?: return null
+
+        val endpoints = adjacency.filterValues { it.size == 1 }.keys
+        if (endpoints.size != 2 || adjacency.values.any { it.isEmpty() || it.size > 2 }) return null
+        val start = endpoints.first()
         val ordered = ArrayList<SkeletonPixel>(skeletonPixels.size)
-        val visited = HashSet<Pair<Int, Int>>()
-        var previous: Pair<Int, Int>? = null
+        val visited = HashSet<Long>(skeletonPixels.size)
+        var previous: Long? = null
         var current = start
+
         while (true) {
-            val key = current.x to current.y
-            if (!visited.add(key)) return null
-            ordered += current
-            val next = neighbors[key].orEmpty()
-                .map { it.x to it.y }
-                .filter { it != previous && it !in visited }
+            if (!visited.add(current)) return null
+            ordered += pixelsByKey[current] ?: return null
+            val next = adjacency.getValue(current).filter { it != previous && it !in visited }
             if (next.isEmpty()) break
             if (next.size != 1) return null
-            previous = key
-            current = byCoordinate[next.single()] ?: return null
+            previous = current
+            current = next.single()
         }
-        return ordered.takeIf { it.size == skeletonPixels.size }
+        return ordered.takeIf { it.size == skeletonPixels.size && current in endpoints }
     }
 }
 
