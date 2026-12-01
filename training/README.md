@@ -76,7 +76,7 @@ python training/train_coronary_unet.py \
   --batch-size 4
 ```
 
-The script saves the best validation checkpoint, exports `coronary_unet.tflite`, computes its SHA-256, and writes a package `manifest.json` with explicit class roles. Copy the complete package into the app's local model import flow only after reviewing the artifact and its metadata.
+The training command requires the review CSV produced by `review_masks.py`. Every manifest image must have a matching image/mask entry marked `accepted`; missing, rejected, unreviewed, mismatched, or out-of-dataset paths block training. The script saves the best validation checkpoint, exports `coronary_unet.tflite`, computes its SHA-256, and writes a package `manifest.json` with explicit class roles. Copy the complete package into the app's local model import flow only after reviewing the artifact and its metadata.
 
 For a GPU, install the TensorFlow build appropriate for that machine. CPU training works but may be slow. The first run is not a promise of useful accuracy; inspect training curves and patient-level test metrics.
 
