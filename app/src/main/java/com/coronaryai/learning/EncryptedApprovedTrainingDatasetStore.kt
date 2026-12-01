@@ -1,6 +1,7 @@
 package com.coronaryai.learning
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import com.coronaryai.media.EncryptedMediaStore
 import java.io.File
 import java.io.IOException
@@ -47,6 +48,9 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
             review, expectedFrameSha256, expectedWidth, expectedHeight
         )
         if (!eligibility.eligible) return Result.Rejected(eligibility.reasons)
+        if ((review.correctedPrediction ?: review.prediction).task != CoronaryTeacherTask.VESSEL_SEGMENTATION) {
+            return Result.Rejected(listOf("unsupported_training_task"))
+        }
         if (!sourceFrame.isFile || sourceFrame.length() <= 0L) {
             return Result.Rejected(listOf("source_frame_unavailable"))
         }
@@ -58,6 +62,18 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
             val actualDigest = sha256(sourceFrame)
             if (!actualDigest.equals(expectedFrameSha256, ignoreCase = true)) {
                 return Result.Rejected(listOf("source_frame_digest_mismatch"))
+            }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(sourceFrame.absolutePath, bounds)
+            if (bounds.outWidth != expectedWidth || bounds.outHeight != expectedHeight) {
+                return Result.Rejected(listOf("source_image_dimensions_mismatch"))
+            }
+            val reviewed = review.correctedPrediction ?: review.prediction
+            val rasterizedMask = when (
+                val result = TeacherPolygonMaskRasterizer.rasterize(expectedWidth, expectedHeight, reviewed.regions)
+            ) {
+                is TeacherPolygonMaskRasterizer.Result.Success -> result.pixels
+                is TeacherPolygonMaskRasterizer.Result.Rejected -> return Result.Rejected(listOf(result.reason))
             }
             if (!root.exists() && !root.mkdirs()) {
                 return Result.Failed("dataset_directory_unavailable")
@@ -72,8 +88,15 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
             if (!staging.mkdir()) return Result.Failed("staging_directory_unavailable")
             try {
                 EncryptedMediaStore.encrypt(sourceFrame, File(staging, "frame.caim"))
+                val maskPlain = File(staging, "mask.u8.tmp")
+                maskPlain.writeBytes(rasterizedMask)
+                rasterizedMask.fill(0)
+                try {
+                    EncryptedMediaStore.encrypt(maskPlain, File(staging, "mask.u8.caim"))
+                } finally {
+                    maskPlain.delete()
+                }
 
-                val reviewed = review.correctedPrediction ?: review.prediction
                 val reviewerToken = UUID.randomUUID().toString()
                 val manifest = buildManifest(
                     sampleId = sampleId,
@@ -138,6 +161,8 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
             .put("frameSha256", reviewed.sourceFrameSha256.lowercase())
             .put("sourceWidth", reviewed.sourceWidth)
             .put("sourceHeight", reviewed.sourceHeight)
+            .put("maskEncoding", "UINT8_RAW")
+            .put("maskValues", JSONObject().put("0", "BACKGROUND").put("1", "VESSEL_LUMEN").put("2", "LESION_REGION"))
             .put("task", reviewed.task.name)
             .put("teacherModelId", reviewed.modelId)
             .put("teacherModelVersion", reviewed.modelVersion)
