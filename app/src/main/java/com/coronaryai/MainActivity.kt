@@ -249,9 +249,6 @@ private fun CoronaryAiApp() {
         }
 
         Scaffold(containerColor = androidx.compose.ui.graphics.Color(0xFF101827)) { padding ->
-            val tileModifier = Modifier
-                .height(112.dp)
-                .clickable { section -> }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
