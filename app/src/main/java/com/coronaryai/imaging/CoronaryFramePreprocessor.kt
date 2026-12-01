@@ -22,6 +22,12 @@ object CoronaryFramePreprocessor {
     ): ModelTensor {
         require(!source.isRecycled) { "Source frame has been recycled" }
         require(source.width > 0 && source.height > 0)
+        require(
+            provenance.originalWidth == source.width &&
+                provenance.originalHeight == source.height
+        ) {
+            "Frame provenance dimensions must match the bitmap coordinate system"
+        }
         require(targetWidth in 16..MAX_SIDE && targetHeight in 16..MAX_SIDE)
         val pixelCount = targetWidth.toLong() * targetHeight
         require(pixelCount <= MAX_PIXELS) { "Requested model input is too large" }
