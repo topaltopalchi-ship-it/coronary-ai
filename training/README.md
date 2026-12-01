@@ -59,6 +59,26 @@ python training/review_masks.py \
 
 Keyboard shortcuts: A = accept, R = needs rework, U = clear decision, Left/Right = navigate, O = toggle overlay, 1 = toggle lumen, 2 = toggle lesion, Ctrl+S = save review log. This is a visual quality-control aid, not proof of clinical annotation correctness. Have a qualified clinician review the final labels.
 
+
+## Synthetic software smoke test (no real patient data)
+
+Before using any real dataset, you can test the file-generation and structural-validation path with artificial geometric drawings. These are **not angiograms**, are not anatomically representative, and must never be used to train a model or claim performance.
+
+```bash
+python training/smoke_test_data_pipeline.py
+```
+
+The smoke test creates a temporary dataset, validates 12 image/mask pairs, checks patient-level split separation, and verifies the review-log structure. It does not require TensorFlow. The temporary dataset is removed when the test finishes. It does not test the desktop GUI, neural-network training, TFLite conversion, or clinical validity.
+
+To create a persistent demo folder for manually opening the reviewer, run:
+
+```bash
+python training/make_synthetic_demo.py --output-dir /secure/coronary-synthetic-demo
+python training/review_masks.py --manifest /secure/coronary-synthetic-demo/coronary_manifest.csv
+```
+
+Do not pass this synthetic demo manifest to the training command.
+
 ## Train and export
 
 Python 3.10/3.11 is recommended. On a machine with a supported TensorFlow build:
