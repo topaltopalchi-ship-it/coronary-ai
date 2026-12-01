@@ -47,9 +47,9 @@ def load_manifest(path: Path):
             if not image.is_file() or not mask.is_file():
                 raise FileNotFoundError(f"Missing image or mask at CSV line {line}")
             with Image.open(mask) as im:
-                if im.mode not in ("L", "P"):
+                if im.mode != "L":
                     raise ValueError(f"Mask must be single-channel grayscale: {mask}")
-                values = set(np.unique(np.asarray(im.convert("L"))).tolist())
+                values = set(np.unique(np.asarray(im)).tolist())
                 if not values.issubset({0, 1, 2}):
                     raise ValueError(f"Mask labels must be 0,1,2 only: {mask}; got {values}")
             records.append({
