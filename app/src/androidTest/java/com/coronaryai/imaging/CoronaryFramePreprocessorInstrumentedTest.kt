@@ -64,6 +64,20 @@ class CoronaryFramePreprocessorInstrumentedTest {
         }
     }
 
+    @Test fun rejectsProvenanceDimensionsThatDoNotMatchBitmapCoordinates() {
+        val source = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        try {
+            try {
+                CoronaryFramePreprocessor.prepare(source, 16, 16, provenance(8, 16))
+                fail("Expected mismatched provenance geometry rejection")
+            } catch (_: IllegalArgumentException) {
+                // Expected: calibration and masks must share the bitmap coordinate system.
+            }
+        } finally {
+            source.recycle()
+        }
+    }
+
     @Test fun rejectsRecycledBitmapAndOversizedInput() {
         val recycled = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
         recycled.recycle()
