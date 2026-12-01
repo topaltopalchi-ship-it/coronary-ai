@@ -19,7 +19,6 @@ import org.json.JSONObject
  */
 class EncryptedApprovedTrainingDatasetStore(context: Context) {
     private val root = File(context.noBackupFilesDir, "coronary_training_dataset")
-    private val cache = context.cacheDir
 
     sealed class Result {
         data class Stored(val sampleId: String) : Result()
@@ -66,7 +65,7 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
                 EncryptedMediaStore.encrypt(sourceFrame, File(staging, "frame.caim"))
 
                 val reviewed = review.correctedPrediction ?: review.prediction
-                val reviewerToken = sha256(review.reviewerId!!.toByteArray(Charsets.UTF_8))
+                val reviewerToken = UUID.randomUUID().toString()
                 val manifest = buildManifest(
                     sampleId = sampleId,
                     review = review,
@@ -85,7 +84,7 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
                     .put("event", "approved_sample_admitted")
                     .put("sampleId", sampleId)
                     .put("reviewStatus", review.status.name)
-                    .put("reviewerTokenSha256", reviewerToken)
+                    .put("reviewerReference", reviewerToken)
                     .put("reviewedAtEpochMillis", review.reviewedAtEpochMillis!!)
                     .put("recordedAtEpochMillis", System.currentTimeMillis())
                     .put("researchOnly", true)
@@ -134,7 +133,7 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
             .put("teacherModelId", reviewed.modelId)
             .put("teacherModelVersion", reviewed.modelVersion)
             .put("reviewStatus", review.status.name)
-            .put("reviewerTokenSha256", reviewerToken)
+            .put("reviewerReference", reviewerToken)
             .put("reviewedAtEpochMillis", review.reviewedAtEpochMillis!!)
             .put("deidentifiedAttested", true)
             .put("researchUseAuthorized", true)
@@ -156,7 +155,4 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { "%02x".format(it) }
 }
