@@ -28,7 +28,9 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
                 regions = listOf(
                     TeacherRegion("VESSEL_LUMEN", listOf(
                         NormalizedImagePoint(0.1, 0.2),
-                        NormalizedImagePoint(0.8, 0.7)
+                        NormalizedImagePoint(0.8, 0.2),
+                        NormalizedImagePoint(0.8, 0.7),
+                        NormalizedImagePoint(0.1, 0.7)
                     ))
                 ),
                 createdAtEpochMillis = 1_800_000_000_000L
