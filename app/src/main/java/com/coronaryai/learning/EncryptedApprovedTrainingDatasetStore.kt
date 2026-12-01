@@ -26,8 +26,17 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
         data class Failed(val reason: String) : Result()
     }
 
-    @Synchronized
     fun admit(
+        sourceFrame: File,
+        review: TeacherReviewRecord,
+        expectedFrameSha256: String,
+        expectedWidth: Int,
+        expectedHeight: Int
+    ): Result = synchronized(ADMISSION_LOCK) {
+        admitLocked(sourceFrame, review, expectedFrameSha256, expectedWidth, expectedHeight)
+    }
+
+    private fun admitLocked(
         sourceFrame: File,
         review: TeacherReviewRecord,
         expectedFrameSha256: String,
@@ -155,4 +164,7 @@ class EncryptedApprovedTrainingDatasetStore(context: Context) {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+    companion object {
+        private val ADMISSION_LOCK = Any()
+    }
 }
