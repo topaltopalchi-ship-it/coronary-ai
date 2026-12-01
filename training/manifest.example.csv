@@ -1,0 +1,4 @@
+split,patient_id,image_path,mask_path
+train,case_001,images/case_001_frame_001.png,masks/case_001_frame_001.png
+val,case_002,images/case_002_frame_001.png,masks/case_002_frame_001.png
+test,case_003,images/case_003_frame_001.png,masks/case_003_frame_001.png
