@@ -46,6 +46,29 @@ data class CoronarySegmentationSpec private constructor(
     fun classIndexFor(role: CoronarySegmentationRole): Int? =
         bindings.singleOrNull { it.role == role }?.classIndex
 
+    /**
+     * Checks that runtime output belongs to this exact model contract before any
+     * semantic class index is used. Returns a rejection reason, or null when valid.
+     */
+    fun incompatibilityReason(
+        actualModelId: String?,
+        actualModelVersion: String?,
+        outputShape: List<Int>
+    ): String? {
+        if (actualModelId != modelId || actualModelVersion != modelVersion) {
+            return "Segmentation specification does not match the loaded model identity/version"
+        }
+        if (outputShape.size != 4 || outputShape[0] != 1) {
+            return "Expected a single-batch NHWC segmentation output"
+        }
+        if (outputShape[1] <= 0 || outputShape[2] <= 0 ||
+            outputShape[3] != classCount
+        ) {
+            return "Segmentation output dimensions or class count do not match the specification"
+        }
+        return null
+    }
+
     companion object {
         fun create(
             modelId: String,
