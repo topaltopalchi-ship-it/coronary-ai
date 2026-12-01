@@ -136,13 +136,17 @@ class EncryptedApprovedTrainingDatasetStoreInstrumentedTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val frame = createFrame(context, "dataset-admission-digest-mismatch.png")
         val actualDigest = digest(frame)
-        val wrongDigest = "f".repeat(64)
         val root = File(context.noBackupFilesDir, "coronary_training_dataset")
         try {
+            frame.appendBytes(byteArrayOf(0x41, 0x42, 0x43))
             val result = EncryptedApprovedTrainingDatasetStore(context).admit(
-                frame, review(actualDigest), wrongDigest, 64, 48, "patient-group-token-0001"
+                frame, review(actualDigest), actualDigest, 64, 48, "patient-group-token-0001"
             )
             assertTrue(result is EncryptedApprovedTrainingDatasetStore.Result.Rejected)
+            assertEquals(
+                listOf("source_frame_digest_mismatch"),
+                (result as EncryptedApprovedTrainingDatasetStore.Result.Rejected).reasons
+            )
             assertFalse(File(root, actualDigest).exists())
         } finally {
             frame.delete()
