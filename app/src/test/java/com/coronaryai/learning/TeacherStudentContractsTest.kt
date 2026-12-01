@@ -127,6 +127,24 @@ class TeacherStudentContractsTest {
         assertTrue("region_0_coordinate_out_of_bounds" in result.reasons)
     } 
     @Test
+    fun vesselSegmentationRejectsBranchNamesAsPixelClassLabels() {
+        val invalid = prediction().copy(
+            regions = listOf(
+                TeacherRegion("LAD", listOf(
+                    NormalizedImagePoint(0.1, 0.2),
+                    NormalizedImagePoint(0.4, 0.2),
+                    NormalizedImagePoint(0.4, 0.7)
+                ))
+            )
+        )
+        val result = TeacherTrainingEligibility.evaluate(
+            acceptedReview().copy(prediction = invalid), digest, 1024, 768
+        )
+        assertFalse(result.eligible)
+        assertTrue("region_0_unknown_segmentation_label" in result.reasons)
+    }
+
+    @Test
     fun segmentationPolylinesAreNotAcceptedAsPixelMasks() {
         val invalid = prediction().copy(
             regions = listOf(
