@@ -114,9 +114,23 @@ object TeacherTrainingEligibility {
             expectedHeight = expectedHeight
         )
 
-        if (review.correctedPrediction != null &&
-            review.correctedPrediction.sourceFrameSha256 != review.prediction.sourceFrameSha256
-        ) reasons += "correction_frame_mismatch"
+        if (review.status == TeacherReviewStatus.EDITED && review.correctedPrediction == null) {
+            reasons += "edited_review_requires_corrected_prediction"
+        }
+        if (review.status == TeacherReviewStatus.ACCEPTED && review.correctedPrediction != null) {
+            reasons += "accepted_review_must_not_include_correction"
+        }
+        review.correctedPrediction?.let { corrected ->
+            val original = review.prediction
+            if (corrected.candidateId != original.candidateId ||
+                corrected.task != original.task ||
+                corrected.modelId != original.modelId ||
+                corrected.modelVersion != original.modelVersion ||
+                corrected.sourceFrameSha256 != original.sourceFrameSha256 ||
+                corrected.sourceWidth != original.sourceWidth ||
+                corrected.sourceHeight != original.sourceHeight
+            ) reasons += "correction_provenance_mismatch"
+        }
 
         return TrainingEligibility(reasons.isEmpty(), reasons.distinct())
     }
