@@ -41,7 +41,11 @@ class ApprovedTrainingDatasetExporter(context: Context) {
         val height: Int
     )
 
-    fun export(destination: File): Result {
+    fun export(destination: File): Result = synchronized(EXPORT_LOCK) {
+        exportLocked(destination)
+    }
+
+    private fun exportLocked(destination: File): Result {
         val target = try { destination.canonicalFile } catch (_: IOException) {
             return Result.Rejected("invalid_export_destination")
         }
@@ -201,6 +205,14 @@ class ApprovedTrainingDatasetExporter(context: Context) {
     }
 
     private fun writeRgbPng(source: File, destination: File, width: Int, height: Int) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(source.absolutePath, bounds)
+        if (bounds.outWidth != width || bounds.outHeight != height) {
+            throw ExportRejected("source_frame_dimensions_changed")
+        }
+        if (bounds.outMimeType !in setOf("image/png", "image/jpeg")) {
+            throw ExportRejected("source_frame_format_not_supported")
+        }
         val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
         val bitmap = BitmapFactory.decodeFile(source.absolutePath, options)
             ?: throw ExportRejected("source_frame_decode_failed")
@@ -243,6 +255,10 @@ class ApprovedTrainingDatasetExporter(context: Context) {
     }
 
     private class ExportRejected(message: String) : Exception(message)
+
+    companion object {
+        private val EXPORT_LOCK = Any()
+    }
 }
 
 /** Minimal PNG encoder that guarantees PNG color type 0 (8-bit grayscale). */
