@@ -11,7 +11,7 @@ from googleapiclient.http import MediaIoBaseDownload
 
 FOLDER_ID = "1PE9IT-vRQmbQ0wZSujiFMtvnffrxWvKq"
 FOLDER_MIME = "application/vnd.google-apps.folder"
-SCOPES = ["https://www.googleapis.com/auth/drive.readonly"]
+SCOPES = ["https://www.googleapis.com/auth/drive"]
 
 
 def make_drive_client():
