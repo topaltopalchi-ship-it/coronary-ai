@@ -1,10 +1,8 @@
 import argparse
-import base64
-import json
 import os
 from pathlib import Path
 
-from google.oauth2 import service_account
+from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
@@ -13,14 +11,27 @@ RESULTS_FOLDER_ID = "1ji9rEWcWgVv_wdGj1_WK2IFxT-khKE_k"
 
 
 def make_drive_client():
-    encoded = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON_B64", "").strip()
-    if not encoded:
-        raise SystemExit("MISSING_SECRET: GDRIVE_SERVICE_ACCOUNT_JSON_B64")
-    try:
-        info = json.loads(base64.b64decode(encoded, validate=True).decode("utf-8"))
-        credentials = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
-    except Exception as exc:
-        raise SystemExit(f"INVALID_SERVICE_ACCOUNT_SECRET: {type(exc).__name__}") from exc
+    client_id = os.environ.get("GDRIVE_OAUTH_CLIENT_ID", "").strip()
+    client_secret = os.environ.get("GDRIVE_OAUTH_CLIENT_SECRET", "").strip()
+    refresh_token = os.environ.get("GDRIVE_OAUTH_REFRESH_TOKEN", "").strip()
+    missing = [
+        name for name, value in [
+            ("GDRIVE_OAUTH_CLIENT_ID", client_id),
+            ("GDRIVE_OAUTH_CLIENT_SECRET", client_secret),
+            ("GDRIVE_OAUTH_REFRESH_TOKEN", refresh_token),
+        ] if not value
+    ]
+    if missing:
+        raise SystemExit("MISSING_GITHUB_SECRETS: " + ", ".join(missing))
+
+    credentials = Credentials(
+        token=None,
+        refresh_token=refresh_token,
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=client_id,
+        client_secret=client_secret,
+        scopes=SCOPES,
+    )
     return build("drive", "v3", credentials=credentials, cache_discovery=False)
 
 
