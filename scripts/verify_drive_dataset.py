@@ -7,7 +7,25 @@ SCOPES = ["https://www.googleapis.com/auth/drive.readonly"]
 
 raw = os.environ["GDRIVE_SERVICE_ACCOUNT_JSON"]
 import json
-info = json.loads(raw)
+import re
+try:
+    info = json.loads(raw)
+except json.JSONDecodeError:
+    # Mobile text editors sometimes turn the escaped PEM newlines into
+    # literal line breaks inside the private_key JSON string.
+    pattern = r'("private_key"\\s*:\\s*")([\\s\\S]*?)("\\s*,\\s*"client_email")'
+    repaired, count = re.subn(
+        pattern,
+        lambda m: m.group(1) + m.group(2).replace("\\r\\n", "\\n").replace("\\r", "\\n").replace("\\n", "\\\\n") + m.group(3),
+        raw,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit("INVALID_SERVICE_ACCOUNT_JSON: Could not safely repair private_key formatting. Recreate the GitHub Secret from the original downloaded JSON file.")
+    try:
+        info = json.loads(repaired)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"INVALID_SERVICE_ACCOUNT_JSON: Secret is malformed near line {exc.lineno}, column {exc.colno}. Recreate it from the original downloaded JSON file.") from exc
 credentials = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
 drive = build("drive", "v3", credentials=credentials, cache_discovery=False)
 
