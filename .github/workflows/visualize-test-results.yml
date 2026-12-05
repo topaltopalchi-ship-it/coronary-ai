@@ -14,6 +14,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Validate Python scripts
+        run: python -m py_compile scripts/train_stenosis.py scripts/create_test_visual_report.py scripts/download_drive_results.py scripts/upload_drive_results.py
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
