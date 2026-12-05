@@ -19,10 +19,20 @@ class StenosisDataset(Dataset):
             raise FileNotFoundError(f"Missing image/mask directory for {split}: {self.image_dir} | {self.mask_dir}")
 
         self.samples = []
-        for image_path in sorted(self.image_dir.glob("*.png")):
+        image_paths = sorted(self.image_dir.glob("*.png"))
+        mask_paths = sorted(self.mask_dir.glob("*_mask.png"))
+        mask_stems = {p.name.removesuffix("_mask.png") for p in mask_paths}
+        image_stems = {p.stem for p in image_paths}
+        if image_stems != mask_stems:
+            missing_masks = sorted(image_stems - mask_stems)[:10]
+            orphan_masks = sorted(mask_stems - image_stems)[:10]
+            raise RuntimeError(
+                f"{split}: image/mask mismatch; missing_masks={missing_masks}, "
+                f"orphan_masks={orphan_masks}"
+            )
+        for image_path in image_paths:
             mask_path = self.mask_dir / f"{image_path.stem}_mask.png"
-            if mask_path.is_file():
-                self.samples.append((image_path, mask_path))
+            self.samples.append((image_path, mask_path))
 
         if not self.samples:
             raise RuntimeError(f"No image-mask pairs found for {split}")
@@ -33,8 +43,14 @@ class StenosisDataset(Dataset):
 
     def __getitem__(self, index):
         image_path, mask_path = self.samples[index]
-        image = Image.open(image_path).convert("L").resize((512, 512), Image.Resampling.BILINEAR)
-        mask = Image.open(mask_path).convert("L").resize((512, 512), Image.Resampling.NEAREST)
+        with Image.open(image_path) as source_image, Image.open(mask_path) as source_mask:
+            if source_image.size != source_mask.size:
+                raise ValueError(
+                    f"Image/mask dimensions differ for {image_path.name}: "
+                    f"{source_image.size} vs {source_mask.size}"
+                )
+            image = source_image.convert("L").resize((512, 512), Image.Resampling.BILINEAR)
+            mask = source_mask.convert("L").resize((512, 512), Image.Resampling.NEAREST)
         image_array = np.asarray(image, dtype=np.float32) / 255.0
         mask_array = (np.asarray(mask, dtype=np.float32) > 0).astype(np.float32)
         image_tensor = torch.from_numpy(image_array).unsqueeze(0)
@@ -111,22 +127,28 @@ def evaluate(model, loader, criterion, device):
     model.eval()
     total_loss = 0.0
     total_dice = 0.0
+    total_samples = 0
     with torch.no_grad():
         for images, masks in loader:
             images = images.to(device).float()
             masks = masks.to(device).float()
             outputs = model(images)
-            total_loss += (criterion(outputs, masks) + dice_loss(outputs, masks)).item()
-            total_dice += dice_score(outputs, masks).item()
-    return total_loss / len(loader), total_dice / len(loader)
+            batch_size = images.size(0)
+            batch_loss = criterion(outputs, masks) + dice_loss(outputs, masks)
+            total_loss += batch_loss.item() * batch_size
+            for index in range(batch_size):
+                total_dice += dice_score(outputs[index:index + 1], masks[index:index + 1]).item()
+            total_samples += batch_size
+    return total_loss / total_samples, total_dice / total_samples
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="data/stenosis_binary_dataset")
     parser.add_argument("--output", default="outputs")
-    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=2)
+    parser.add_argument("--patience", type=int, default=4)
     args = parser.parse_args()
 
     torch.set_num_threads(2)
@@ -146,6 +168,8 @@ def main():
     criterion = nn.BCEWithLogitsLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=0.0001)
     best_dice = -1.0
+    best_epoch = 0
+    epochs_without_improvement = 0
     history = []
 
     print("DEVICE=cpu", flush=True)
@@ -175,8 +199,16 @@ def main():
 
         if val_dice > best_dice:
             best_dice = val_dice
+            best_epoch = epoch + 1
+            epochs_without_improvement = 0
             torch.save(model.state_dict(), output_dir / "stenosis_unet_best.pth")
             print(f"BEST_CHECKPOINT_SAVED val_dice={best_dice:.6f}", flush=True)
+        else:
+            epochs_without_improvement += 1
+            print(f"NO_VALIDATION_IMPROVEMENT count={epochs_without_improvement}/{args.patience}", flush=True)
+            if epochs_without_improvement >= args.patience:
+                print("EARLY_STOPPING_TRIGGERED", flush=True)
+                break
 
     model.load_state_dict(torch.load(output_dir / "stenosis_unet_best.pth", map_location=device))
     test_loss, test_dice = evaluate(model, test_loader, criterion, device)
@@ -185,7 +217,10 @@ def main():
         "input_channels": 1,
         "image_size": [512, 512],
         "base_channels": [16, 32, 64, 128, 256],
-        "epochs": args.epochs,
+        "epochs_requested": args.epochs,
+        "epochs_completed": len(history),
+        "best_epoch": best_epoch,
+        "early_stopping_patience": args.patience,
         "batch_size": args.batch_size,
         "optimizer": "Adam",
         "learning_rate": 0.0001,
