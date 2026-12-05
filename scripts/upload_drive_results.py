@@ -65,9 +65,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="outputs")
     parser.add_argument("--reports-only", action="store_true")
+    parser.add_argument("--diagnostics-only", action="store_true")
     args = parser.parse_args()
     output = Path(args.output)
+    if args.diagnostics_only and args.reports_only:
+        raise SystemExit("CHOOSE_ONLY_ONE_UPLOAD_MODE")
     required = (
+        [output / "test_error_diagnostics.csv", output / "test_error_diagnostics.json"]
+        if args.diagnostics_only else
         [output / "test_visual_report.png", output / "test_sample_metrics.csv"]
         if args.reports_only else
         [output / "stenosis_unet_best.pth", output / "metrics.json",
@@ -80,7 +85,9 @@ def main():
     drive = make_drive_client()
     for path in required:
         upload_file(drive, path)
-    print("DRIVE_REPORTS_UPLOAD_COMPLETED" if args.reports_only else "DRIVE_RESULTS_UPLOAD_COMPLETED", flush=True)
+    print("DRIVE_DIAGNOSTICS_UPLOAD_COMPLETED" if args.diagnostics_only else
+          "DRIVE_REPORTS_UPLOAD_COMPLETED" if args.reports_only else
+          "DRIVE_RESULTS_UPLOAD_COMPLETED", flush=True)
 
 
 if __name__ == "__main__":
