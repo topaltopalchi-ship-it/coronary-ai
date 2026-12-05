@@ -69,7 +69,8 @@ def main():
         THRESHOLDS,
         key=lambda t: (val_results[str(t)]["dice"], -abs(t - 0.5))
     )
-    test_results = evaluate_thresholds(model, test_loader, [0.50, best_threshold], device)
+    test_thresholds = sorted(set([0.50, best_threshold]))
+    test_results = evaluate_thresholds(model, test_loader, test_thresholds, device)
 
     result = {
         "purpose": "Validation-only threshold calibration; no model retraining",
