@@ -66,7 +66,7 @@ def main():
     parser.add_argument("--output", default="outputs")
     args = parser.parse_args()
     output = Path(args.output)
-    required = [output / "stenosis_unet_best.pth", output / "metrics.json"]
+    required = [\n        output / "stenosis_unet_best.pth",\n        output / "metrics.json",\n        output / "test_visual_report.png",\n        output / "test_sample_metrics.csv",\n    ]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("MISSING_OUTPUT_FILES: " + ", ".join(missing))
