@@ -64,6 +64,7 @@ def upload_file(drive, path: Path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="outputs")
+    parser.add_argument("--reports-only", action="store_true")
     args = parser.parse_args()
     output = Path(args.output)
     required = [\n        output / "stenosis_unet_best.pth",\n        output / "metrics.json",\n        output / "test_visual_report.png",\n        output / "test_sample_metrics.csv",\n    ]
@@ -74,7 +75,7 @@ def main():
     drive = make_drive_client()
     for path in required:
         upload_file(drive, path)
-    print("DRIVE_RESULTS_UPLOAD_COMPLETED", flush=True)
+    print("DRIVE_REPORTS_UPLOAD_COMPLETED" if args.reports_only else "DRIVE_RESULTS_UPLOAD_COMPLETED", flush=True)
 
 
 if __name__ == "__main__":
