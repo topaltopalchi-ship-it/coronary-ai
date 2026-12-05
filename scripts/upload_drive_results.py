@@ -67,7 +67,12 @@ def main():
     parser.add_argument("--reports-only", action="store_true")
     args = parser.parse_args()
     output = Path(args.output)
-    required = [\n        output / "stenosis_unet_best.pth",\n        output / "metrics.json",\n        output / "test_visual_report.png",\n        output / "test_sample_metrics.csv",\n    ]
+    required = (
+        [output / "test_visual_report.png", output / "test_sample_metrics.csv"]
+        if args.reports_only else
+        [output / "stenosis_unet_best.pth", output / "metrics.json",
+         output / "test_visual_report.png", output / "test_sample_metrics.csv"]
+    )
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("MISSING_OUTPUT_FILES: " + ", ".join(missing))
