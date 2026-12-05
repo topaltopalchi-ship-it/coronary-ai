@@ -1,0 +1,68 @@
+name: Compare baseline vs percentile intensity normalization
+
+on:
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: "Maximum epochs for each model (early stopping enabled)"
+        required: true
+        default: "10"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  compare-normalization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy pillow google-api-python-client google-auth
+
+      - name: Download dataset
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
+        run: python scripts/download_drive_dataset.py --output data/stenosis_binary_dataset
+
+      - name: Verify dataset
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root=Path("data/stenosis_binary_dataset")
+          expected={"train":997,"val":200,"test":300}
+          for split,count in expected.items():
+              images=list((root/split/"images").glob("*.png"))
+              masks=list((root/split/"masks").glob("*_mask.png"))
+              assert len(images)==count, f"{split} images: {len(images)}"
+              assert len(masks)==count, f"{split} masks: {len(masks)}"
+              assert {p.stem for p in images}=={p.name.removesuffix("_mask.png") for p in masks}
+          print("DATASET_INTEGRITY_OK")
+          PY
+
+      - name: Train matched baseline and percentile models
+        run: |
+          python scripts/train_normalization_comparison.py \
+            --data data/stenosis_binary_dataset \
+            --output outputs/normalization \
+            --epochs "${{ inputs.epochs }}" \
+            --batch-size 2 --patience 4 --seed 20261205
+
+      - name: Upload comparison reports and checkpoints to Google Drive
+        if: success()
+        env:
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_OAUTH_REFRESH_TOKEN: ${{ secrets.GDRIVE_OAUTH_REFRESH_TOKEN }}
+        run: python scripts/upload_drive_results.py --normalization-experiment-only --output outputs/normalization
