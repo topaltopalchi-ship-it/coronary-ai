@@ -35,10 +35,11 @@ def make_drive_client():
     return build("drive", "v3", credentials=credentials, cache_discovery=False)
 
 
-def upload_file(drive, path: Path):
+def upload_file(drive, path: Path, upload_name=None):
+    upload_name = upload_name or path.name
     # Replace an older result with the same name to avoid ambiguous duplicates.
     response = drive.files().list(
-        q=f"'{RESULTS_FOLDER_ID}' in parents and name='{path.name}' and trashed=false",
+        q=f"'{RESULTS_FOLDER_ID}' in parents and name='{upload_name}' and trashed=false",
         fields="files(id,name)",
         pageSize=100,
         supportsAllDrives=True,
@@ -53,7 +54,7 @@ def upload_file(drive, path: Path):
 
     media = MediaFileUpload(str(path), resumable=True)
     created = drive.files().create(
-        body={"name": path.name, "parents": [RESULTS_FOLDER_ID]},
+        body={"name": upload_name, "parents": [RESULTS_FOLDER_ID]},
         media_body=media,
         fields="id,name,size,webViewLink",
         supportsAllDrives=True,
@@ -67,12 +68,17 @@ def main():
     parser.add_argument("--reports-only", action="store_true")
     parser.add_argument("--diagnostics-only", action="store_true")
     parser.add_argument("--intensity-only", action="store_true")
+    parser.add_argument("--normalization-experiment-only", action="store_true")
     args = parser.parse_args()
     output = Path(args.output)
-    modes = sum([args.diagnostics_only, args.reports_only, args.intensity_only])
+    modes = sum([args.diagnostics_only, args.reports_only, args.intensity_only, args.normalization_experiment_only])
     if modes > 1:
         raise SystemExit("CHOOSE_ONLY_ONE_UPLOAD_MODE")
     required = (
+        [output / "normalization_comparison.json", output / "normalization_comparison.csv",
+         output / "baseline" / "metrics.json", output / "baseline" / "best.pth", output / "baseline" / "test_metrics.csv",
+         output / "percentile" / "metrics.json", output / "percentile" / "best.pth", output / "percentile" / "test_metrics.csv"]
+        if args.normalization_experiment_only else
         [output / "image_intensity_report.csv", output / "image_intensity_report.json"]
         if args.intensity_only else
         [output / "test_error_diagnostics.csv", output / "test_error_diagnostics.json"]
@@ -87,9 +93,17 @@ def main():
         raise SystemExit("MISSING_OUTPUT_FILES: " + ", ".join(missing))
 
     drive = make_drive_client()
-    for path in required:
-        upload_file(drive, path)
-    print("DRIVE_INTENSITY_UPLOAD_COMPLETED" if args.intensity_only else
+    if args.normalization_experiment_only:
+        names = ["normalization_comparison.json", "normalization_comparison.csv",
+                 "baseline_metrics.json", "baseline_checkpoint.pth", "baseline_test_metrics.csv",
+                 "percentile_metrics.json", "percentile_checkpoint.pth", "percentile_test_metrics.csv"]
+        for path, name in zip(required, names):
+            upload_file(drive, path, name)
+    else:
+        for path in required:
+            upload_file(drive, path)
+    print("DRIVE_NORMALIZATION_UPLOAD_COMPLETED" if args.normalization_experiment_only else
+          "DRIVE_INTENSITY_UPLOAD_COMPLETED" if args.intensity_only else
           "DRIVE_DIAGNOSTICS_UPLOAD_COMPLETED" if args.diagnostics_only else
           "DRIVE_REPORTS_UPLOAD_COMPLETED" if args.reports_only else
           "DRIVE_RESULTS_UPLOAD_COMPLETED", flush=True)
