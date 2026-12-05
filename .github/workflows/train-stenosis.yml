@@ -57,6 +57,9 @@ jobs:
       - name: Train U-Net on CPU
         run: python scripts/train_stenosis.py --data data/stenosis_binary_dataset --output outputs --epochs "${{ inputs.epochs }}" --batch-size 2 --patience 4
 
+      - name: Create test-set visual comparison report
+        run: python scripts/create_test_visual_report.py --data data/stenosis_binary_dataset --checkpoint outputs/stenosis_unet_best.pth --output outputs --samples 12
+
       - name: Save model checkpoint and metrics to Google Drive
         if: success()
         env:
