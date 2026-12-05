@@ -1,0 +1,41 @@
+name: Audit coronary dataset integrity and split leakage
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pillow google-api-python-client google-auth
+
+      - name: Download dataset from Google Drive
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
+        run: python scripts/download_drive_dataset.py --output data/stenosis_binary_dataset
+
+      - name: Run integrity, duplicate, and manifest audit
+        run: python scripts/audit_dataset_integrity.py --data data/stenosis_binary_dataset --output outputs/dataset_audit
+
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coronary-dataset-audit
+          path: outputs/dataset_audit/dataset_audit.json
+          if-no-files-found: error
+          retention-days: 14
