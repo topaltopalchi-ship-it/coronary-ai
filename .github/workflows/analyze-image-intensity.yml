@@ -1,0 +1,43 @@
+name: Analyze coronary image intensity variation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pillow google-api-python-client google-auth
+
+      - name: Download dataset from Google Drive
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
+        run: python scripts/download_drive_dataset.py --output data/stenosis_binary_dataset
+
+      - name: Verify scripts
+        run: python -m py_compile scripts/download_drive_dataset.py scripts/analyze_image_intensity.py scripts/upload_drive_results.py
+
+      - name: Analyze image pixel intensities without changing data
+        run: python scripts/analyze_image_intensity.py --data data/stenosis_binary_dataset --output outputs
+
+      - name: Upload intensity reports to Google Drive
+        env:
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_OAUTH_REFRESH_TOKEN: ${{ secrets.GDRIVE_OAUTH_REFRESH_TOKEN }}
+        run: python scripts/upload_drive_results.py --output outputs --intensity-only
