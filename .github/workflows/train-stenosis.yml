@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       epochs:
-        description: "Number of training epochs (notebook default: 3)"
+        description: "Maximum number of training epochs; early stopping is enabled"
         required: true
-        default: "3"
+        default: "10"
         type: string
 
 permissions:
@@ -55,7 +55,7 @@ jobs:
           PY
 
       - name: Train U-Net on CPU
-        run: python scripts/train_stenosis.py --data data/stenosis_binary_dataset --output outputs --epochs "${{ inputs.epochs }}" --batch-size 2
+        run: python scripts/train_stenosis.py --data data/stenosis_binary_dataset --output outputs --epochs "${{ inputs.epochs }}" --batch-size 2 --patience 4
 
       - name: Save model checkpoint and metrics to Google Drive
         if: success()
