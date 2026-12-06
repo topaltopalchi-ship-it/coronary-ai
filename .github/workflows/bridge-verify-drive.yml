@@ -1,0 +1,33 @@
+name: Bridge - Verify New Repository Drive Access
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout new Coronary AI repository
+        uses: actions/checkout@v4
+        with:
+          repository: tabrizlialtay/Coronery-ai
+          ref: main
+          token: ${{ secrets.BRIDGE_TOKEN }}
+          path: source
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install --disable-pip-version-check google-api-python-client google-auth
+
+      - name: Verify Google Drive dataset
+        working-directory: source
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
+        run: python scripts/verify_drive_dataset.py
