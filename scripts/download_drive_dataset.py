@@ -52,7 +52,7 @@ def list_children(drive, folder_id):
 
 def is_retryable(exc):
     if isinstance(exc, HttpError):
-        return getattr(exc, "status_code", None) in RETRYABLE_HTTP_STATUSES
+        return getattr(getattr(exc, "resp", None), "status", None) in RETRYABLE_HTTP_STATUSES
     return isinstance(exc, (TransportError, TimeoutError, ConnectionError, OSError))
 
 
