@@ -2,6 +2,12 @@ name: Analyze U-Net segmentation errors on validation set
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/analyze-validation-errors.yml
+      - scripts/analyze_validation_errors.py
 
 permissions:
   contents: write
