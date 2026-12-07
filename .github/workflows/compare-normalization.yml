@@ -1,6 +1,11 @@
 name: Compare baseline vs percentile intensity normalization
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/train_normalization_comparison.py'
+      - '.github/workflows/compare-normalization.yml'
   workflow_dispatch:
     inputs:
       epochs:
@@ -56,7 +61,7 @@ jobs:
           python scripts/train_normalization_comparison.py \
             --data data/stenosis_binary_dataset \
             --output outputs/normalization \
-            --epochs "${{ inputs.epochs }}" \
+            --epochs "${{ inputs.epochs || '10' }}" \
             --batch-size 2 --patience 4 --seed 20261205
 
       - name: Upload comparison reports and checkpoints to Google Drive
