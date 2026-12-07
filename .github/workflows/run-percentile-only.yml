@@ -101,19 +101,20 @@ jobs:
             --epochs "${{ inputs.epochs || '10' }}" \
             --batch-size 2 --patience 4 --seed 20261205 --resume
 
-      # Commit small, reproducible reports to Git so a full Actions artifact quota
-      # cannot erase the completed experiment's metrics.
+      # Commit small reports to Git so artifact quota cannot erase experiment metrics.
       - name: Commit experiment metrics to repository
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add \
+          for file in \
             outputs/normalization/baseline/metrics.json \
             outputs/normalization/percentile/metrics.json \
             outputs/normalization/percentile/test_metrics.csv \
             outputs/normalization/normalization_comparison.json \
-            outputs/normalization/normalization_comparison.csv
+            outputs/normalization/normalization_comparison.csv; do
+            if [ -f "$file" ]; then git add "$file"; fi
+          done
           if git diff --cached --quiet; then
             echo "NO_NEW_METRICS_TO_COMMIT"
           else
@@ -121,7 +122,7 @@ jobs:
             git push
           fi
 
-      # Large checkpoints remain optional; the small reports above are saved in Git.
+      # Large checkpoints remain optional; small reports are saved in Git.
       - name: Save checkpoints as a short-lived GitHub artifact
         if: always()
         continue-on-error: true
