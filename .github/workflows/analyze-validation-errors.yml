@@ -1,0 +1,64 @@
+name: Analyze U-Net segmentation errors on validation set
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy pillow google-api-python-client google-auth
+
+      - name: Validate analysis scripts
+        run: python -m py_compile scripts/train_stenosis.py scripts/download_drive_dataset.py scripts/download_drive_results.py scripts/analyze_validation_errors.py
+
+      - name: Download private dataset
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
+        run: python scripts/download_drive_dataset.py --output data/stenosis_binary_dataset
+
+      - name: Download saved baseline model
+        env:
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_OAUTH_REFRESH_TOKEN: ${{ secrets.GDRIVE_OAUTH_REFRESH_TOKEN }}
+        run: python scripts/download_drive_results.py --output outputs
+
+      - name: Analyze validation split only
+        run: python scripts/analyze_validation_errors.py --data data/stenosis_binary_dataset --checkpoint outputs/stenosis_unet_best.pth --output outputs/validation_error_analysis --threshold 0.5
+
+      - name: Save compact reports to repository
+        if: always()
+        run: |
+          if [ ! -f outputs/validation_error_analysis/validation_error_analysis.json ]; then
+            echo "NO_VALIDATION_REPORT_TO_COMMIT"
+            exit 0
+          fi
+          mkdir -p reports/validation
+          cp outputs/validation_error_analysis/validation_error_analysis.json reports/validation/
+          cp outputs/validation_error_analysis/validation_sample_metrics.csv reports/validation/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/validation/
+          if git diff --cached --quiet; then
+            echo "VALIDATION_REPORTS_UNCHANGED"
+          else
+            git commit -m "Add validation-only segmentation error analysis"
+            git push
+          fi
