@@ -1,0 +1,61 @@
+{
+  "purpose": "Validation-only threshold calibration; no model retraining",
+  "thresholds_tested_on_validation": [
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8
+  ],
+  "validation_macro_metrics_by_threshold": {
+    "0.2": {
+      "dice": 0.4101449425332248,
+      "precision": 0.3680818922817707,
+      "recall": 0.6122097364161163
+    },
+    "0.3": {
+      "dice": 0.41074682959355413,
+      "precision": 0.3785430590808392,
+      "recall": 0.5890784886293113
+    },
+    "0.4": {
+      "dice": 0.4103608332620934,
+      "precision": 0.39193086825311185,
+      "recall": 0.5701315072004217
+    },
+    "0.5": {
+      "dice": 0.4092984698746042,
+      "precision": 0.3991794631257653,
+      "recall": 0.5531829561451169
+    },
+    "0.6": {
+      "dice": 0.40787585944274235,
+      "precision": 0.40618255093693734,
+      "recall": 0.5363508416870328
+    },
+    "0.7": {
+      "dice": 0.4055804414336446,
+      "precision": 0.4192664285004139,
+      "recall": 0.5164771231421921
+    },
+    "0.8": {
+      "dice": 0.4005991203373203,
+      "precision": 0.4321072794124484,
+      "recall": 0.485652848646948
+    }
+  },
+  "selected_threshold_from_validation": 0.3,
+  "test_macro_metrics_at_baseline_0_50": {
+    "dice": 0.39883648268568017,
+    "precision": 0.3876340354109804,
+    "recall": 0.5410437243121365
+  },
+  "test_macro_metrics_at_validation_selected_threshold": {
+    "dice": 0.3979667041574915,
+    "precision": 0.37248360212581855,
+    "recall": 0.5677585544933875
+  },
+  "warning": "Do not select a threshold from test metrics. This is research-only and not clinically validated."
+}
