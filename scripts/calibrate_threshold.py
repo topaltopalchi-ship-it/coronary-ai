@@ -44,6 +44,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="data/stenosis_binary_dataset")
     parser.add_argument("--output", default="outputs")
+    parser.add_argument(
+        "--skip-drive-upload",
+        action="store_true",
+        help="Keep the calibration JSON locally for GitHub Actions to commit; do not require Drive write access.",
+    )
     args = parser.parse_args()
 
     torch.set_num_threads(2)
@@ -54,7 +59,7 @@ def main():
         raise SystemExit("SAVED_CHECKPOINT_MISSING")
 
     model = UNet().to(device)
-    model.load_state_dict(torch.load(checkpoint, map_location=device))
+    model.load_state_dict(torch.load(checkpoint, map_location=device, weights_only=True))
     model.eval()
 
     val_ds = StenosisDataset(Path(args.data), "val")
@@ -92,8 +97,11 @@ def main():
     print(f"TEST_BASELINE_0_50={json.dumps(test_results['0.5'])}", flush=True)
     print(f"TEST_VALIDATION_SELECTED={json.dumps(test_results[str(best_threshold)])}", flush=True)
 
-    drive = make_drive_client()
-    upload_file(drive, result_path)
+    if args.skip_drive_upload:
+        print("DRIVE_UPLOAD_SKIPPED_REPORT_READY_FOR_GIT", flush=True)
+    else:
+        drive = make_drive_client()
+        upload_file(drive, result_path)
     print("THRESHOLD_CALIBRATION_COMPLETED", flush=True)
 
 
