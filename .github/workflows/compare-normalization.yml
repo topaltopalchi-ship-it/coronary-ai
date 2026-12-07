@@ -1,11 +1,6 @@
 name: Compare baseline vs percentile intensity normalization
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/train_normalization_comparison.py'
-      - '.github/workflows/compare-normalization.yml'
   workflow_dispatch:
     inputs:
       epochs:
