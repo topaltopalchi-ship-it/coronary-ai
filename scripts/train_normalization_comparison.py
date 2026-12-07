@@ -48,6 +48,8 @@ class StenosisDataset(Dataset):
                 arr = np.clip((arr - lo) / (hi - lo), 0.0, 1.0)
             else:
                 arr = np.zeros_like(arr)
+        # Keep tensors float32 after percentile arithmetic (NumPy may promote to float64).
+        arr = np.asarray(arr, dtype=np.float32)
         mask = (np.asarray(ma, dtype=np.float32) > 0).astype(np.float32)
         return torch.from_numpy(arr.copy()).unsqueeze(0), torch.from_numpy(mask.copy()).unsqueeze(0), image_path.name
 
