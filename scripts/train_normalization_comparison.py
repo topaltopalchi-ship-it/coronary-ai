@@ -2,6 +2,8 @@ import argparse
 import csv
 import json
 import random
+import os
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -106,17 +108,47 @@ def evaluate(model, loader, device, csv_path=None):
     return loss_total/len(loader.dataset), float(np.mean([r["dice"] for r in rows])), rows
 
 
-def run_one(root, out, normalization, epochs, batch_size, patience, seed):
+def atomic_torch_save(payload, path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+    os.close(fd)
+    try:
+        torch.save(payload, temp_name)
+        os.replace(temp_name, path)
+    finally:
+        if os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+def run_one(root, out, normalization, epochs, batch_size, patience, seed, resume=False):
     set_seed(seed); device=torch.device("cpu"); torch.set_num_threads(2)
     train=StenosisDataset(root,"train",normalization); val=StenosisDataset(root,"val",normalization)
     test=StenosisDataset(root,"test",normalization)
-    train_loader=DataLoader(train,batch_size=batch_size,shuffle=True,num_workers=0)
+    train_generator = torch.Generator()
+    train_generator.manual_seed(seed)
+    train_loader=DataLoader(train,batch_size=batch_size,shuffle=True,num_workers=0,generator=train_generator)
     val_loader=DataLoader(val,batch_size=batch_size,shuffle=False,num_workers=0)
     test_loader=DataLoader(test,batch_size=batch_size,shuffle=False,num_workers=0)
     model=UNet().to(device); opt=torch.optim.Adam(model.parameters(),lr=0.0001)
-    best=-1; best_epoch=0; stale=0; history=[]
+    best=-1; best_epoch=0; stale=0; history=[]; start_epoch=0
     out.mkdir(parents=True,exist_ok=True); checkpoint=out/"best.pth"
-    for epoch in range(epochs):
+    latest_checkpoint=out/"latest_checkpoint.pth"
+    if resume and latest_checkpoint.is_file():
+        state=torch.load(latest_checkpoint,map_location=device,weights_only=False)
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["optimizer"])
+        start_epoch=int(state["epoch"])
+        best=float(state["best"]); best_epoch=int(state["best_epoch"])
+        stale=int(state["stale"]); history=list(state["history"])
+        train_generator.set_state(state["train_generator_state"])
+        random.setstate(state["python_rng_state"])
+        np.random.set_state(state["numpy_rng_state"])
+        torch.set_rng_state(state["torch_rng_state"])
+        print(f"RESUMED_NORMALIZATION={normalization} FROM_EPOCH={start_epoch}",flush=True)
+    elif resume:
+        print(f"NO_CHECKPOINT_FOUND_NORMALIZATION={normalization}; starting from epoch 0",flush=True)
+    for epoch in range(start_epoch, epochs):
         model.train(); total=0.0
         for images,masks,_ in train_loader:
             opt.zero_grad(); logits=model(images); loss=loss_fn(logits,masks)
@@ -125,11 +157,26 @@ def run_one(root, out, normalization, epochs, batch_size, patience, seed):
         history.append({"epoch":epoch+1,"train_loss":total/len(train_loader),"val_loss":val_loss,"val_dice":val_dice})
         print(f"NORMALIZATION={normalization} EPOCH={epoch+1} VAL_DICE={val_dice:.6f}",flush=True)
         if val_dice>best:
-            best=val_dice; best_epoch=epoch+1; stale=0; torch.save(model.state_dict(),checkpoint)
+            best=val_dice; best_epoch=epoch+1; stale=0; atomic_torch_save(model.state_dict(),checkpoint)
         else:
             stale+=1
-            if stale>=patience: break
-    model.load_state_dict(torch.load(checkpoint,map_location=device))
+            if stale>=patience:
+                break
+        # Save a complete, atomically replaced checkpoint after every completed epoch.
+        atomic_torch_save({
+            "model": model.state_dict(), "optimizer": opt.state_dict(),
+            "epoch": epoch + 1, "best": best, "best_epoch": best_epoch,
+            "stale": stale, "history": history,
+            "train_generator_state": train_generator.get_state(),
+            "python_rng_state": random.getstate(), "numpy_rng_state": np.random.get_state(),
+            "torch_rng_state": torch.get_rng_state(), "seed": seed,
+            "normalization": normalization
+        }, latest_checkpoint)
+        if stale>=patience:
+            break
+    if not checkpoint.is_file():
+        raise RuntimeError(f"No best checkpoint was produced for {normalization}")
+    model.load_state_dict(torch.load(checkpoint,map_location=device,weights_only=True))
     test_loss,test_dice,rows=evaluate(model,test_loader,device,out/"test_metrics.csv")
     metrics={"normalization":normalization,"seed":seed,"epochs_completed":len(history),"best_epoch":best_epoch,
              "best_validation_dice":best,"test_loss":test_loss,"test_dice":test_dice,
@@ -147,20 +194,21 @@ def main():
     p.add_argument("--patience",type=int,default=4); p.add_argument("--seed",type=int,default=20261205)
     p.add_argument("--only",choices=["all","baseline","percentile"],default="all",
                    help="Train only one normalization variant to avoid repeating completed work.")
+    p.add_argument("--resume",action="store_true",help="Resume the selected variant from its latest completed-epoch checkpoint.")
     a=p.parse_args(); root=Path(a.data); out=Path(a.output)
     out.mkdir(parents=True,exist_ok=True)
     baseline_path=out/"baseline"/"metrics.json"
     percentile_path=out/"percentile"/"metrics.json"
 
     if a.only in ("all","baseline"):
-        baseline=run_one(root,out/"baseline","none",a.epochs,a.batch_size,a.patience,a.seed)
+        baseline=run_one(root,out/"baseline","none",a.epochs,a.batch_size,a.patience,a.seed,a.resume)
     elif baseline_path.is_file():
         baseline=json.loads(baseline_path.read_text(encoding="utf-8"))
     else:
         raise SystemExit("BASELINE_METRICS_MISSING: provide the completed baseline metrics before --only percentile")
 
     if a.only in ("all","percentile"):
-        percentile=run_one(root,out/"percentile","percentile",a.epochs,a.batch_size,a.patience,a.seed)
+        percentile=run_one(root,out/"percentile","percentile",a.epochs,a.batch_size,a.patience,a.seed,a.resume)
     elif percentile_path.is_file():
         percentile=json.loads(percentile_path.read_text(encoding="utf-8"))
     else:
