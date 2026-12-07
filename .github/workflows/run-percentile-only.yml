@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   percentile-only:
@@ -31,6 +32,20 @@ jobs:
         with:
           path: data/stenosis_binary_dataset
           key: stenosis-dataset-v1-${{ hashFiles('scripts/download_drive_dataset.py') }}
+
+      - name: Restore latest percentile checkpoint artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifact_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "percentile-normalization-results" and .expired == false)] | sort_by(.created_at) | last | .id // empty')
+          if [ -n "$artifact_id" ]; then
+            echo "RESTORING_PERCENTILE_ARTIFACT_ID=$artifact_id"
+            gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id/zip" > /tmp/percentile-results.zip
+            mkdir -p outputs/normalization
+            unzip -o /tmp/percentile-results.zip -d outputs/normalization
+          else
+            echo "NO_PREVIOUS_PERCENTILE_ARTIFACT_FOUND"
+          fi
 
       - name: Install dependencies
         run: |
@@ -83,7 +98,7 @@ jobs:
             --output outputs/normalization \
             --only percentile \
             --epochs "${{ inputs.epochs || '10' }}" \
-            --batch-size 2 --patience 4 --seed 20261205
+            --batch-size 2 --patience 4 --seed 20261205 --resume
 
       - name: Save checkpoints and reports as a GitHub artifact
         if: always()
@@ -96,3 +111,4 @@ jobs:
             outputs/normalization/normalization_comparison.csv
           if-no-files-found: warn
           retention-days: 90
+          compression-level: 1
