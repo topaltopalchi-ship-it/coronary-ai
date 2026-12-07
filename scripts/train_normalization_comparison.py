@@ -160,8 +160,6 @@ def run_one(root, out, normalization, epochs, batch_size, patience, seed, resume
             best=val_dice; best_epoch=epoch+1; stale=0; atomic_torch_save(model.state_dict(),checkpoint)
         else:
             stale+=1
-            if stale>=patience:
-                break
         # Save a complete, atomically replaced checkpoint after every completed epoch.
         atomic_torch_save({
             "model": model.state_dict(), "optimizer": opt.state_dict(),
