@@ -145,9 +145,27 @@ def main():
     p.add_argument("--data",default="data/stenosis_binary_dataset"); p.add_argument("--output",default="outputs/normalization")
     p.add_argument("--epochs",type=int,default=10); p.add_argument("--batch-size",type=int,default=2)
     p.add_argument("--patience",type=int,default=4); p.add_argument("--seed",type=int,default=20261205)
+    p.add_argument("--only",choices=["all","baseline","percentile"],default="all",
+                   help="Train only one normalization variant to avoid repeating completed work.")
     a=p.parse_args(); root=Path(a.data); out=Path(a.output)
-    baseline=run_one(root,out/"baseline","none",a.epochs,a.batch_size,a.patience,a.seed)
-    percentile=run_one(root,out/"percentile","percentile",a.epochs,a.batch_size,a.patience,a.seed)
+    out.mkdir(parents=True,exist_ok=True)
+    baseline_path=out/"baseline"/"metrics.json"
+    percentile_path=out/"percentile"/"metrics.json"
+
+    if a.only in ("all","baseline"):
+        baseline=run_one(root,out/"baseline","none",a.epochs,a.batch_size,a.patience,a.seed)
+    elif baseline_path.is_file():
+        baseline=json.loads(baseline_path.read_text(encoding="utf-8"))
+    else:
+        raise SystemExit("BASELINE_METRICS_MISSING: provide the completed baseline metrics before --only percentile")
+
+    if a.only in ("all","percentile"):
+        percentile=run_one(root,out/"percentile","percentile",a.epochs,a.batch_size,a.patience,a.seed)
+    elif percentile_path.is_file():
+        percentile=json.loads(percentile_path.read_text(encoding="utf-8"))
+    else:
+        raise SystemExit("PERCENTILE_METRICS_MISSING")
+
     summary={"seed":a.seed,"same_split":True,"same_architecture":True,"same_training_parameters":True,
              "baseline":baseline,"percentile":percentile,
              "validation_dice_change":percentile["best_validation_dice"]-baseline["best_validation_dice"],
