@@ -1,10 +1,7 @@
 name: Train percentile normalization only
 
 on:
-  push:
-    paths:
-      - '.github/workflows/run-percentile-only.yml'
-      - 'scripts/train_normalization_comparison.py'
+  # Training is intentionally manual: code edits must not launch a six-hour job.
   workflow_dispatch:
     inputs:
       epochs:
@@ -14,7 +11,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -104,15 +101,35 @@ jobs:
             --epochs "${{ inputs.epochs || '10' }}" \
             --batch-size 2 --patience 4 --seed 20261205 --resume
 
-      - name: Save checkpoints and reports as a GitHub artifact
+      # Commit small, reproducible reports to Git so a full Actions artifact quota
+      # cannot erase the completed experiment's metrics.
+      - name: Commit experiment metrics to repository
         if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            outputs/normalization/baseline/metrics.json \
+            outputs/normalization/percentile/metrics.json \
+            outputs/normalization/percentile/test_metrics.csv \
+            outputs/normalization/normalization_comparison.json \
+            outputs/normalization/normalization_comparison.csv
+          if git diff --cached --quiet; then
+            echo "NO_NEW_METRICS_TO_COMMIT"
+          else
+            git commit -m "Save percentile experiment metrics"
+            git push
+          fi
+
+      # Large checkpoints remain optional; the small reports above are saved in Git.
+      - name: Save checkpoints as a short-lived GitHub artifact
+        if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: percentile-normalization-results
           path: |
             outputs/normalization/percentile/
-            outputs/normalization/normalization_comparison.json
-            outputs/normalization/normalization_comparison.csv
           if-no-files-found: warn
-          retention-days: 90
+          retention-days: 7
           compression-level: 1
