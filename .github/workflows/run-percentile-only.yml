@@ -1,0 +1,98 @@
+name: Train percentile normalization only
+
+on:
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: "Maximum epochs for the percentile model (early stopping enabled)"
+        required: true
+        default: "10"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  percentile-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Restore cached dataset
+        id: dataset-cache
+        uses: actions/cache@v4
+        with:
+          path: data/stenosis_binary_dataset
+          key: stenosis-dataset-v1-${{ hashFiles('scripts/download_drive_dataset.py') }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy pillow google-api-python-client google-auth
+
+      - name: Download dataset when cache is unavailable
+        if: steps.dataset-cache.outputs.cache-hit != 'true'
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
+        run: python scripts/download_drive_dataset.py --output data/stenosis_binary_dataset
+
+      - name: Verify dataset
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root=Path("data/stenosis_binary_dataset")
+          expected={"train":997,"val":200,"test":300}
+          for split,count in expected.items():
+              images=list((root/split/"images").glob("*.png"))
+              masks=list((root/split/"masks").glob("*_mask.png"))
+              assert len(images)==count, f"{split} images: {len(images)}"
+              assert len(masks)==count, f"{split} masks: {len(masks)}"
+              assert {p.stem for p in images}=={p.name.removesuffix("_mask.png") for p in masks}
+          print("DATASET_INTEGRITY_OK")
+          PY
+
+      - name: Preserve completed baseline metrics
+        run: |
+          mkdir -p outputs/normalization/baseline
+          cat > outputs/normalization/baseline/metrics.json <<'JSON'
+          {
+            "normalization": "none",
+            "seed": 20261205,
+            "epochs_completed": 10,
+            "best_epoch": 10,
+            "best_validation_dice": 0.4546556831867556,
+            "test_loss": 0.6039982636769613,
+            "test_dice": 0.4505186320110469,
+            "test_precision_mean": 0.4624102606898227,
+            "test_recall_mean": 0.5465412047066072
+          }
+          JSON
+
+      - name: Train percentile model only
+        run: |
+          python scripts/train_normalization_comparison.py \
+            --data data/stenosis_binary_dataset \
+            --output outputs/normalization \
+            --only percentile \
+            --epochs "${{ inputs.epochs || '10' }}" \
+            --batch-size 2 --patience 4 --seed 20261205
+
+      - name: Save checkpoints and reports as a GitHub artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: percentile-normalization-results
+          path: |
+            outputs/normalization/percentile/
+            outputs/normalization/normalization_comparison.json
+            outputs/normalization/normalization_comparison.csv
+          if-no-files-found: warn
+          retention-days: 90
