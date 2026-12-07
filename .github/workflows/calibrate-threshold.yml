@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   calibrate:
@@ -41,8 +41,23 @@ jobs:
         run: python scripts/download_drive_results.py --output outputs
 
       - name: Calibrate threshold using validation and evaluate test
-        env:
-          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
-          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
-          GDRIVE_OAUTH_REFRESH_TOKEN: ${{ secrets.GDRIVE_OAUTH_REFRESH_TOKEN }}
-        run: python scripts/calibrate_threshold.py --data data/stenosis_binary_dataset --output outputs
+        run: python scripts/calibrate_threshold.py --data data/stenosis_binary_dataset --output outputs --skip-drive-upload
+
+      - name: Commit small calibration report to repository
+        if: always()
+        run: |
+          if [ ! -f outputs/threshold_calibration.json ]; then
+            echo "NO_CALIBRATION_REPORT_TO_COMMIT"
+            exit 0
+          fi
+          mkdir -p reports/calibration
+          cp outputs/threshold_calibration.json reports/calibration/threshold_calibration.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/calibration/threshold_calibration.json
+          if git diff --cached --quiet; then
+            echo "CALIBRATION_REPORT_UNCHANGED"
+          else
+            git commit -m "Save validation threshold calibration report"
+            git push
+          fi
