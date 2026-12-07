@@ -50,9 +50,10 @@ def main():
             fn = int(torch.logical_and(torch.logical_not(prediction), target).sum().item())
             pred_pixels = tp + fp
             target_pixels = tp + fn
-            dice = (2 * tp + 1e-6) / (2 * tp + fp + fn + 1e-6)
-            precision = (tp + 1e-6) / (tp + fp + 1e-6)
-            recall = (tp + 1e-6) / (tp + fn + 1e-6)
+            dice_denominator = 2 * tp + fp + fn
+            dice = (2 * tp / dice_denominator) if dice_denominator else 1.0
+            precision = (tp / pred_pixels) if pred_pixels else 0.0
+            recall = (tp / target_pixels) if target_pixels else 0.0
 
             if fn > 1.5 * max(fp, 1):
                 category = "missed_target_area"
@@ -93,7 +94,7 @@ def main():
         "median_per_image_dice": float(np.median([r["dice"] for r in rows])),
         "mean_per_image_precision": float(np.mean([r["precision"] for r in rows])),
         "mean_per_image_recall": float(np.mean([r["recall"] for r in rows])),
-        "aggregate_pixel_dice": float((2 * total_tp + 1e-6) / (2 * total_tp + total_fp + total_fn + 1e-6)),
+        "aggregate_pixel_dice": float((2 * total_tp / (2 * total_tp + total_fp + total_fn)) if (2 * total_tp + total_fp + total_fn) else 1.0),
         "error_pattern_counts": dict(counts),
         "low_dice_below_0_20": sum(r["dice"] < 0.20 for r in rows),
         "worst_10_validation_images": rows[:10],
