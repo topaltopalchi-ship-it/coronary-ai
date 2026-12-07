@@ -1,0 +1,107 @@
+{
+  "run_id": 47841879515,
+  "commit": "c67decf9dd98ad52a24cf1c1324771b59a6960c3",
+  "experiment": "normalization_comparison",
+  "note": "Training completed successfully. GitHub Actions artifact upload failed because repository Actions artifact storage quota was exhausted.",
+  "dataset": {
+    "train": 997,
+    "validation": 200,
+    "test": 300
+  },
+  "configuration": {
+    "seed": 20261205,
+    "epochs_requested": 10,
+    "epochs_completed": 10,
+    "batch_size": 2,
+    "patience": 4,
+    "architecture": "U-Net",
+    "input_size": "512x512"
+  },
+  "baseline": {
+    "normalization": "none",
+    "best_epoch": 10,
+    "best_validation_dice": 0.4546556831867556,
+    "test_loss": 0.6039982636769613,
+    "test_dice": 0.4505186320110469,
+    "test_precision_mean": 0.4624102606898227,
+    "test_recall_mean": 0.5465412047066072
+  },
+  "percentile": {
+    "normalization": "percentile",
+    "best_epoch": 10,
+    "best_validation_dice": 0.4061284794539194,
+    "test_loss": 0.6510580670833588,
+    "test_dice": 0.4040629768361836,
+    "test_precision_mean": 0.49708250899920653,
+    "test_recall_mean": 0.4289634835884232,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 1.2759158434514293,
+        "val_loss": 1.2221678602695465,
+        "val_dice": 0.03331513912884808
+      },
+      {
+        "epoch": 2,
+        "train_loss": 1.1646848897895736,
+        "val_loss": 1.1204125106334686,
+        "val_dice": 0.2240627990896067
+      },
+      {
+        "epoch": 3,
+        "train_loss": 1.0766882697895737,
+        "val_loss": 1.0304975664615637,
+        "val_dice": 0.3145700842114473
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.9978741911465754,
+        "val_loss": 0.9635456466674804,
+        "val_dice": 0.3427643168509153
+      },
+      {
+        "epoch": 5,
+        "train_loss": 0.9179973707409326,
+        "val_loss": 0.9011925929784774,
+        "val_dice": 0.309939353651516
+      },
+      {
+        "epoch": 6,
+        "train_loss": 0.8355811719665068,
+        "val_loss": 0.8086039662361145,
+        "val_dice": 0.36610783351760673
+      },
+      {
+        "epoch": 7,
+        "train_loss": 0.7502721458494305,
+        "val_loss": 0.7299445527791977,
+        "val_dice": 0.39105496798745876
+      },
+      {
+        "epoch": 8,
+        "train_loss": 0.6706882177708383,
+        "val_loss": 0.6893413358926773,
+        "val_dice": 0.3914540136575964
+      },
+      {
+        "epoch": 9,
+        "train_loss": 0.6030869640424877,
+        "val_loss": 0.6498842257261276,
+        "val_dice": 0.39545636576528786
+      },
+      {
+        "epoch": 10,
+        "train_loss": 0.5446035369842468,
+        "val_loss": 0.6287607818841934,
+        "val_dice": 0.4061284794539194
+      }
+    ]
+  },
+  "delta_percentile_minus_baseline": {
+    "validation_dice": -0.0485272049988362,
+    "test_dice": -0.0464556562098633,
+    "test_precision_mean": 0.03467224831067971,
+    "test_recall_mean": -0.11757869027762342
+  },
+  "interpretation": "On this single fixed-split experiment, percentile normalization underperformed the no-normalization baseline on validation Dice and test Dice. Do not select percentile as the default based on this run."
+}
