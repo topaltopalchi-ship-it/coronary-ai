@@ -1,4 +1,5 @@
 import argparse
+import copy
 import csv
 import json
 import random
@@ -131,7 +132,7 @@ def run_one(root, out, normalization, epochs, batch_size, patience, seed, resume
     val_loader=DataLoader(val,batch_size=batch_size,shuffle=False,num_workers=0)
     test_loader=DataLoader(test,batch_size=batch_size,shuffle=False,num_workers=0)
     model=UNet().to(device); opt=torch.optim.Adam(model.parameters(),lr=0.0001)
-    best=-1; best_epoch=0; stale=0; history=[]; start_epoch=0
+    best=-1; best_epoch=0; stale=0; history=[]; start_epoch=0; best_model_state=None
     out.mkdir(parents=True,exist_ok=True); checkpoint=out/"best.pth"
     latest_checkpoint=out/"latest_checkpoint.pth"
     if resume and latest_checkpoint.is_file():
@@ -141,6 +142,8 @@ def run_one(root, out, normalization, epochs, batch_size, patience, seed, resume
         start_epoch=int(state["epoch"])
         best=float(state["best"]); best_epoch=int(state["best_epoch"])
         stale=int(state["stale"]); history=list(state["history"])
+        best_model_state=state["best_model"]
+        atomic_torch_save(best_model_state,checkpoint)
         train_generator.set_state(state["train_generator_state"])
         random.setstate(state["python_rng_state"])
         np.random.set_state(state["numpy_rng_state"])
@@ -157,12 +160,14 @@ def run_one(root, out, normalization, epochs, batch_size, patience, seed, resume
         history.append({"epoch":epoch+1,"train_loss":total/len(train_loader),"val_loss":val_loss,"val_dice":val_dice})
         print(f"NORMALIZATION={normalization} EPOCH={epoch+1} VAL_DICE={val_dice:.6f}",flush=True)
         if val_dice>best:
-            best=val_dice; best_epoch=epoch+1; stale=0; atomic_torch_save(model.state_dict(),checkpoint)
+            best=val_dice; best_epoch=epoch+1; stale=0
+            best_model_state=copy.deepcopy(model.state_dict())
+            atomic_torch_save(best_model_state,checkpoint)
         else:
             stale+=1
         # Save a complete, atomically replaced checkpoint after every completed epoch.
         atomic_torch_save({
-            "model": model.state_dict(), "optimizer": opt.state_dict(),
+            "model": model.state_dict(), "best_model": best_model_state, "optimizer": opt.state_dict(),
             "epoch": epoch + 1, "best": best, "best_epoch": best_epoch,
             "stale": stale, "history": history,
             "train_generator_state": train_generator.get_state(),
@@ -174,7 +179,7 @@ def run_one(root, out, normalization, epochs, batch_size, patience, seed, resume
             break
     if not checkpoint.is_file():
         raise RuntimeError(f"No best checkpoint was produced for {normalization}")
-    model.load_state_dict(torch.load(checkpoint,map_location=device,weights_only=True))
+    model.load_state_dict(best_model_state)
     test_loss,test_dice,rows=evaluate(model,test_loader,device,out/"test_metrics.csv")
     metrics={"normalization":normalization,"seed":seed,"epochs_completed":len(history),"best_epoch":best_epoch,
              "best_validation_dice":best,"test_loss":test_loss,"test_dice":test_dice,
