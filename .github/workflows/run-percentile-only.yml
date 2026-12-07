@@ -1,6 +1,10 @@
 name: Train percentile normalization only
 
 on:
+  push:
+    paths:
+      - '.github/workflows/run-percentile-only.yml'
+      - 'scripts/train_normalization_comparison.py'
   workflow_dispatch:
     inputs:
       epochs:
@@ -37,7 +41,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          artifact_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "percentile-normalization-results" and .expired == false)] | sort_by(.created_at) | last | .id // empty')
+          artifact_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "percentile-normalization-results" and .expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty')
           if [ -n "$artifact_id" ]; then
             echo "RESTORING_PERCENTILE_ARTIFACT_ID=$artifact_id"
             gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id/zip" > /tmp/percentile-results.zip
