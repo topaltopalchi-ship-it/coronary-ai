@@ -7,7 +7,7 @@ on:
       - main
     paths:
       - .github/workflows/analyze-validation-errors.yml
-      - scripts/analyze_validation_errors.py
+      - scripts/analyze_validation_errors.py scripts/create_validation_visual_report.py
 
 permissions:
   contents: write
@@ -48,6 +48,14 @@ jobs:
 
       - name: Analyze validation split only
         run: python scripts/analyze_validation_errors.py --data data/stenosis_binary_dataset --checkpoint outputs/stenosis_unet_best.pth --output outputs/validation_error_analysis --threshold 0.5
+
+      - name: Create and upload validation visual report
+        env:
+          GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+          GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+          GDRIVE_OAUTH_REFRESH_TOKEN: ${{ secrets.GDRIVE_OAUTH_REFRESH_TOKEN }}
+        run: |
+          python scripts/create_validation_visual_report.py --data data/stenosis_binary_dataset --checkpoint outputs/stenosis_unet_best.pth --metrics outputs/validation_error_analysis/validation_sample_metrics.csv --output outputs/validation_error_analysis --samples 10
 
       - name: Save compact reports to repository
         if: always()
