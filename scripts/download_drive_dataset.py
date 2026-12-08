@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httplib2
 from google.auth.exceptions import TransportError
+from google_auth_httplib2 import AuthorizedHttp
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
@@ -31,7 +32,7 @@ def make_drive_client():
     except Exception as exc:
         raise SystemExit(f"INVALID_SERVICE_ACCOUNT_SECRET: {type(exc).__name__}") from exc
     print("DRIVE_AUTHENTICATION_OK", flush=True)
-    return build("drive", "v3", credentials=credentials, http=httplib2.Http(timeout=60), cache_discovery=False)
+    return build("drive", "v3", http=AuthorizedHttp(credentials, http=httplib2.Http(timeout=60)), cache_discovery=False)
 
 
 def list_children(drive, folder_id):
