@@ -172,7 +172,7 @@ def main():
 
     print("DEVICE=cpu", flush=True)
     print(f"MODEL_PARAMETERS={sum(p.numel() for p in model.parameters())}", flush=True)
-    print(f"TRAIN_BATCHES={len(train_loader)} VALIDATION_BATCHES={len(val_loader)} TEST_BATCHES={len(test_loader)}", flush=True)
+    print(f"TRAIN_BATCHES={len(train_loader)} VALIDATION_BATCHES={len(val_loader)}", flush=True)
 
     for epoch in range(args.epochs):
         model.train()
