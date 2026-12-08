@@ -54,6 +54,36 @@ jobs:
           print("DATASET_INTEGRITY_OK")
           PY
 
+      - name: Audit dataset integrity and block known split leakage
+        run: |
+          python scripts/audit_dataset_integrity.py --data data/stenosis_binary_dataset --output outputs/dataset_audit
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("outputs/dataset_audit/dataset_audit.json").read_text())
+          pairing = report["mask_pairing"]
+          broken = {
+              split: values for split, values in pairing.items()
+              if values["images_without_matching_mask"] or values["masks_without_matching_image"]
+          }
+          if broken:
+              raise SystemExit(f"IMAGE_MASK_PAIRING_FAILED: {broken}")
+          manifest = report["manifest"]
+          if not manifest.get("exists"):
+              raise SystemExit("PATIENT_SPLIT_UNVERIFIED: stenosis_manifest.csv is missing")
+          if manifest.get("groups_appearing_in_multiple_splits", 0) > 0:
+              raise SystemExit("PATIENT_SPLIT_LEAKAGE_DETECTED")
+          cross_split_exact = [
+              group for group in report["exact_duplicate_groups"]
+              if len(group.get("splits", [])) > 1
+          ]
+          if cross_split_exact:
+              raise SystemExit("EXACT_DUPLICATE_CROSS_SPLIT_DETECTED")
+          if manifest.get("manifest_rows_matched_to_dataset", 0) == 0:
+              raise SystemExit("PATIENT_SPLIT_UNVERIFIED: manifest rows did not match dataset")
+          print("DATASET_AUDIT_GATE_PASSED")
+          PY
+
       - name: Train U-Net on CPU
         run: python scripts/train_stenosis.py --data data/stenosis_binary_dataset --output outputs --epochs "${{ inputs.epochs }}" --batch-size 2 --patience 4
 
