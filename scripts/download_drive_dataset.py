@@ -60,7 +60,6 @@ def download_file(drive, file_id, destination, expected_size=None):
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_name(destination.name + ".part")
 
-    # Reuse a complete file from an earlier step/retry when its Drive size is known.
     if destination.exists() and expected_size is not None:
         if destination.stat().st_size == int(expected_size):
             print(f"ALREADY_DOWNLOADED {destination.name}", flush=True)
@@ -122,25 +121,35 @@ def download_folder(drive, folder_id, local_dir):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="data/stenosis_binary_dataset")
+    parser.add_argument(
+        "--splits",
+        nargs="+",
+        choices=("train", "val", "test"),
+        default=("train", "val", "test"),
+        help="Dataset splits to download; defaults to all splits.",
+    )
     args = parser.parse_args()
     drive = make_drive_client()
     output = Path(args.output)
     children = list_children(drive, FOLDER_ID)
     names = {item["name"]: item for item in children}
-    required = {"train", "val", "test", "stenosis_manifest.csv"}
+    required = set(args.splits)
     missing = required - set(names)
     if missing:
         raise SystemExit("DATASET_LAYOUT_INCOMPLETE: " + ", ".join(sorted(missing)))
 
-    for split in ("train", "val", "test"):
+    for split in args.splits:
         item = names[split]
         if item["mimeType"] != FOLDER_MIME:
             raise SystemExit(f"EXPECTED_FOLDER: {split}")
+        print(f"STARTING_SPLIT_DOWNLOAD={split}", flush=True)
         download_folder(drive, item["id"], output / split)
 
-    manifest = names["stenosis_manifest.csv"]
-    download_file(drive, manifest["id"], output / "stenosis_manifest.csv", manifest.get("size"))
-    print(f"DATASET_DOWNLOAD_COMPLETED: {output}", flush=True)
+    if set(args.splits) == {"train", "val", "test"}:
+        manifest = names.get("stenosis_manifest.csv")
+        if manifest:
+            download_file(drive, manifest["id"], output / "stenosis_manifest.csv", manifest.get("size"))
+    print(f"DATASET_DOWNLOAD_COMPLETED: splits={','.join(args.splits)} output={output}", flush=True)
 
 
 if __name__ == "__main__":
