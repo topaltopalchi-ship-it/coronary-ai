@@ -159,10 +159,8 @@ def main():
 
     train_ds = StenosisDataset(root, "train")
     val_ds = StenosisDataset(root, "val")
-    test_ds = StenosisDataset(root, "test")
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=0)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=0)
-    test_loader = DataLoader(test_ds, batch_size=args.batch_size, shuffle=False, num_workers=0)
 
     model = UNet().to(device)
     criterion = nn.BCEWithLogitsLoss()
@@ -211,7 +209,6 @@ def main():
                 break
 
     model.load_state_dict(torch.load(output_dir / "stenosis_unet_best.pth", map_location=device))
-    test_loss, test_dice = evaluate(model, test_loader, criterion, device)
     metrics = {
         "model": "U-Net",
         "input_channels": 1,
@@ -226,8 +223,6 @@ def main():
         "learning_rate": 0.0001,
         "loss": "BCEWithLogitsLoss + DiceLoss",
         "best_validation_dice": best_dice,
-        "test_loss": test_loss,
-        "test_dice": test_dice,
         "history": history,
     }
     (output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
