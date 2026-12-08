@@ -7,7 +7,8 @@ on:
       - main
     paths:
       - .github/workflows/analyze-validation-errors.yml
-      - scripts/analyze_validation_errors.py scripts/create_validation_visual_report.py
+      - scripts/analyze_validation_errors.py
+      - scripts/create_validation_visual_report.py
 
 permissions:
   contents: write
@@ -32,7 +33,7 @@ jobs:
           pip install numpy pillow google-api-python-client google-auth
 
       - name: Validate analysis scripts
-        run: python -m py_compile scripts/train_stenosis.py scripts/download_drive_dataset.py scripts/download_drive_results.py scripts/analyze_validation_errors.py
+        run: python -m py_compile scripts/train_stenosis.py scripts/download_drive_dataset.py scripts/download_drive_results.py scripts/analyze_validation_errors.py scripts/create_validation_visual_report.py
 
       - name: Download private dataset
         env:
