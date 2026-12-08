@@ -67,7 +67,7 @@
     {
       "image": "88.png",
       "dice": 0,
-      "predicted_to_target_ratio": 0,
+      "predicted_to_target_ratio": 14.085561497496,
       "fp_pixels": 5268,
       "fn_pixels": 374
     },
