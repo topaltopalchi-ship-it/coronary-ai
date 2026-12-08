@@ -1,0 +1,103 @@
+{
+  "dataset_split": "validation",
+  "images_analyzed": 200,
+  "threshold": 0.5,
+  "source": "reports/validation/validation_sample_metrics.csv",
+  "summary": {
+    "mean_per_image_dice": 0.40929749906436025,
+    "mean_per_image_precision": 0.3841781136244146,
+    "mean_per_image_recall": 0.5531829565918869,
+    "aggregate_pixel_dice": 0.43713246479608747,
+    "aggregate_tp_pixels": 240660,
+    "aggregate_fp_pixels": 417916,
+    "aggregate_fn_pixels": 201849,
+    "aggregate_pixel_precision": 0.3654247953159544,
+    "aggregate_pixel_recall": 0.5438533453556876,
+    "mean_predicted_to_target_ratio": 2.095403450876871
+  },
+  "dice_distribution": [
+    {
+      "range": "dice=0",
+      "count": 10
+    },
+    {
+      "range": "0<dice<0.2",
+      "count": 26
+    },
+    {
+      "range": "0.2<=dice<0.4",
+      "count": 48
+    },
+    {
+      "range": "0.4<=dice<0.6",
+      "count": 78
+    },
+    {
+      "range": "dice>=0.6",
+      "count": 38
+    }
+  ],
+  "heuristic_error_categories": [
+    {
+      "category": "extra_predicted_area",
+      "images": 129,
+      "mean_dice": 0.39154582005895416,
+      "mean_predicted_to_target_ratio": 2.840004093216126,
+      "aggregate_fp_pixels": 350295,
+      "aggregate_fn_pixels": 74738
+    },
+    {
+      "category": "missed_target_area",
+      "images": 32,
+      "mean_dice": 0.37797680498711456,
+      "mean_predicted_to_target_ratio": 0.4237301689252461,
+      "aggregate_fp_pixels": 13606,
+      "aggregate_fn_pixels": 71958
+    },
+    {
+      "category": "mixed_or_boundary_error",
+      "images": 39,
+      "mean_dice": 0.4937136221969058,
+      "mean_predicted_to_target_ratio": 1.004122993458615,
+      "aggregate_fp_pixels": 54015,
+      "aggregate_fn_pixels": 55153
+    }
+  ],
+  "notable_cases": [
+    {
+      "image": "88.png",
+      "dice": 0,
+      "predicted_to_target_ratio": 0,
+      "fp_pixels": 5268,
+      "fn_pixels": 374
+    },
+    {
+      "image": "163.png",
+      "dice": 0.04073918521629567,
+      "predicted_to_target_ratio": 13.652307692307692,
+      "fp_pixels": 4340,
+      "fn_pixels": 228
+    },
+    {
+      "image": "84.png",
+      "dice": 0.13554452859754504,
+      "predicted_to_target_ratio": 11.040880503144654,
+      "fp_pixels": 6503,
+      "fn_pixels": 117
+    }
+  ],
+  "interpretation": [
+    "The dominant issue by image count is extra_predicted_area (129/200).",
+    "The extra_predicted_area group contributes 350295 of 417916 aggregate false-positive pixels (~83.8%).",
+    "The missed_target_area group contains 32 images and contributes 71958 false-negative pixels.",
+    "Ten images have Dice=0; 36 images have Dice<0.20.",
+    "Aggregate pixel metrics and mean per-image metrics answer different questions and should not be conflated."
+  ],
+  "category_rule": "missed_target_area when FN > 1.5*max(FP,1); extra_predicted_area when FP > 1.5*max(FN,1); otherwise mixed_or_boundary_error.",
+  "limitations": [
+    "This is a research-only validation diagnostic, not clinical validation.",
+    "Error categories are pixel-count heuristics, not clinical diagnoses.",
+    "Without expert review of source angiograms, masks and predictions, the cause of each error is unknown.",
+    "The test split was not used for this analysis."
+  ]
+}
