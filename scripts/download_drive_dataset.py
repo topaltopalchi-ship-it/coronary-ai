@@ -6,6 +6,7 @@ import os
 import time
 from pathlib import Path
 
+import httplib2
 from google.auth.exceptions import TransportError
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
@@ -29,10 +30,12 @@ def make_drive_client():
         credentials = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
     except Exception as exc:
         raise SystemExit(f"INVALID_SERVICE_ACCOUNT_SECRET: {type(exc).__name__}") from exc
-    return build("drive", "v3", credentials=credentials, cache_discovery=False)
+    print("DRIVE_AUTHENTICATION_OK", flush=True)
+    return build("drive", "v3", credentials=credentials, http=httplib2.Http(timeout=60), cache_discovery=False)
 
 
 def list_children(drive, folder_id):
+    print(f"DRIVE_LIST_BEGIN folder_id={folder_id}", flush=True)
     items = []
     token = None
     while True:
@@ -44,9 +47,12 @@ def list_children(drive, folder_id):
             supportsAllDrives=True,
             includeItemsFromAllDrives=True,
         ).execute(num_retries=5)
-        items.extend(response.get("files", []))
+        page_items = response.get("files", [])
+        items.extend(page_items)
+        print(f"DRIVE_LIST_PAGE items={len(page_items)} total={len(items)}", flush=True)
         token = response.get("nextPageToken")
         if not token:
+            print(f"DRIVE_LIST_COMPLETED total={len(items)}", flush=True)
             return items
 
 
@@ -109,7 +115,9 @@ def download_file(drive, file_id, destination, expected_size=None):
 
 def download_folder(drive, folder_id, local_dir):
     local_dir.mkdir(parents=True, exist_ok=True)
+    print(f"FOLDER_DOWNLOAD_BEGIN name={local_dir.name}", flush=True)
     children = list_children(drive, folder_id)
+    print(f"FOLDER_DOWNLOAD_ITEMS name={local_dir.name} count={len(children)}", flush=True)
     for item in sorted(children, key=lambda x: x["name"]):
         target = local_dir / item["name"]
         if item["mimeType"] == FOLDER_MIME:
@@ -129,8 +137,10 @@ def main():
         help="Dataset splits to download; defaults to all splits.",
     )
     args = parser.parse_args()
+    print("DATASET_DOWNLOAD_START", flush=True)
     drive = make_drive_client()
     output = Path(args.output)
+    print("DATASET_ROOT_LIST_BEGIN", flush=True)
     children = list_children(drive, FOLDER_ID)
     names = {item["name"]: item for item in children}
     required = set(args.splits)
