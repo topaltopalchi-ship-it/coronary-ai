@@ -9,6 +9,11 @@ on:
       - .github/workflows/analyze-validation-errors.yml
       - scripts/analyze_validation_errors.py
       - scripts/create_validation_visual_report.py
+      - scripts/download_drive_dataset.py
+
+concurrency:
+  group: validation-error-analysis-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -35,10 +40,10 @@ jobs:
       - name: Validate analysis scripts
         run: python -m py_compile scripts/train_stenosis.py scripts/download_drive_dataset.py scripts/download_drive_results.py scripts/analyze_validation_errors.py scripts/create_validation_visual_report.py
 
-      - name: Download private dataset
+      - name: Download private validation dataset only
         env:
           GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
-        run: python scripts/download_drive_dataset.py --output data/stenosis_binary_dataset
+        run: python scripts/download_drive_dataset.py --output data/stenosis_binary_dataset --splits val
 
       - name: Download saved baseline model
         env:
