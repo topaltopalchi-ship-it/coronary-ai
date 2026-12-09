@@ -163,3 +163,14 @@ No GitHub Release currently exists in the repository. The manual draft-release w
 ## Current integration decision
 
 Do not merge PR #2, #13, or #14 directly. Start any future implementation branch from the current `main` SHA and port a single cohesive feature at a time, retaining the current app's behavior until the replacement is compiled and tested. First port candidates should be independent domain contracts and unit tests, not the full replacement `MainActivity` or the whole cumulative PR stack.
+
+
+## Latest CI and branch-status refresh (2026-12-09)
+
+- PR #13 head: `963e002bde2ffff37bb3e3bca70fcd3c55bffa5f`; compared with current `main`, the branch is still divergent (519 commits ahead, 87 behind) and GitHub reports the PR as not mergeable. It remains draft and must not be merged as-is.
+- PR #13 Android CI run [46585260049](https://github.com/topaltopalchi-ship-it/coronary-ai/actions/runs/46585260049): unit tests and debug APK job passed; Android instrumentation job failed while resolving `com.google.code.findbugs:jsr305:3.0.2` because Maven Central returned HTTP 429 Too Many Requests. This is an external dependency-resolution failure, not evidence that the instrumentation tests themselves passed or failed.
+- The PR #13 workflow still uploads the debug APK and diagnostic artifacts with seven-day retention. This is separate from the current `main` APK workflow, which no longer relies on Actions artifacts. Do not treat PR #13's workflow as the approved release path.
+- PR #14 remains stacked on PR #13 and cannot be evaluated for integration independently until its parent is reconciled.
+- PR #17 documentation branch is three commits ahead of current `main` with no behind commits; it remains documentation-only and does not change application behavior.
+
+The HTTP 429 may be transient. A later successful retry is required before claiming that the instrumentation suite passed. Regardless of CI status, the preprocessor's current test coverage still does not establish rotation handling or Python/Android tensor parity.
