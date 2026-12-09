@@ -77,6 +77,7 @@ def main():
         "mask_pairing": {},
         "image_file_errors": [],
         "mask_file_errors": [],
+        "image_mask_dimension_mismatches": [],
         "mask_quality_summary": {},
         "duplicate_image_stems": {},
         "exact_duplicate_groups": [],
@@ -116,6 +117,27 @@ def main():
             "examples_ambiguous_stems": ambiguous_pairs[:20],
         }
         report["duplicate_image_stems"][split] = duplicate_image_stems
+
+        # Compare dimensions for unambiguous image-mask pairs before training resizes them.
+        for stem in sorted(set(image_by_stem) & set(mask_by_stem)):
+            if len(image_by_stem[stem]) != 1 or len(mask_by_stem[stem]) != 1:
+                continue
+            image_path, mask_path = image_by_stem[stem][0], mask_by_stem[stem][0]
+            try:
+                with Image.open(image_path) as image:
+                    image_size = image.size
+                with Image.open(mask_path) as mask:
+                    mask_size = mask.size
+                if image_size != mask_size:
+                    report["image_mask_dimension_mismatches"].append({
+                        "image": str(image_path.relative_to(root)),
+                        "mask": str(mask_path.relative_to(root)),
+                        "image_size": list(image_size),
+                        "mask_size": list(mask_size),
+                    })
+            except (OSError, ValueError, UnidentifiedImageError):
+                # The corresponding file error is recorded in the decoding pass below.
+                pass
 
         mask_profiles = []
         for image_path in images:
@@ -245,6 +267,8 @@ def main():
     report["manifest"] = manifest_summary
     if report["image_file_errors"] or report["mask_file_errors"]:
         report["warnings"].append("Unreadable or invalid image/mask files were found.")
+    if report["image_mask_dimension_mismatches"]:
+        report["warnings"].append("Some paired images and masks have different original dimensions.")
     if any(v["images_without_matching_mask"] or v["masks_without_matching_image"] or v["ambiguous_duplicate_stems"] for v in report["mask_pairing"].values()):
         report["warnings"].append("Image-mask pairing has missing, orphaned, or ambiguous duplicate stems.")
     if report["exact_duplicate_groups"]:
