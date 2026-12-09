@@ -265,8 +265,20 @@ def main():
                 "manifest_rows_ambiguous": ambiguous_rows,
                 "unique_patient_ids_matched": len(groups),
                 "patient_ids_appearing_in_multiple_splits": len(leaking),
-                "patient_split_check_status": "review_required" if unmatched_rows or ambiguous_rows else "completed_with_detected_leakage_count",
+                "patient_split_check_status": (
+                    "review_required"
+                    if unmatched_rows or ambiguous_rows or leaking
+                    else "completed_no_leakage_detected"
+                ),
             })
+            if leaking:
+                report["warnings"].append(
+                    f"{len(leaking)} patient ID(s) appear in more than one dataset split."
+                )
+            if unmatched_rows or ambiguous_rows:
+                report["warnings"].append(
+                    "Some manifest rows could not be mapped uniquely to dataset images."
+                )
         elif not patient_cols or not image_cols:
             manifest_summary["patient_level_split_check"] = "not possible: explicit patient ID and image filename columns were not identified"
         else:
