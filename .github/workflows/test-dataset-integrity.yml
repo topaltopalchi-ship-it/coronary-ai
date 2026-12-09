@@ -17,8 +17,10 @@ on:
     paths:
       - "scripts/audit_dataset_integrity.py"
       - "scripts/train_stenosis.py"
+      - "scripts/validate_dataset_for_training.py"
       - "tests/**"
       - ".github/workflows/test-dataset-integrity.yml"
+      - ".github/workflows/audit-dataset-integrity.yml"
 
 permissions:
   contents: read
