@@ -39,6 +39,12 @@ jobs:
       - name: Test training dataset pairing logic
         run: python -m unittest discover -s tests -v
 
+      - name: Audit dataset integrity before training
+        run: python scripts/audit_dataset_integrity.py --data data/stenosis_binary_dataset --output outputs/dataset_audit
+
+      - name: Block training unless dataset passes safety gate
+        run: python scripts/validate_dataset_for_training.py --report outputs/dataset_audit/dataset_audit.json
+
       - name: Verify dataset counts and pairs using the training loader
         run: |
           python - <<'PY'
