@@ -32,10 +32,61 @@ jobs:
       - name: Run integrity, duplicate, and manifest audit
         run: python scripts/audit_dataset_integrity.py --data data/stenosis_binary_dataset --output outputs/dataset_audit
 
-      - name: Upload audit report
-        uses: actions/upload-artifact@v4
-        with:
-          name: coronary-dataset-audit
-          path: outputs/dataset_audit/dataset_audit.json
-          if-no-files-found: error
-          retention-days: 14
+      # Do not use actions/upload-artifact here. GitHub Actions artifact storage
+      # is quota-limited and caused this workflow to fail after the audit itself
+      # had completed. Publish a concise durable report in the run's Job Summary
+      # instead; the complete JSON remains visible in the audit step log.
+      - name: Publish audit summary without artifacts
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report_path = Path("outputs/dataset_audit/dataset_audit.json")
+          summary_path = Path("${{ github.step_summary }}")
+          if not report_path.exists():
+              with summary_path.open("a", encoding="utf-8") as out:
+                  out.write("## Coronary dataset audit\\n\\n")
+                  out.write("**No report file was produced.** Check the preceding workflow steps and logs.\\n")
+              raise SystemExit(0)
+
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          lines = [
+              "## Coronary dataset audit",
+              "",
+              "| Split | Images | Masks | Missing masks | Orphan masks | Ambiguous pairs |",
+              "|---|---:|---:|---:|---:|---:|",
+          ]
+          for split, counts in report.get("split_counts", {}).items():
+              pairing = report.get("mask_pairing", {}).get(split, {})
+              lines.append(
+                  f"| {split} | {counts.get('images', 0)} | {counts.get('masks', 0)} "
+                  f"| {pairing.get('images_without_matching_mask', 0)} "
+                  f"| {pairing.get('masks_without_matching_image', 0)} "
+                  f"| {pairing.get('ambiguous_duplicate_stems', 0)} |"
+              )
+
+          lines += [
+              "",
+              f"- Unreadable images: **{len(report.get('image_file_errors', []))}**",
+              f"- Unreadable masks: **{len(report.get('mask_file_errors', []))}**",
+              f"- Image/mask dimension mismatches: **{len(report.get('image_mask_dimension_mismatches', []))}**",
+              f"- Exact duplicate groups: **{len(report.get('exact_duplicate_groups', []))}**",
+              f"- Cross-split near-duplicate candidates: **{len(report.get('near_duplicate_cross_split_pairs_hamming_le_3', []))}**",
+              f"- Manifest patient split check: **{report.get('manifest', {}).get('patient_level_split_check', 'not assessed')}**",
+              "",
+              "### Warnings",
+          ]
+          warnings = report.get("warnings", [])
+          lines.extend([f"- {warning}" for warning in warnings] or ["- None reported by automated checks."])
+          lines += [
+              "",
+              "> This is a technical file-integrity report, not clinical annotation validation or proof of patient identity.",
+              "",
+              "The complete JSON report is printed in the preceding audit step logs. No Actions artifact is created or uploaded.",
+              "",
+          ]
+          with summary_path.open("a", encoding="utf-8") as out:
+              out.write("\\n".join(lines))
+          PY
