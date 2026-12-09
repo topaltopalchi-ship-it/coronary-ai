@@ -41,10 +41,11 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
 
           report_path = Path("outputs/dataset_audit/dataset_audit.json")
-          summary_path = Path("${{ github.step_summary }}")
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
           if not report_path.exists():
               with summary_path.open("a", encoding="utf-8") as out:
                   out.write("## Coronary dataset audit\n\n")
