@@ -32,10 +32,38 @@ jobs:
       - name: Run integrity, duplicate, and manifest audit
         run: python scripts/audit_dataset_integrity.py --data data/stenosis_binary_dataset --output outputs/dataset_audit
 
-      - name: Upload audit report
-        uses: actions/upload-artifact@v4
-        with:
-          name: coronary-dataset-audit
-          path: outputs/dataset_audit/dataset_audit.json
-          if-no-files-found: error
-          retention-days: 14
+      - name: Publish compact audit summary
+        if: always()
+        run: |
+          if [ ! -f outputs/dataset_audit/dataset_audit.json ]; then
+            echo "## Coronary dataset audit" >> "$GITHUB_STEP_SUMMARY"
+            echo "Audit report was not generated. Check the preceding workflow step logs." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("outputs/dataset_audit/dataset_audit.json").read_text())
+          lines = ["## Coronary dataset audit", "", "| Split | Images | Masks | Unmatched images | Unmatched masks |",
+                   "|---|---:|---:|---:|---:|"]
+          for split, values in report.get("split_counts", {}).items():
+              pairing = report.get("mask_pairing", {}).get(split, {})
+              lines.append(
+                  f"| {split} | {values.get('images', 0)} | {values.get('masks', 0)} | "
+                  f"{pairing.get('images_without_matching_mask', 0)} | "
+                  f"{pairing.get('masks_without_matching_image', 0)} |"
+              )
+          lines += ["", f"- Unreadable images: {len(report.get('image_file_errors', []))}",
+                    f"- Unreadable masks: {len(report.get('mask_file_errors', []))}",
+                    f"- Image/mask dimension mismatches: {len(report.get('image_mask_dimension_mismatches', []))}",
+                    f"- Exact duplicate groups: {len(report.get('exact_duplicate_groups', []))}",
+                    f"- Near-duplicate cross-split candidates: {len(report.get('near_duplicate_cross_split_pairs_hamming_le_3', []))}",
+                    f"- Patient-level split check: {report.get('manifest', {}).get('patient_level_split_check', 'not available')}",
+                    "", "Full machine-readable report is printed in the audit step logs."]
+          Path("/tmp/audit-summary.md").write_text("\n".join(lines) + "\n")
+          with open("/tmp/audit-summary.md") as summary:
+              print(summary.read())
+          with open("/tmp/audit-summary.md") as summary, open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as target:
+              target.write(summary.read())
+          PY
