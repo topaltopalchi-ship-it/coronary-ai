@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 jobs:
   percentile-only:
@@ -33,20 +32,6 @@ jobs:
         with:
           path: data/stenosis_binary_dataset
           key: stenosis-dataset-v1-${{ hashFiles('scripts/download_drive_dataset.py') }}
-
-      - name: Restore latest percentile checkpoint artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          artifact_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "percentile-normalization-results" and .expired == false)] | sort_by(.created_at) | reverse | .[0].id // empty')
-          if [ -n "$artifact_id" ]; then
-            echo "RESTORING_PERCENTILE_ARTIFACT_ID=$artifact_id"
-            gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id/zip" > /tmp/percentile-results.zip
-            mkdir -p outputs/normalization
-            unzip -o /tmp/percentile-results.zip -d outputs/normalization
-          else
-            echo "NO_PREVIOUS_PERCENTILE_ARTIFACT_FOUND"
-          fi
 
       - name: Install dependencies
         run: |
@@ -99,7 +84,7 @@ jobs:
             --output outputs/normalization \
             --only percentile \
             --epochs "${{ inputs.epochs || '10' }}" \
-            --batch-size 2 --patience 4 --seed 20261205 --resume
+            --batch-size 2 --patience 4 --seed 20261205
 
       # Commit small reports to Git so artifact quota cannot erase experiment metrics.
       - name: Commit experiment metrics to repository
@@ -122,15 +107,3 @@ jobs:
             git push
           fi
 
-      # Large checkpoints remain optional; small reports are saved in Git.
-      - name: Save checkpoints as a short-lived GitHub artifact
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: percentile-normalization-results
-          path: |
-            outputs/normalization/percentile/
-          if-no-files-found: warn
-          retention-days: 7
-          compression-level: 1
