@@ -12,6 +12,7 @@ on:
       - "scripts/validate_dataset_for_training.py"
       - "tests/**"
       - ".github/workflows/test-dataset-integrity.yml"
+      - ".github/workflows/audit-dataset-integrity.yml"
   pull_request:
     paths:
       - "scripts/audit_dataset_integrity.py"
