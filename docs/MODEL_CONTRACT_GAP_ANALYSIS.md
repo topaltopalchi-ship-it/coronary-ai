@@ -145,3 +145,21 @@ The preprocessing acceptance suite should include:
 - pixel/tensor comparison between Python training preprocessing and Android inference preprocessing with documented tolerances.
 
 These are engineering acceptance requirements; no current parity claim is made.
+
+
+## Integration review of the earliest stacked application PR
+
+PR #2 (`feature/offline-media-ingestion`) is also not safe to merge directly:
+- It contains 30 changed files and 1,623 additions, and GitHub reports the branch as dirty.
+- Its base points to the same old merge base as the later cumulative chain; it is 45 commits ahead and 87 commits behind the current `main`.
+- Its `MainActivity.kt` replaces the current `main` scanner screen with a larger workflow that includes manual catheter calibration and manual vessel-pixel measurement. It explicitly states that automatic vessel-boundary detection is not implemented in that version.
+- Its Gradle setup adds Room, SQLCipher, KSP, and further Android dependencies; these need a dependency and security review before selective porting.
+- The current `main` manifest marks camera hardware as required, while PR #2 marks it optional. This is a product-compatibility decision and must not be changed accidentally during a port.
+
+The current `main` screen itself is still a camera capture prototype: its capture callback reports that medical analysis is not performed. The successful Android build therefore confirms a buildable prototype, not an operational AI analysis application.
+
+No GitHub Release currently exists in the repository. The manual draft-release workflow has not yet been exercised. The APK delivery route remains unverified until a manual workflow run creates a draft release with an APK asset.
+
+## Current integration decision
+
+Do not merge PR #2, #13, or #14 directly. Start any future implementation branch from the current `main` SHA and port a single cohesive feature at a time, retaining the current app's behavior until the replacement is compiled and tested. First port candidates should be independent domain contracts and unit tests, not the full replacement `MainActivity` or the whole cumulative PR stack.
