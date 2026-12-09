@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pillow google-api-python-client google-auth
+          pip install numpy pillow google-api-python-client google-auth
 
       - name: Download dataset from Google Drive
         env:
