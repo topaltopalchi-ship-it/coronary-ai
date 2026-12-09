@@ -47,8 +47,8 @@ jobs:
           summary_path = Path("${{ github.step_summary }}")
           if not report_path.exists():
               with summary_path.open("a", encoding="utf-8") as out:
-                  out.write("## Coronary dataset audit\\n\\n")
-                  out.write("**No report file was produced.** Check the preceding workflow steps and logs.\\n")
+                  out.write("## Coronary dataset audit\n\n")
+                  out.write("**No report file was produced.** Check the preceding workflow steps and logs.\n")
               raise SystemExit(0)
 
           report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -88,5 +88,5 @@ jobs:
               "",
           ]
           with summary_path.open("a", encoding="utf-8") as out:
-              out.write("\\n".join(lines))
+              out.write("\n".join(lines))
           PY
