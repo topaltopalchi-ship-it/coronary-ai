@@ -36,21 +36,21 @@ jobs:
           GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
         run: python scripts/download_drive_dataset.py --output data/stenosis_binary_dataset
 
-      - name: Verify dataset counts and pairs
+      - name: Test training dataset pairing logic
+        run: python -m unittest discover -s tests -v
+
+      - name: Verify dataset counts and pairs using the training loader
         run: |
           python - <<'PY'
           from pathlib import Path
+          from scripts.train_stenosis import StenosisDataset
+
           root = Path("data/stenosis_binary_dataset")
           expected = {"train": 997, "val": 200, "test": 300}
           for split, count in expected.items():
-              images = list((root / split / "images").glob("*.png"))
-              masks = list((root / split / "masks").glob("*_mask.png"))
-              print(f"{split}: images={len(images)} masks={len(masks)} expected={count}")
-              assert len(images) == count, f"{split} image count mismatch"
-              assert len(masks) == count, f"{split} mask count mismatch"
-              mask_stems = {p.name.removesuffix("_mask.png") for p in masks}
-              image_stems = {p.stem for p in images}
-              assert image_stems == mask_stems, f"{split} image-mask pairing mismatch"
+              dataset = StenosisDataset(root, split)
+              print(f"{split}: paired_samples={len(dataset)} expected={count}")
+              assert len(dataset) == count, f"{split} sample count mismatch"
           print("DATASET_INTEGRITY_OK")
           PY
 
