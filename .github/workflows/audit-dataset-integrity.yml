@@ -83,6 +83,14 @@ jobs:
               "",
               "### Warnings",
           ]
+          exact_groups = report.get("exact_duplicate_groups", [])
+          near_pairs = report.get("near_duplicate_cross_split_pairs_hamming_le_3", [])
+          lines += ["", "### Exact duplicate groups (first 20)"]
+          for group in exact_groups[:20]:
+              lines.append(f"- {group.get('files', [])} (count={group.get('count', 'unknown')}, splits={group.get('splits', [])})")
+          lines += ["", "### Cross-split near-duplicate candidates (first 30 of " + str(len(near_pairs)) + ")"]
+          for pair in near_pairs[:30]:
+              lines.append(f"- {pair.get('left')} ↔ {pair.get('right')} (dHash distance={pair.get('dhash_distance')})")
           warnings = report.get("warnings", [])
           lines.extend([f"- {warning}" for warning in warnings] or ["- None reported by automated checks."])
           lines += [
