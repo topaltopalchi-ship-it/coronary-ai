@@ -104,3 +104,44 @@ This document does not assert that:
 - a reported project-level 51% result has been independently reproduced.
 
 All current model outputs and image-derived measurements remain research-only and require qualified specialist review.
+
+
+## Additional review findings: orientation, DICOM display mapping, and augmentation
+
+### 6. Rotation metadata is not applied by the model preprocessor
+
+The Android preprocessor receives `FrameProvenance.rotationDegrees` but the current implementation does not rotate the bitmap before producing RGB tensor values. This may be correct only when every upstream decoder has already normalized orientation. That invariant is not currently proven by the inspected media contracts and tests.
+
+Before inference, define whether orientation is normalized upstream or in the preprocessor. Reject unsupported rotation values and test 0/90/180/270-degree cases with asymmetric golden images. Preserve original source dimensions and record both source and model-frame orientation in provenance. Never silently rotate a frame based on an unverified assumption.
+
+### 7. DICOM pixel-to-preview conversion is a separate preprocessing stage
+
+The native DICOM reader returns original monochrome pixel samples. A separate grayscale transform applies rescale and window/VOI mapping for technical preview. The model input path must explicitly document which pixel representation it consumes:
+- raw stored samples;
+- modality-transformed values; or
+- VOI/windowed display pixels.
+
+Training images must be generated using the same defined representation. Otherwise, identical DICOM frames may produce materially different model tensors depending on how they were exported for training. Current inspection does not establish this end-to-end equivalence.
+
+### 8. Horizontal-flip augmentation needs anatomy-aware handling
+
+The current three-class trainer horizontally flips images and masks together. For generic lumen/lesion masks this preserves pixel-mask alignment, but once labels encode named coronary territories, a horizontal flip can change the anatomical meaning of left/right structures while leaving class IDs unchanged.
+
+For an anatomy-labelled head, either:
+- disable flips that change anatomical laterality; or
+- implement a formally reviewed label-remapping transform and test it on annotated examples.
+
+Do not reuse the existing flip augmentation unchanged for LAD/LCX/RCA training.
+
+### Required golden-test matrix
+
+The preprocessing acceptance suite should include:
+- asymmetric orientation markers for 0/90/180/270-degree rotations;
+- portrait and landscape images with odd and even dimensions;
+- grayscale DICOM-derived preview and RGB image inputs;
+- MONOCHROME1 and MONOCHROME2 handling where supported;
+- explicit tests for rescale slope/intercept and windowing configuration;
+- black-padding boundaries and exact output tensor channel order;
+- pixel/tensor comparison between Python training preprocessing and Android inference preprocessing with documented tolerances.
+
+These are engineering acceptance requirements; no current parity claim is made.
