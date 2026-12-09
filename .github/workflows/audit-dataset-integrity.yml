@@ -24,6 +24,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install numpy pillow google-api-python-client google-auth
 
+      - name: Test dataset audit logic
+        run: python -m unittest discover -s tests -v
+
       - name: Download dataset from Google Drive
         env:
           GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
@@ -77,6 +80,8 @@ jobs:
               f"- Cross-split near-duplicate candidates: **{len(report.get('near_duplicate_cross_split_pairs_hamming_le_3', []))}**",
               f"- Manifest columns: **{', '.join(manifest.get('column_names', [])) or 'not available'}**",
               f"- Patient split check: **{manifest.get('patient_level_split_check', 'not assessed')}**",
+              f"- Patient IDs appearing in multiple splits: **{manifest.get('patient_ids_appearing_in_multiple_splits', 'not assessed')}**",
+              f"- Manifest mapping status: **{manifest.get('patient_split_check_status', 'not assessed')}**",
               f"- Matched manifest rows: **{manifest.get('manifest_rows_matched_to_dataset', 'not assessed')}**",
               f"- Unmatched manifest rows: **{manifest.get('manifest_rows_unmatched', 'not assessed')}**",
               f"- Ambiguous manifest rows: **{manifest.get('manifest_rows_ambiguous', 'not assessed')}**",
