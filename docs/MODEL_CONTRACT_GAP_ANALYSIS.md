@@ -171,6 +171,6 @@ Do not merge PR #2, #13, or #14 directly. Start any future implementation branch
 - PR #13 Android CI run [46585260049](https://github.com/topaltopalchi-ship-it/coronary-ai/actions/runs/46585260049): unit tests and debug APK job passed; Android instrumentation job failed while resolving `com.google.code.findbugs:jsr305:3.0.2` because Maven Central returned HTTP 429 Too Many Requests. This is an external dependency-resolution failure, not evidence that the instrumentation tests themselves passed or failed.
 - The PR #13 workflow still uploads the debug APK and diagnostic artifacts with seven-day retention. This is separate from the current `main` APK workflow, which no longer relies on Actions artifacts. Do not treat PR #13's workflow as the approved release path.
 - PR #14 remains stacked on PR #13 and cannot be evaluated for integration independently until its parent is reconciled.
-- PR #17 documentation branch is three commits ahead of current `main` with no behind commits; it remains documentation-only and does not change application behavior.
+- PR #17 documentation branch is four commits ahead of current `main` with no behind commits; it remains documentation-only and does not change application behavior.
 
 The HTTP 429 may be transient. A later successful retry is required before claiming that the instrumentation suite passed. Regardless of CI status, the preprocessor's current test coverage still does not establish rotation handling or Python/Android tensor parity.
