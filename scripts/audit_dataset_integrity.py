@@ -80,6 +80,7 @@ def main():
         "image_mask_dimension_mismatches": [],
         "mask_quality_summary": {},
         "duplicate_image_stems": {},
+        "duplicate_mask_stems": {},
         "exact_duplicate_groups": [],
         "near_duplicate_cross_split_pairs_hamming_le_3": [],
         "manifest": {},
@@ -96,10 +97,10 @@ def main():
         image_by_stem = defaultdict(list)
         mask_by_stem = defaultdict(list)
         for path in images:
-            image_by_stem[path.stem].append(path)
-            all_stems[(split, path.stem)].append(str(path.relative_to(root)))
+            image_by_stem[path.stem.lower()].append(path)
         for path in masks:
-            mask_by_stem[path.name[:-len(MASK_SUFFIX)]].append(path)
+            mask_stem = path.name[:-len(MASK_SUFFIX)].lower()
+            mask_by_stem[mask_stem].append(path)
 
         duplicate_image_stems = {k: [str(p.relative_to(root)) for p in v] for k, v in image_by_stem.items() if len(v) > 1}
         duplicate_mask_stems = {k: [str(p.relative_to(root)) for p in v] for k, v in mask_by_stem.items() if len(v) > 1}
@@ -117,6 +118,7 @@ def main():
             "examples_ambiguous_stems": ambiguous_pairs[:20],
         }
         report["duplicate_image_stems"][split] = duplicate_image_stems
+        report["duplicate_mask_stems"][split] = duplicate_mask_stems
 
         # Compare dimensions for unambiguous image-mask pairs before training resizes them.
         for stem in sorted(set(image_by_stem) & set(mask_by_stem)):
@@ -217,7 +219,9 @@ def main():
             reader = csv.DictReader(handle)
             headers = reader.fieldnames or []
             rows = list(reader)
-        patient_cols = [h for h in headers if any(token in h.lower() for token in ("patient_id", "patientid", "subject_id", "subjectid", "case_id", "caseid", "accession"))]
+        # Do not treat case/accession identifiers as patient identifiers: one
+        # patient may have multiple studies or accessions.
+        patient_cols = [h for h in headers if any(token in h.lower() for token in ("patient_id", "patientid", "patient_identifier", "subject_id", "subjectid"))]
         image_cols = [h for h in headers if any(token in h.lower() for token in ("image_path", "image_file", "filename", "file_name", "image_name"))]
         manifest_summary.update({
             "row_count": len(rows),
@@ -228,10 +232,10 @@ def main():
         })
         if len(patient_cols) == 1 and len(image_cols) == 1:
             patient_col, image_col = patient_cols[0], image_cols[0]
-            split_by_name = defaultdict(set)
+            records_by_name = defaultdict(list)
             for item in records:
-                split_by_name[item["name"].lower()].add(item["split"])
-                split_by_name[item["path"].stem.lower()].add(item["split"])
+                records_by_name[item["name"].lower()].append(item)
+                records_by_name[item["path"].stem.lower()].append(item)
             groups = defaultdict(set)
             matched_rows, unmatched_rows, ambiguous_rows = 0, 0, 0
             for row in rows:
@@ -240,15 +244,19 @@ def main():
                 if not raw_name or not group_value:
                     unmatched_rows += 1
                     continue
-                matches = split_by_name.get(Path(raw_name).name.lower()) or split_by_name.get(Path(raw_name).stem.lower())
+                matches = records_by_name.get(Path(raw_name).name.lower()) or records_by_name.get(Path(raw_name).stem.lower())
                 if not matches:
                     unmatched_rows += 1
                     continue
-                if len(matches) != 1:
+                # A basename that occurs more than once is ambiguous even if
+                # every occurrence happens to be in the same split.
+                unique_matches = {item["relative"]: item for item in matches}
+                if len(unique_matches) != 1:
                     ambiguous_rows += 1
                     continue
                 matched_rows += 1
-                groups[hashlib.sha256(group_value.encode("utf-8")).hexdigest()].update(matches)
+                matched_record = next(iter(unique_matches.values()))
+                groups[hashlib.sha256(group_value.encode("utf-8")).hexdigest()].add(matched_record["split"])
             leaking = [sorted(s) for s in groups.values() if len(s) > 1]
             manifest_summary.update({
                 "mapping_columns_used": {"image_column": image_col, "patient_id_column": patient_col},
@@ -271,6 +279,8 @@ def main():
         report["warnings"].append("Some paired images and masks have different original dimensions.")
     if any(v["images_without_matching_mask"] or v["masks_without_matching_image"] or v["ambiguous_duplicate_stems"] for v in report["mask_pairing"].values()):
         report["warnings"].append("Image-mask pairing has missing, orphaned, or ambiguous duplicate stems.")
+    if any(report["duplicate_mask_stems"].values()):
+        report["warnings"].append("Duplicate mask filename stems exist; review pairings before training.")
     if report["exact_duplicate_groups"]:
         report["warnings"].append("Exact duplicate images exist; inspect cross-split groups before training.")
     if report["near_duplicate_cross_split_pairs_hamming_le_3"]:
