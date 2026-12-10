@@ -1,0 +1,23 @@
+name: Diagnose GitHub-hosted runner allocation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/parallel-drive-dataset-download
+    paths:
+      - ".github/workflows/runner-allocation-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  runner-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm hosted runner started
+        run: |
+          echo "RUNNER_ALLOCATION_OK"
+          echo "OS=$RUNNER_OS"
+          echo "ARCH=$RUNNER_ARCH"
