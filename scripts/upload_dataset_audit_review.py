@@ -20,8 +20,8 @@ def publish_summary(message):
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as summary:
-            summary.write("\\n## Visual review upload status\\n\\n")
-            summary.write(message.rstrip() + "\\n")
+            summary.write("\n## Visual review upload status\n\n")
+            summary.write(message.rstrip() + "\n")
 
 
 def main():
@@ -87,9 +87,9 @@ def main():
             reason = f"Google Drive upload failed (HTTP {status}): {detail[:1200]}"
             print(f"REVIEW_UPLOAD_FAILED: {reason}", flush=True)
 
-        location = f"\\nCreated review folder (may contain only partial files): {folder_url}" if folder_url else ""
+        location = f"\nCreated review folder (may contain only partial files): {folder_url}" if folder_url else ""
         publish_summary(
-            f"**Not fully uploaded:** {uploaded}/{len(files)} review files. {reason}{location}\\n"
+            f"**Not fully uploaded:** {uploaded}/{len(files)} review files. {reason}{location}\n"
         )
         # The audit itself is complete; report the storage issue without hiding it
         # or converting a successful data audit into a false overall failure.
@@ -98,8 +98,8 @@ def main():
     except (TransportError, TimeoutError, ConnectionError, OSError) as exc:
         reason = f"Network/storage transport error: {type(exc).__name__}: {exc}"
         print(f"REVIEW_UPLOAD_FAILED: {reason}", flush=True)
-        location = f"\\nCreated review folder (may contain only partial files): {folder_url}" if folder_url else ""
-        publish_summary(f"**Not fully uploaded:** {uploaded}/{len(files)} review files. {reason}{location}\\n")
+        location = f"\nCreated review folder (may contain only partial files): {folder_url}" if folder_url else ""
+        publish_summary(f"**Not fully uploaded:** {uploaded}/{len(files)} review files. {reason}{location}\n")
         return
 
     publish_summary(
