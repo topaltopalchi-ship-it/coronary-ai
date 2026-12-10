@@ -2,6 +2,9 @@ name: Audit coronary dataset integrity and split leakage
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/dataset-audit-training-parity-v2
 
 permissions:
   contents: read
