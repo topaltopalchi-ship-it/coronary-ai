@@ -42,6 +42,10 @@ def main():
         cache_discovery=False,
     )
 
+    results_folder_id = os.environ.get("GDRIVE_AUDIT_REVIEW_FOLDER_ID", RESULTS_FOLDER_ID).strip()
+    if not results_folder_id:
+        raise SystemExit("MISSING_REVIEW_FOLDER: set GDRIVE_AUDIT_REVIEW_FOLDER_ID")
+
     files = sorted(path for path in Path(args.directory).iterdir() if path.is_file())
     folder_url = None
     uploaded = 0
@@ -51,7 +55,7 @@ def main():
             body={
                 "name": folder_name,
                 "mimeType": "application/vnd.google-apps.folder",
-                "parents": [RESULTS_FOLDER_ID],
+                "parents": [results_folder_id],
             },
             fields="id,name",
             supportsAllDrives=True,
