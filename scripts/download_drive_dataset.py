@@ -1,9 +1,10 @@
 import argparse
 import base64
-import io
 import json
 import os
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import httplib2
@@ -20,19 +21,45 @@ SCOPES = ["https://www.googleapis.com/auth/drive"]
 DOWNLOAD_ATTEMPTS = 5
 CHUNK_SIZE = 4 * 1024 * 1024
 RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
+MAX_WORKERS_LIMIT = 8
+
+_thread_local = threading.local()
+_service_account_info = None
+_progress_lock = threading.Lock()
+_downloaded_files = 0
+
+
+def _build_drive_client(info):
+    credentials = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
+    http = AuthorizedHttp(credentials, http=httplib2.Http(timeout=90))
+    return build("drive", "v3", http=http, cache_discovery=False)
 
 
 def make_drive_client():
+    global _service_account_info
     encoded = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON_B64", "").strip()
     if not encoded:
         raise SystemExit("MISSING_SECRET: GDRIVE_SERVICE_ACCOUNT_JSON_B64")
     try:
-        info = json.loads(base64.b64decode(encoded, validate=True).decode("utf-8"))
-        credentials = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
+        _service_account_info = json.loads(base64.b64decode(encoded, validate=True).decode("utf-8"))
+        if not isinstance(_service_account_info, dict) or "private_key" not in _service_account_info:
+            raise ValueError("service-account JSON lacks private_key")
+        drive = _build_drive_client(_service_account_info)
     except Exception as exc:
         raise SystemExit(f"INVALID_SERVICE_ACCOUNT_SECRET: {type(exc).__name__}") from exc
     print("DRIVE_AUTHENTICATION_OK", flush=True)
-    return build("drive", "v3", http=AuthorizedHttp(credentials, http=httplib2.Http(timeout=60)), cache_discovery=False)
+    return drive
+
+
+def _worker_drive_client():
+    # googleapiclient/httplib2 clients are not thread-safe; each worker owns one.
+    drive = getattr(_thread_local, "drive", None)
+    if drive is None:
+        if _service_account_info is None:
+            raise RuntimeError("Drive credentials were not initialized before worker startup")
+        drive = _build_drive_client(_service_account_info)
+        _thread_local.drive = drive
+    return drive
 
 
 def list_children(drive, folder_id):
@@ -63,13 +90,16 @@ def is_retryable(exc):
     return isinstance(exc, (TransportError, TimeoutError, ConnectionError, OSError))
 
 
-def download_file(drive, file_id, destination, expected_size=None):
+def download_file(file_id, destination, expected_size=None):
+    global _downloaded_files
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_name(destination.name + ".part")
 
     if destination.exists() and expected_size is not None:
         if destination.stat().st_size == int(expected_size):
-            print(f"ALREADY_DOWNLOADED {destination.name}", flush=True)
+            with _progress_lock:
+                _downloaded_files += 1
+                print(f"DOWNLOAD_PROGRESS completed={_downloaded_files} file={destination.name} state=already_present", flush=True)
             return
         destination.unlink()
 
@@ -77,6 +107,7 @@ def download_file(drive, file_id, destination, expected_size=None):
         try:
             if partial.exists():
                 partial.unlink()
+            drive = _worker_drive_client()
             request = drive.files().get_media(fileId=file_id, supportsAllDrives=True)
             with partial.open("wb") as handle:
                 downloader = MediaIoBaseDownload(handle, request, chunksize=CHUNK_SIZE)
@@ -97,7 +128,9 @@ def download_file(drive, file_id, destination, expected_size=None):
                     f"expected {expected_size} bytes, got {actual_size}"
                 )
             partial.replace(destination)
-            print(f"DOWNLOADED {destination.name}: {actual_size} bytes", flush=True)
+            with _progress_lock:
+                _downloaded_files += 1
+                print(f"DOWNLOAD_PROGRESS completed={_downloaded_files} file={destination.name} bytes={actual_size}", flush=True)
             return
         except Exception as exc:
             if partial.exists():
@@ -114,17 +147,49 @@ def download_file(drive, file_id, destination, expected_size=None):
             time.sleep(delay)
 
 
-def download_folder(drive, folder_id, local_dir):
+def download_folder(drive, folder_id, local_dir, workers):
     local_dir.mkdir(parents=True, exist_ok=True)
     print(f"FOLDER_DOWNLOAD_BEGIN name={local_dir.name}", flush=True)
     children = list_children(drive, folder_id)
     print(f"FOLDER_DOWNLOAD_ITEMS name={local_dir.name} count={len(children)}", flush=True)
-    for item in sorted(children, key=lambda x: x["name"]):
-        target = local_dir / item["name"]
+
+    folders = []
+    files = []
+    for item in sorted(children, key=lambda x: x["name"].casefold()):
         if item["mimeType"] == FOLDER_MIME:
-            download_folder(drive, item["id"], target)
+            folders.append(item)
         else:
-            download_file(drive, item["id"], target, item.get("size"))
+            files.append(item)
+
+    # Download files concurrently with one independent HTTP client per worker.
+    failures = []
+    if files:
+        print(f"FOLDER_FILE_BATCH_BEGIN name={local_dir.name} files={len(files)} workers={workers}", flush=True)
+        with ThreadPoolExecutor(max_workers=min(workers, len(files))) as executor:
+            futures = {
+                executor.submit(
+                    download_file,
+                    item["id"],
+                    local_dir / item["name"],
+                    item.get("size"),
+                ): item["name"]
+                for item in files
+            }
+            for future in as_completed(futures):
+                name = futures[future]
+                try:
+                    future.result()
+                except Exception as exc:
+                    failures.append((name, exc))
+                    print(f"DOWNLOAD_FAILED file={name} error={type(exc).__name__}: {exc}", flush=True)
+
+    # Traverse subfolders after the current folder's file batch.
+    for item in folders:
+        download_folder(drive, item["id"], local_dir / item["name"], workers)
+
+    if failures:
+        names = ", ".join(name for name, _ in failures[:10])
+        raise RuntimeError(f"DOWNLOAD_BATCH_FAILED count={len(failures)} files={names}")
 
 
 def main():
@@ -137,8 +202,19 @@ def main():
         default=("train", "val", "test"),
         help="Dataset splits to download; defaults to all splits.",
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=int(os.environ.get("GDRIVE_DOWNLOAD_WORKERS", "4")),
+        help="Concurrent file downloads per folder (1-8; default 4).",
+    )
     args = parser.parse_args()
-    print("DATASET_DOWNLOAD_START", flush=True)
+    if not 1 <= args.workers <= MAX_WORKERS_LIMIT:
+        parser.error(f"--workers must be between 1 and {MAX_WORKERS_LIMIT}")
+
+    global _downloaded_files
+    _downloaded_files = 0
+    print(f"DATASET_DOWNLOAD_START workers={args.workers}", flush=True)
     drive = make_drive_client()
     output = Path(args.output)
     print("DATASET_ROOT_LIST_BEGIN", flush=True)
@@ -154,13 +230,18 @@ def main():
         if item["mimeType"] != FOLDER_MIME:
             raise SystemExit(f"EXPECTED_FOLDER: {split}")
         print(f"STARTING_SPLIT_DOWNLOAD={split}", flush=True)
-        download_folder(drive, item["id"], output / split)
+        download_folder(drive, item["id"], output / split, args.workers)
 
     if set(args.splits) == {"train", "val", "test"}:
         manifest = names.get("stenosis_manifest.csv")
         if manifest:
-            download_file(drive, manifest["id"], output / "stenosis_manifest.csv", manifest.get("size"))
-    print(f"DATASET_DOWNLOAD_COMPLETED: splits={','.join(args.splits)} output={output}", flush=True)
+            download_file(manifest["id"], output / "stenosis_manifest.csv", manifest.get("size"))
+
+    print(
+        f"DATASET_DOWNLOAD_COMPLETED: splits={','.join(args.splits)} "
+        f"files={_downloaded_files} output={output}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
