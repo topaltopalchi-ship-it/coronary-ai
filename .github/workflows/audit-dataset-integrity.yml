@@ -48,7 +48,6 @@ jobs:
         continue-on-error: true
         env:
           GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: |
           python scripts/upload_dataset_audit_review.py \
             --directory outputs/dataset_audit_review \
