@@ -30,26 +30,40 @@ def main():
     parser.add_argument("--run-id", required=True)
     args = parser.parse_args()
 
-    encoded = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON_B64", "").strip()
-    if not encoded:
-        raise SystemExit("MISSING_SECRET: GDRIVE_SERVICE_ACCOUNT_JSON_B64")
-    info = json.loads(base64.b64decode(encoded, validate=True).decode("utf-8"))
-    credentials = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
-    drive = build(
-        "drive",
-        "v3",
-        http=AuthorizedHttp(credentials, http=httplib2.Http(timeout=60)),
-        cache_discovery=False,
-    )
+    directory = Path(args.directory)
+    if not directory.is_dir():
+        message = f"**Not uploaded:** review directory does not exist: {directory}"
+        print(f"REVIEW_UPLOAD_SKIPPED: directory not found: {directory}", flush=True)
+        publish_summary(message)
+        return
 
-    results_folder_id = os.environ.get("GDRIVE_AUDIT_REVIEW_FOLDER_ID", RESULTS_FOLDER_ID).strip()
-    if not results_folder_id:
-        raise SystemExit("MISSING_REVIEW_FOLDER: set GDRIVE_AUDIT_REVIEW_FOLDER_ID")
+    files = sorted(path for path in directory.iterdir() if path.is_file())
+    if not files:
+        message = f"**Not uploaded:** review directory is empty: {directory}"
+        print(f"REVIEW_UPLOAD_SKIPPED: no review files in {directory}", flush=True)
+        publish_summary(message)
+        return
 
-    files = sorted(path for path in Path(args.directory).iterdir() if path.is_file())
     folder_url = None
     uploaded = 0
     try:
+        encoded = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON_B64", "").strip()
+        if not encoded:
+            raise ValueError("Missing GDRIVE_SERVICE_ACCOUNT_JSON_B64 secret")
+
+        info = json.loads(base64.b64decode(encoded, validate=True).decode("utf-8"))
+        credentials = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
+        drive = build(
+            "drive",
+            "v3",
+            http=AuthorizedHttp(credentials, http=httplib2.Http(timeout=60)),
+            cache_discovery=False,
+        )
+
+        results_folder_id = os.environ.get("GDRIVE_AUDIT_REVIEW_FOLDER_ID", RESULTS_FOLDER_ID).strip()
+        if not results_folder_id:
+            raise ValueError("Missing review destination folder ID")
+
         folder_name = f"dataset-audit-review-{args.run_id}"
         folder = drive.files().create(
             body={
@@ -90,20 +104,29 @@ def main():
         else:
             reason = f"Google Drive upload failed (HTTP {status}): {detail[:1200]}"
             print(f"REVIEW_UPLOAD_FAILED: {reason}", flush=True)
-
         location = f"\nCreated review folder (may contain only partial files): {folder_url}" if folder_url else ""
         publish_summary(
-            f"**Not fully uploaded:** {uploaded}/{len(files)} review files. {reason}{location}\n"
+            f"**Not fully uploaded:** {uploaded}/{len(files)} review files. {reason}{location}"
         )
-        # The audit itself is complete; report the storage issue without hiding it
-        # or converting a successful data audit into a false overall failure.
         return
 
-    except (TransportError, TimeoutError, ConnectionError, OSError) as exc:
-        reason = f"Network/storage transport error: {type(exc).__name__}: {exc}"
+    except (TransportError, TimeoutError, ConnectionError, OSError, ValueError, KeyError) as exc:
+        reason = f"Upload setup or transport error: {type(exc).__name__}: {exc}"
         print(f"REVIEW_UPLOAD_FAILED: {reason}", flush=True)
         location = f"\nCreated review folder (may contain only partial files): {folder_url}" if folder_url else ""
-        publish_summary(f"**Not fully uploaded:** {uploaded}/{len(files)} review files. {reason}{location}\n")
+        publish_summary(
+            f"**Not fully uploaded:** {uploaded}/{len(files)} review files. {reason}{location}"
+        )
+        return
+
+    except Exception as exc:
+        # Keep optional review storage failures visible without masking a completed audit.
+        reason = f"Unexpected upload error: {type(exc).__name__}"
+        print(f"REVIEW_UPLOAD_FAILED: {reason}", flush=True)
+        location = f"\nCreated review folder (may contain only partial files): {folder_url}" if folder_url else ""
+        publish_summary(
+            f"**Not fully uploaded:** {uploaded}/{len(files)} review files. {reason}{location}"
+        )
         return
 
     publish_summary(
