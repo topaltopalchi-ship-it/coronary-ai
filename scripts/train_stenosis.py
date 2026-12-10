@@ -11,29 +11,52 @@ import torch.nn.functional as F
 from torch.utils.data import Dataset, DataLoader
 
 
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
+
+
+def build_image_mask_pairs(image_dir: Path, mask_dir: Path, split: str):
+    """Return deterministic, unambiguous image/mask pairs using audit-compatible rules."""
+    if not image_dir.is_dir() or not mask_dir.is_dir():
+        raise FileNotFoundError(
+            f"Missing image/mask directory for {split}: {image_dir} | {mask_dir}"
+        )
+
+    image_by_stem = {}
+    for path in sorted(image_dir.rglob("*")):
+        if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS:
+            image_by_stem.setdefault(path.stem.casefold(), []).append(path)
+
+    mask_by_stem = {}
+    for path in sorted(mask_dir.rglob("*")):
+        if path.is_file() and path.name.casefold().endswith("_mask.png"):
+            stem = path.name[:-len("_mask.png")].casefold()
+            mask_by_stem.setdefault(stem, []).append(path)
+
+    duplicate_images = {key: paths for key, paths in image_by_stem.items() if len(paths) != 1}
+    duplicate_masks = {key: paths for key, paths in mask_by_stem.items() if len(paths) != 1}
+    missing_masks = sorted(set(image_by_stem) - set(mask_by_stem))
+    orphan_masks = sorted(set(mask_by_stem) - set(image_by_stem))
+    if duplicate_images or duplicate_masks or missing_masks or orphan_masks:
+        def examples(mapping):
+            return {key: [str(path) for path in paths[:5]] for key, paths in list(mapping.items())[:10]}
+        raise RuntimeError(
+            f"{split}: ambiguous or incomplete image/mask pairing; "
+            f"duplicate_images={examples(duplicate_images)}, "
+            f"duplicate_masks={examples(duplicate_masks)}, "
+            f"missing_masks={missing_masks[:10]}, orphan_masks={orphan_masks[:10]}"
+        )
+
+    return [
+        (image_by_stem[key][0], mask_by_stem[key][0])
+        for key in sorted(image_by_stem)
+    ]
+
+
 class StenosisDataset(Dataset):
     def __init__(self, root: Path, split: str):
         self.image_dir = root / split / "images"
         self.mask_dir = root / split / "masks"
-        if not self.image_dir.is_dir() or not self.mask_dir.is_dir():
-            raise FileNotFoundError(f"Missing image/mask directory for {split}: {self.image_dir} | {self.mask_dir}")
-
-        self.samples = []
-        image_paths = sorted(self.image_dir.glob("*.png"))
-        mask_paths = sorted(self.mask_dir.glob("*_mask.png"))
-        mask_stems = {p.name.removesuffix("_mask.png") for p in mask_paths}
-        image_stems = {p.stem for p in image_paths}
-        if image_stems != mask_stems:
-            missing_masks = sorted(image_stems - mask_stems)[:10]
-            orphan_masks = sorted(mask_stems - image_stems)[:10]
-            raise RuntimeError(
-                f"{split}: image/mask mismatch; missing_masks={missing_masks}, "
-                f"orphan_masks={orphan_masks}"
-            )
-        for image_path in image_paths:
-            mask_path = self.mask_dir / f"{image_path.stem}_mask.png"
-            self.samples.append((image_path, mask_path))
-
+        self.samples = build_image_mask_pairs(self.image_dir, self.mask_dir, split)
         if not self.samples:
             raise RuntimeError(f"No image-mask pairs found for {split}")
         print(f"{split.upper()}_SAMPLES={len(self.samples)}", flush=True)
@@ -46,7 +69,7 @@ class StenosisDataset(Dataset):
         with Image.open(image_path) as source_image, Image.open(mask_path) as source_mask:
             if source_image.size != source_mask.size:
                 raise ValueError(
-                    f"Image/mask dimensions differ for {image_path.name}: "
+                    f"Image/mask dimensions differ for {image_path}: "
                     f"{source_image.size} vs {source_mask.size}"
                 )
             image = source_image.convert("L").resize((512, 512), Image.Resampling.BILINEAR)

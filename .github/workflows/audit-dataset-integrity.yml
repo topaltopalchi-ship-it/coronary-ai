@@ -2,6 +2,9 @@ name: Audit coronary dataset integrity and split leakage
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/dataset-audit-training-parity-v2
 
 permissions:
   contents: read
@@ -22,7 +25,11 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pillow google-api-python-client google-auth
+          pip install numpy pillow google-api-python-client google-auth
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Test dataset audit logic
+        run: python -m unittest discover -s tests -v
 
       - name: Download dataset from Google Drive
         env:
@@ -32,10 +39,24 @@ jobs:
       - name: Run integrity, duplicate, and manifest audit
         run: python scripts/audit_dataset_integrity.py --data data/stenosis_binary_dataset --output outputs/dataset_audit
 
-      # Do not use actions/upload-artifact here. GitHub Actions artifact storage
-      # is quota-limited and caused this workflow to fail after the audit itself
-      # had completed. Publish a concise durable report in the run's Job Summary
-      # instead; the complete JSON remains visible in the audit step log.
+      - name: Build visual review package for cross-split candidates
+        run: |
+          python scripts/create_near_duplicate_review.py \
+            --data data/stenosis_binary_dataset \
+            --audit outputs/dataset_audit/dataset_audit.json \
+            --output outputs/dataset_audit_review
+
+      - name: Upload visual review package to Google Drive (no Actions artifacts)
+        if: success()
+        continue-on-error: true
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
+        run: |
+          python scripts/upload_dataset_audit_review.py \
+            --directory outputs/dataset_audit_review \
+            --run-id "${{ github.run_id }}"
+
+      # Publish the report in the run summary; do not consume Actions artifact quota.
       - name: Publish audit summary without artifacts
         if: always()
         run: |
@@ -68,24 +89,41 @@ jobs:
                   f"| {pairing.get('ambiguous_duplicate_stems', 0)} |"
               )
 
+          manifest = report.get("manifest", {})
           lines += [
               "",
               f"- Unreadable images: **{len(report.get('image_file_errors', []))}**",
               f"- Unreadable masks: **{len(report.get('mask_file_errors', []))}**",
               f"- Image/mask dimension mismatches: **{len(report.get('image_mask_dimension_mismatches', []))}**",
+              f"- Empty masks (train/val/test summary): **{sum(v.get('empty_masks', 0) for v in report.get('mask_quality_summary', {}).values())}**",
+              f"- Masks with >2 pixel values: **{sum(v.get('masks_with_more_than_two_values', 0) for v in report.get('mask_quality_summary', {}).values())}**",
               f"- Exact duplicate groups: **{len(report.get('exact_duplicate_groups', []))}**",
               f"- Cross-split near-duplicate candidates: **{len(report.get('near_duplicate_cross_split_pairs_hamming_le_3', []))}**",
-              f"- Manifest patient split check: **{report.get('manifest', {}).get('patient_level_split_check', 'not assessed')}**",
+              f"- Manifest columns: **{', '.join(manifest.get('column_names', [])) or 'not available'}**",
+              f"- Patient split check: **{manifest.get('patient_level_split_check', 'not assessed')}**",
+              f"- Patient IDs appearing in multiple splits: **{manifest.get('patient_ids_appearing_in_multiple_splits', 'not assessed')}**",
+              f"- Manifest mapping status: **{manifest.get('patient_split_check_status', 'not assessed')}**",
+              f"- Matched manifest rows: **{manifest.get('manifest_rows_matched_to_dataset', 'not assessed')}**",
+              f"- Unmatched manifest rows: **{manifest.get('manifest_rows_unmatched', 'not assessed')}**",
+              f"- Ambiguous manifest rows: **{manifest.get('manifest_rows_ambiguous', 'not assessed')}**",
               "",
               "### Warnings",
           ]
+          exact_groups = report.get("exact_duplicate_groups", [])
+          near_pairs = report.get("near_duplicate_cross_split_pairs_hamming_le_3", [])
+          lines += ["", "### Exact duplicate groups (first 20)"]
+          for group in exact_groups[:20]:
+              lines.append(f"- {group.get('files', [])} (count={group.get('count', 'unknown')}, splits={group.get('splits', [])})")
+          lines += ["", "### Cross-split near-duplicate candidates (first 30 of " + str(len(near_pairs)) + ")"]
+          for pair in near_pairs[:30]:
+              lines.append(f"- {pair.get('left')} ↔ {pair.get('right')} (dHash distance={pair.get('dhash_distance')})")
           warnings = report.get("warnings", [])
           lines.extend([f"- {warning}" for warning in warnings] or ["- None reported by automated checks."])
           lines += [
               "",
-              "> This is a technical file-integrity report, not clinical annotation validation or proof of patient identity.",
+              "> Technical file-integrity checks do not validate clinical annotations or prove patient identity.",
               "",
-              "The complete JSON report is printed in the preceding audit step logs. No Actions artifact is created or uploaded.",
+              "The complete JSON report is printed in the audit step logs. No Actions artifact is created or uploaded.",
               "",
           ]
           with summary_path.open("a", encoding="utf-8") as out:
