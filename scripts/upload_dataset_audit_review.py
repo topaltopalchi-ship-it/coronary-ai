@@ -33,11 +33,12 @@ def main():
     folder = drive.files().create(
         body={"name": folder_name, "mimeType": "application/vnd.google-apps.folder",
               "parents": [RESULTS_FOLDER_ID]},
-        fields="id,name,webViewLink",
+        fields="id,name",
         supportsAllDrives=True,
     ).execute()
     folder_id = folder["id"]
-    print(f"REVIEW_FOLDER_URL=https://drive.google.com/drive/folders/{folder_id}", flush=True)
+    folder_url = f"https://drive.google.com/drive/folders/{folder_id}"
+    print(f"REVIEW_FOLDER_URL={folder_url}", flush=True)
 
     files = sorted(p for p in Path(args.directory).iterdir() if p.is_file())
     for path in files:
@@ -49,6 +50,13 @@ def main():
             supportsAllDrives=True,
         ).execute()
         print(f"UPLOADED {created.get('name')} size={created.get('size')}", flush=True)
+
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as summary:
+            summary.write("\n## Visual review files\n\n")
+            summary.write(f"[Open Google Drive review folder]({folder_url})\n")
+            summary.write(f"\nUploaded files: {len(files)}. This folder contains the candidate CSV, README, and contact sheets.\n")
     print(f"DRIVE_REVIEW_UPLOAD_COMPLETED files={len(files)}", flush=True)
 
 
