@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - fix/dataset-audit-training-parity-v2
+      - fix/parallel-drive-dataset-download
 
 permissions:
   contents: read
