@@ -36,6 +36,24 @@ jobs:
       - name: Run integrity, duplicate, and manifest audit
         run: python scripts/audit_dataset_integrity.py --data data/stenosis_binary_dataset --output outputs/dataset_audit
 
+      - name: Build visual review package for cross-split candidates
+        run: |
+          python scripts/create_near_duplicate_review.py \
+            --data data/stenosis_binary_dataset \
+            --audit outputs/dataset_audit/dataset_audit.json \
+            --output outputs/dataset_audit_review
+
+      - name: Upload visual review package to Google Drive (no Actions artifacts)
+        if: success()
+        continue-on-error: true
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/upload_dataset_audit_review.py \
+            --directory outputs/dataset_audit_review \
+            --run-id "${{ github.run_id }}"
+
       # Publish the report in the run summary; do not consume Actions artifact quota.
       - name: Publish audit summary without artifacts
         if: always()
