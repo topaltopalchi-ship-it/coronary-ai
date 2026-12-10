@@ -23,6 +23,7 @@ on:
       - "scripts/validate_dataset_for_training.py"
       - "scripts/create_near_duplicate_review.py"
       - "scripts/upload_dataset_audit_review.py"
+      - "scripts/download_drive_dataset.py"
       - "tests/**"
       - ".github/workflows/test-dataset-integrity.yml"
       - ".github/workflows/audit-dataset-integrity.yml"
