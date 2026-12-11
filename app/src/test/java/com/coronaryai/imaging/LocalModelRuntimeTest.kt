@@ -26,7 +26,8 @@ class LocalModelRuntimeTest {
         file: File,
         bytes: ByteArray = "model-fixture".toByteArray(),
         outputShape: List<Int> = listOf(1, 1, 1, 3),
-        semantics: String = "raw class logits; no clinical interpretation"
+        semantics: String = "raw class logits; no clinical interpretation",
+        outputLabels: List<String> = emptyList()
     ) = LocalModelDescriptor(
         modelId = "test-model",
         version = "1.0-test",
@@ -35,7 +36,8 @@ class LocalModelRuntimeTest {
         inputWidth = 16,
         inputHeight = 16,
         outputShape = outputShape,
-        outputSemantics = semantics
+        outputSemantics = semantics,
+        outputLabels = outputLabels
     )
 
     private fun input() = ModelTensor(
@@ -90,6 +92,37 @@ class LocalModelRuntimeTest {
             assertEquals(1024, result.outputTensor.size)
             assertEquals(segmentationValues[511], result.outputTensor[511], 0.0001f)
             runtime.close()
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun pipelineExposesOnlyValidatedAnatomyChannelIndices() {
+        val file = File.createTempFile("coronary-model", ".bin")
+        try {
+            file.writeText("model-fixture")
+            val shape = listOf(1, 16, 16, 4)
+            val labels = listOf("BACKGROUND", "LAD", "LCX", "RCA")
+            val runtime = LocalModelRuntime(FakeEngine(FloatArray(16 * 16 * 4) { 0.25f }))
+            val pipeline = OfflineSegmentationPipeline(runtime)
+            val loaded = pipeline.loadModel(
+                descriptor(
+                    file,
+                    outputShape = shape,
+                    semantics = "per-pixel segmentation scores",
+                    outputLabels = labels
+                )
+            )
+            assertTrue(loaded is ModelVerificationResult.Verified)
+
+            val analysis = pipeline.analyze(input())
+            assertEquals(1, analysis.anatomyChannelByLabel[CoronaryVesselLabel.LAD])
+            assertEquals(2, analysis.anatomyChannelByLabel[CoronaryVesselLabel.LCX])
+            assertEquals(3, analysis.anatomyChannelByLabel[CoronaryVesselLabel.RCA])
+            assertTrue(analysis.researchOnly)
+            assertFalse(analysis.clinicalInterpretationAllowed)
+            pipeline.close()
         } finally {
             file.delete()
         }
