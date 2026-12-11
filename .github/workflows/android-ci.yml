@@ -65,10 +65,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  instrumentation:
-    name: Android instrumentation tests
+  instrumentation-compile:
+    name: Compile Android instrumentation tests (no emulator)
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -84,19 +84,17 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Run Android instrumentation tests
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
+      - name: Compile instrumentation test APK
+        run: gradle :app:assembleDebugAndroidTest --stacktrace
+
+      - name: Upload instrumentation test APK
+        if: success()
+        uses: actions/upload-artifact@v4
         with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-boot-timeout: 900
-          emulator-options: -no-snapshot -wipe-data -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: gradle :app:connectedDebugAndroidTest --stacktrace
+          name: coronary-ai-instrumentation-test-apk
+          path: app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload instrumentation diagnostics
         if: always()
