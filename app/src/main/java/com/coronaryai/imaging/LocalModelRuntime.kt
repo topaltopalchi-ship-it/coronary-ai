@@ -43,7 +43,9 @@ data class LocalModelDescriptor(
     val inputWidth: Int,
     val inputHeight: Int,
     val outputShape: List<Int>,
-    val outputSemantics: String
+    val outputSemantics: String,
+    /** Explicit channel names supplied by a validated local package manifest. */
+    val outputLabels: List<String> = emptyList()
 ) {
     init {
         require(modelId.isNotBlank() && version.isNotBlank() && filePath.isNotBlank())
@@ -52,6 +54,16 @@ data class LocalModelDescriptor(
         require(outputSemantics.isNotBlank())
         require(outputShape.size in 1..4 && outputShape.all { it > 0 })
         require(outputElementCount(outputShape) <= MAX_OUTPUT_ELEMENTS)
+        if (outputLabels.isNotEmpty()) {
+            require(outputShape.size == 4 && outputShape[3] == outputLabels.size) {
+                "Declared output labels must match the NHWC channel count"
+            }
+            val labelContract = CoronaryAnatomyLabelContract.validate(outputLabels, outputShape)
+            require(labelContract is CoronaryAnatomyLabelContractResult.Accepted) {
+                (labelContract as? CoronaryAnatomyLabelContractResult.Rejected)?.reason
+                    ?: "Invalid coronary anatomy output labels"
+            }
+        }
     }
 
     companion object {
@@ -146,6 +158,11 @@ class LocalModelRuntime(private val engine: LocalInferenceEngine) : AutoCloseabl
 
     @Synchronized
     fun state(): LocalRuntimeState = state
+
+    /** Returns the metadata of the currently loaded model, never its raw artifact bytes. */
+    @Synchronized
+    fun loadedDescriptor(): LocalModelDescriptor? =
+        if (state == LocalRuntimeState.LOADED) loaded?.descriptor else null
 
     @Synchronized
     fun load(descriptor: LocalModelDescriptor): ModelVerificationResult {
