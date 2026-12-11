@@ -9,7 +9,9 @@ package com.coronaryai.imaging
 data class OfflineSegmentationAnalysis(
     val inference: LocalInferenceResult,
     val segmentation: SegmentationDecodeResult?,
-    val skeletonization: SkeletonizationResult? = null
+    val skeletonization: SkeletonizationResult? = null,
+    /** Validated output-channel indices; this is a label map, not a vessel diagnosis. */
+    val anatomyChannelByLabel: Map<CoronaryVesselLabel, Int> = emptyMap()
 ) {
     val researchOnly: Boolean = true
     val clinicalInterpretationAllowed: Boolean = false
@@ -44,7 +46,19 @@ class OfflineSegmentationPipeline(
         } else {
             null
         }
-        return OfflineSegmentationAnalysis(inference, segmentation, skeletonization)
+        val anatomyMapping = runtime.loadedDescriptor()?.outputLabels
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { labels ->
+                (CoronaryAnatomyLabelContract.validate(labels, inference.outputShape)
+                    as? CoronaryAnatomyLabelContractResult.Accepted)?.channelByLabel
+            }
+            .orEmpty()
+        return OfflineSegmentationAnalysis(
+            inference = inference,
+            segmentation = segmentation,
+            skeletonization = skeletonization,
+            anatomyChannelByLabel = anatomyMapping
+        )
     }
 
     override fun close() = runtime.close()
