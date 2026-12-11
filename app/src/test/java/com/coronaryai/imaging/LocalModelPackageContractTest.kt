@@ -40,6 +40,10 @@ class LocalModelPackageContractTest {
             assertEquals(listOf(1, 128, 128, 4), descriptor.outputShape)
             assertEquals(File(root, "coronary-segmentation.tflite").canonicalPath, descriptor.filePath)
             assertEquals("a".repeat(64), descriptor.sha256)
+            assertEquals(
+                listOf("BACKGROUND", "LAD", "LCX", "RCA"),
+                descriptor.outputLabels
+            )
         } finally {
             root.deleteRecursively()
         }
