@@ -147,6 +147,36 @@ class LocalModelPackageContractTest {
     }
 
     @Test
+    fun rejectsPackagesMissingAnyMajorCoronaryVesselLabel() {
+        val root = Files.createTempDirectory("coronary-model-package").toFile()
+        try {
+            assertRejected {
+                contract(outputLabels = listOf("background", "LAD", "LCX", "OTHER"))
+                    .toDescriptor(root)
+            }
+            assertRejected {
+                contract(outputLabels = listOf("background", "LAD", "RCA", "UNCERTAIN"))
+                    .toDescriptor(root)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsUnknownCoronaryAnatomyLabelsInModelPackages() {
+        val root = Files.createTempDirectory("coronary-model-package").toFile()
+        try {
+            assertRejected {
+                contract(outputLabels = listOf("background", "LAD", "LCX", "RCA", "VESSEL"))
+                    .toDescriptor(root)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsInvalidDigestAndInputContract() {
         val root = Files.createTempDirectory("coronary-model-package").toFile()
         try {
