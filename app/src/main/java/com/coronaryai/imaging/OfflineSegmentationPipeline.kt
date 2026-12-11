@@ -26,23 +26,18 @@ class OfflineSegmentationPipeline(
     fun analyze(
         input: ModelTensor,
         targetClassIndex: Int? = null,
-        minimumForegroundPixels: Int = 8
+        minimumForegroundPixels: Int = 8,
+        targetVesselLabel: CoronaryVesselLabel? = null
     ): OfflineSegmentationAnalysis {
+        require(targetClassIndex == null || targetVesselLabel == null) {
+            "Specify either a raw class index or a validated coronary vessel label, not both"
+        }
         val inference = runtime.infer(input)
         val segmentation = if (
             inference.status == LocalInferenceStatus.OUTPUT_AVAILABLE &&
             inference.outputShape.size == 4
         ) {
             SpatialSegmentationDecoder.decode(inference)
-        } else {
-            null
-        }
-        val skeletonization = if (targetClassIndex != null &&
-            segmentation is SegmentationDecodeResult.Decoded
-        ) {
-            BinaryMaskSkeletonizer.extract(
-                segmentation.mask, targetClassIndex, minimumForegroundPixels
-            )
         } else {
             null
         }
@@ -53,6 +48,17 @@ class OfflineSegmentationPipeline(
                     as? CoronaryAnatomyLabelContractResult.Accepted)?.channelByLabel
             }
             .orEmpty()
+        val resolvedTargetClass = targetVesselLabel?.let { anatomyMapping[it] }
+            ?: targetClassIndex
+        val skeletonization = if (resolvedTargetClass != null &&
+            segmentation is SegmentationDecodeResult.Decoded
+        ) {
+            BinaryMaskSkeletonizer.extract(
+                segmentation.mask, resolvedTargetClass, minimumForegroundPixels
+            )
+        } else {
+            null
+        }
         return OfflineSegmentationAnalysis(
             inference = inference,
             segmentation = segmentation,
