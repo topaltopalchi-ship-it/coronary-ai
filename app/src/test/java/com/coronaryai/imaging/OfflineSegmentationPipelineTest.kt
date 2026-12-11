@@ -18,6 +18,60 @@ class OfflineSegmentationPipelineTest {
     }
 
     @Test
+    fun selectsVesselSkeletonByValidatedManifestLabel() {
+        val file = File.createTempFile("coronary-labeled", ".tflite")
+        try {
+            val bytes = "synthetic-labeled-model".toByteArray()
+            file.writeBytes(bytes)
+            val sha = MessageDigest.getInstance("SHA-256").digest(bytes)
+                .joinToString("") { "%02x".format(it) }
+            val descriptor = LocalModelDescriptor(
+                modelId = "synthetic-labeled-mask",
+                version = "test-only",
+                filePath = file.absolutePath,
+                sha256 = sha,
+                inputWidth = 16,
+                inputHeight = 16,
+                outputShape = listOf(1, 2, 2, 4),
+                outputSemantics = "synthetic test scores; no clinical interpretation",
+                outputLabels = listOf("BACKGROUND", "LAD", "LCX", "RCA")
+            )
+            val engine = object : LocalInferenceEngine {
+                override fun load(model: VerifiedLocalModel) = Unit
+                override fun run(input: ModelTensor): FloatArray = floatArrayOf(
+                    0.1f, 0.9f, 0.0f, 0.0f,
+                    0.8f, 0.1f, 0.1f, 0.0f,
+                    0.0f, 0.1f, 0.8f, 0.1f,
+                    0.1f, 0.9f, 0.0f, 0.0f
+                )
+                override fun close() = Unit
+            }
+            val pipeline = OfflineSegmentationPipeline(LocalModelRuntime(engine))
+            assertTrue(pipeline.loadModel(descriptor) is ModelVerificationResult.Verified)
+            val input = ModelTensor(
+                16, 16, FloatArray(16 * 16 * 3) { 0.25f },
+                FrameProvenance("synthetic", 0, null, "LOCAL_TEST", 640, 480, 0)
+            )
+
+            val output = pipeline.analyze(
+                input,
+                minimumForegroundPixels = 1,
+                targetVesselLabel = CoronaryVesselLabel.LAD
+            )
+
+            assertEquals(1, output.anatomyChannelByLabel[CoronaryVesselLabel.LAD])
+            assertEquals(2, output.anatomyChannelByLabel[CoronaryVesselLabel.LCX])
+            assertEquals(3, output.anatomyChannelByLabel[CoronaryVesselLabel.RCA])
+            assertTrue(output.skeletonization is SkeletonizationResult.Extracted)
+            assertTrue(output.researchOnly)
+            assertFalse(output.clinicalInterpretationAllowed)
+            pipeline.close()
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun runsVerifiedLocalModelAndReturnsNonClinicalSpatialMask() {
         val file = File.createTempFile("coronary-offline", ".tflite")
         try {
