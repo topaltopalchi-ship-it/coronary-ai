@@ -62,6 +62,11 @@ data class LocalModelPackageContract(
             outputLabels.first().equals(BACKGROUND_LABEL, ignoreCase = true)) {
             "Output labels must be unique and begin with background."
         }
+        val anatomyLabels = CoronaryAnatomyLabelContract.validate(outputLabels, outputShape)
+        require(anatomyLabels is CoronaryAnatomyLabelContractResult.Accepted) {
+            (anatomyLabels as? CoronaryAnatomyLabelContractResult.Rejected)?.reason
+                ?: "Coronary anatomy output labels are invalid."
+        }
         require(outputSemantics.isNotBlank()) { "Output semantics must be documented." }
 
         val root = packageDirectory.canonicalFile
