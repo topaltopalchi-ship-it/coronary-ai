@@ -84,7 +84,8 @@ data class LocalModelPackageContract(
             inputWidth = inputWidth,
             inputHeight = inputHeight,
             outputShape = outputShape.toList(),
-            outputSemantics = outputSemantics
+            outputSemantics = outputSemantics,
+            outputLabels = outputLabels.map { it.trim().uppercase() }
         )
     }
 
