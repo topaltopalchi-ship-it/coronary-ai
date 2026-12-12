@@ -96,12 +96,25 @@ def validate(manifest: Path):
     for split in SPLITS:
         if not any(r["split"] == split for r in records):
             issues.append(f"split '{split}' has no valid records")
-    for left, right in (("train", "val"), ("train", "test"), ("val", "test")):
-        overlap = split_patients[left] & split_patients[right]
-        if overlap:
-            issues.append(
-                f"patient leakage between {left} and {right}: {sorted(overlap)[:10]}"
-            )
+    image_level_rows = [r for r in records if r["patient_id"].startswith("ARCADE_IMAGE_LEVEL_")]
+    if image_level_rows and len(image_level_rows) != len(records):
+        issues.append("manifest mixes image-level ARCADE grouping keys with patient IDs")
+    image_level_split = bool(records) and len(image_level_rows) == len(records)
+    if image_level_split:
+        for row in records:
+            expected_prefix = f"ARCADE_IMAGE_LEVEL_{row['split']}_"
+            if not row["patient_id"].startswith(expected_prefix):
+                issues.append(f"line {row['line']}: image-level grouping key does not match split")
+        warnings.append(
+            "patient-level leakage cannot be audited: public ARCADE data has no patient/sequence IDs"
+        )
+    else:
+        for left, right in (("train", "val"), ("train", "test"), ("val", "test")):
+            overlap = split_patients[left] & split_patients[right]
+            if overlap:
+                issues.append(
+                    f"patient leakage between {left} and {right}: {sorted(overlap)[:10]}"
+                )
 
     image_paths = [r["image"] for r in records]
     mask_paths = [r["mask"] for r in records]
@@ -118,7 +131,8 @@ def validate(manifest: Path):
             total_pixels.update(row["pixel_counts"])
         summary[split] = {
             "images": len(subset),
-            "patients": len({r["patient_id"] for r in subset}),
+            "patients": None if image_level_split else len({r["patient_id"] for r in subset}),
+            "groupingKeys": len({r["patient_id"] for r in subset}),
             "image_dimensions": sorted({
                 f'{r["width"]}x{r["height"]}' for r in subset
             }),
@@ -129,6 +143,9 @@ def validate(manifest: Path):
         "researchOnly": True,
         "manifest": str(manifest.resolve()),
         "validRecords": len(records),
+        "splitUnit": "image" if image_level_split else "patient",
+        "patientLevelLeakageAudited": not image_level_split,
+        "trainingRequiresImageLevelOptIn": image_level_split,
         "summary": summary,
         "issues": issues,
         "warnings": warnings,
