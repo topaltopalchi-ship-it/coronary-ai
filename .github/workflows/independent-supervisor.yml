@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: independent-supervisor-${ github.ref }}
+  group: independent-supervisor-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -49,17 +49,14 @@ jobs:
 
       - name: Run independent reviewer and fail-closed gate
         env:
-          SUPERVISOR_API_KEY: ${ secrets.SUPERVISOR_API_KEY }}
-          SUPERVISOR_API_BASE_URL: ${ vars.SUPERVISOR_API_BASE_URL }}
-          SUPERVISOR_MODEL: ${ vars.SUPERVISOR_MODEL }}
+          SUPERVISOR_API_KEY: ${{ secrets.SUPERVISOR_API_KEY }}
+          SUPERVISOR_API_BASE_URL: ${{ vars.SUPERVISOR_API_BASE_URL }}
+          SUPERVISOR_MODEL: ${{ vars.SUPERVISOR_MODEL }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_EVENT_BEFORE" != "0000000000000000000000000000000000000000" ]; then
-            BASE_SHA="$GITHUB_EVENT_BEFORE"
-          else
-            BASE_SHA="$(git rev-parse "$GITHUB_SHA^")"
-          fi
+          git fetch origin feature/teacher-student-learning-pipeline
+          BASE_SHA="$(git merge-base origin/feature/teacher-student-learning-pipeline "$GITHUB_SHA")"
           python tools/independent_supervisor.py \
             --base-sha "$BASE_SHA" \
             --head-sha "$GITHUB_SHA" \
