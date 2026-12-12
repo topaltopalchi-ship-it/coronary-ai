@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Convert ARCADE *stenosis* COCO polygons into 3-class PNG masks.
+"""Convert ARCADE *stenosis* COCO polygons into lesion-only 3-class PNG masks.
 
-Labels: 0=background, 1=coronary vessel segment (COCO category IDs 1..25),
-2=stenosis lesion (COCO category ID 26). ARCADE's public release has no
-patient/sequence IDs, so generated grouping keys explicitly identify image-level
-splits and must never be reported as patient IDs.
+Labels: 0=background, 1=vessel segment (not provided by the stenosis subset),
+2=stenosis lesion (COCO category ID 26). The stenosis annotations contain only
+category 26; syntax vessel polygons must not be relabeled or paired by filename.
+ARCADE's public release has no patient/sequence IDs, so generated grouping keys
+explicitly identify image-level splits and must never be reported as patient IDs.
 """
 import argparse
 import csv
@@ -85,6 +86,11 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, split: str):
             raise ValueError(f"annotation references unknown image_id {image_id}")
         if category_id not in EXPECTED_CATEGORY_IDS:
             raise ValueError(f"annotation has unknown category_id {category_id}")
+        if category_id != LESION_CATEGORY_ID:
+            raise ValueError(
+                "stenosis COCO annotations must use category_id 26 only; "
+                f"category_id {category_id} belongs to syntax anatomy labels"
+            )
         if ann.get("iscrowd", 0):
             raise ValueError(f"annotation {ann.get('id')}: crowd/RLE annotations require explicit review")
         annotations_by_image[image_id].append(ann)
@@ -135,8 +141,7 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, split: str):
             polygons = polygon_points(
                 ann.get("segmentation"), width, height, ann.get("id", "unknown")
             )
-            label = 2 if int(ann["category_id"]) == LESION_CATEGORY_ID else 1
-            validated_polygons.extend((label, points) for points in polygons)
+            validated_polygons.extend((2, points) for points in polygons)
 
         planned_image_paths.add(image_rel)
         planned_mask_paths.add(mask_rel)
@@ -176,8 +181,22 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, split: str):
         "patientIdentifiersAvailable": False,
         "patientLevelLeakageAudited": False,
         "splitSource": "official_dataset_split",
-        "maskLabels": {"0": "background", "1": "vessel_segments", "2": "stenosis_lesion"},
-        "warning": "ARCADE public release has no patient/sequence IDs. Image-level split only; do not claim patient-level independence."
+        "maskLabels": {
+            "0": "background",
+            "1": "vessel_segments_not_provided_by_stenosis_subset",
+            "2": "stenosis_lesion"
+        },
+        "annotationSemantics": {
+            "lesionOnly": True,
+            "vesselMaskAvailable": False,
+            "vesselMaskSource": None
+        },
+        "warning": (
+            "The stenosis subset annotates category 26 (stenosis) only; it does not "
+            "provide vessel masks. Do not infer vessel pixels or merge syntax masks "
+            "without verified image correspondence and geometry. ARCADE public "
+            "metadata also has no patient/sequence IDs; split unit is image."
+        )
     }
     metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     print(f"CONVERTED_IMAGES={len(new_rows)}")
