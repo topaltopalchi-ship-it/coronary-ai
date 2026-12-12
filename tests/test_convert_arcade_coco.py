@@ -59,6 +59,16 @@ class ArcadeCocoConverterTests(unittest.TestCase):
         mask = np.asarray(Image.open(self.output / "masks/val/frame1.png"))
         self.assertEqual(set(np.unique(mask).tolist()), {0})
 
+    def test_rejects_duplicate_annotation_ids(self):
+        self.write_inputs(annotations=[
+            {"id": 7, "image_id": 1, "category_id": 1,
+             "segmentation": [[1, 1, 10, 1, 10, 10]], "iscrowd": 0},
+            {"id": 7, "image_id": 1, "category_id": 26,
+             "segmentation": [[2, 2, 8, 2, 8, 8]], "iscrowd": 0},
+        ])
+        with self.assertRaisesRegex(ValueError, "duplicate COCO annotation id 7"):
+            convert(self.coco, self.images, self.output, "train")
+
     def test_rejects_rle_and_crowd_annotations(self):
         self.write_inputs(annotations=[
             {"id": 1, "image_id": 1, "category_id": 26,
