@@ -14,20 +14,47 @@ def load_coco(path):
     for key in ("images", "categories", "annotations"):
         if not isinstance(data.get(key), list):
             raise ValueError(f"{path}: expected list field '{key}'")
+
     images = {}
+    image_ids = set()
     for image in data["images"]:
-        name = str(image["file_name"])
+        image_id = int(image["id"])
+        name = str(image["file_name"]).strip()
+        if image_id in image_ids:
+            raise ValueError(f"{path}: duplicate COCO image id {image_id}")
+        if not name:
+            raise ValueError(f"{path}: image {image_id} has an empty file_name")
+        width, height = int(image["width"]), int(image["height"])
+        if width <= 0 or height <= 0:
+            raise ValueError(f"{path}: image {name} has invalid dimensions {width}x{height}")
         if name in images:
             raise ValueError(f"{path}: duplicate file_name {name}")
-        images[name] = {"id": int(image["id"]), "width": image.get("width"), "height": image.get("height")}
-    categories = {int(c["id"]): str(c.get("name", "")) for c in data["categories"]}
-    valid_ids = {item["id"] for item in images.values()}
+        image_ids.add(image_id)
+        images[name] = {"id": image_id, "width": width, "height": height}
+
+    categories = {}
+    for category in data["categories"]:
+        category_id = int(category["id"])
+        if category_id in categories:
+            raise ValueError(f"{path}: duplicate COCO category id {category_id}")
+        categories[category_id] = str(category.get("name", ""))
+
     counts = Counter()
+    annotation_ids = set()
+    valid_ids = set(image_ids)
+    valid_category_ids = set(categories)
     for ann in data["annotations"]:
+        annotation_id = int(ann["id"])
         image_id = int(ann["image_id"])
+        category_id = int(ann["category_id"])
+        if annotation_id in annotation_ids:
+            raise ValueError(f"{path}: duplicate COCO annotation id {annotation_id}")
         if image_id not in valid_ids:
             raise ValueError(f"{path}: annotation references unknown image_id {image_id}")
-        counts[int(ann["category_id"])] += 1
+        if category_id not in valid_category_ids:
+            raise ValueError(f"{path}: annotation references unknown category_id {category_id}")
+        annotation_ids.add(annotation_id)
+        counts[category_id] += 1
     return images, categories, counts
 
 
@@ -64,6 +91,7 @@ def audit(syntax_json, stenosis_json, syntax_image_dir=None, stenosis_image_dir=
                 })
             except Exception as exc:
                 pixel_checks.append({"fileName": name, "status": "IMAGE_READ_ERROR", "error": str(exc)})
+
     pixel_status_counts = Counter(item["status"] for item in pixel_checks)
     identical_pixel_pairs = pixel_status_counts["IDENTICAL_PIXELS"]
     pixel_difference_pairs = pixel_status_counts["PIXELS_DIFFER"]
