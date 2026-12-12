@@ -24,6 +24,19 @@ def validate(manifest: Path):
     issues = []
     warnings = []
     records = []
+    metadata_path = root / "dataset_metadata.json"
+    if metadata_path.is_file():
+        try:
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            semantics = metadata.get("annotationSemantics", {})
+            if semantics.get("lesionOnly") and semantics.get("vesselMaskAvailable") is False:
+                issues.append(
+                    "dataset metadata declares lesion-only annotations with no vessel mask; "
+                    "this dataset is not a complete vessel-plus-lesion training target"
+                )
+        except (OSError, json.JSONDecodeError) as exc:
+            issues.append(f"cannot read dataset metadata: {exc}")
+
     with manifest.open("r", newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         required = {"split", "patient_id", "image_path", "mask_path"}
