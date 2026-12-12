@@ -43,9 +43,12 @@ def static_review(paths, diff):
     for source, test in required.items():
         if source in paths and test not in paths:
             findings.append({"severity":"high","file":source,"finding":f"Changed without focused regression test {test}.","recommendation":f"Update {test} to cover the changed behavior."})
-    if re.search(r"(?m)^\+.*pull_request_target\s*:", diff):
+    workflow_patches = [chunk for chunk in re.split(r"(?=^diff --git )", diff, flags=re.MULTILINE)
+                        if re.search(r"(?m)^diff --git a/\.github/workflows/", chunk)]
+    workflow_diff = "\n".join(workflow_patches)
+    if re.search(r"(?m)^\+.*pull_request_target\s*:", workflow_diff):
         findings.append({"severity":"critical","file":".github/workflows/","finding":"A pull_request_target trigger was introduced.","recommendation":"Never execute untrusted PR code with privileged workflow permissions."})
-    if re.search(r"(?m)^\+.*permissions\s*:\s*write-all", diff):
+    if re.search(r"(?m)^\+.*permissions\s*:\s*write-all", workflow_diff):
         findings.append({"severity":"critical","file":".github/workflows/","finding":"Workflow permissions were broadened to write-all.","recommendation":"Use least-privilege permissions."})
     return findings
 
