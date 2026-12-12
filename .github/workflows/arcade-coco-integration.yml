@@ -6,12 +6,14 @@ on:
     paths:
       - "training/convert_arcade_coco.py"
       - "training/validate_dataset.py"
+      - "training/audit_arcade_pairing.py"
       - ".github/workflows/arcade-coco-integration.yml"
   pull_request:
     branches: ["feature/teacher-student-learning-pipeline"]
     paths:
       - "training/convert_arcade_coco.py"
       - "training/validate_dataset.py"
+      - "training/audit_arcade_pairing.py"
       - ".github/workflows/arcade-coco-integration.yml"
   workflow_dispatch:
 
