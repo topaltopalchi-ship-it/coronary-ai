@@ -129,6 +129,11 @@ def validate(manifest: Path):
         total_pixels = Counter()
         for row in subset:
             total_pixels.update(row["pixel_counts"])
+        if total_pixels["vessel_lumen"] == 0:
+            issues.append(
+                f"split '{split}' contains no vessel_lumen pixels; "
+                "the three-class dataset is incomplete and training must be blocked"
+            )
         summary[split] = {
             "images": len(subset),
             "patients": None if image_level_split else len({r["patient_id"] for r in subset}),
