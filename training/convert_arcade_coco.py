@@ -2,8 +2,9 @@
 """Convert ARCADE *stenosis* COCO polygons into 3-class PNG masks.
 
 Labels: 0=background, 1=coronary vessel segment (COCO category IDs 1..25),
-2=stenosis lesion (COCO category ID 26). Requires a verified patient map.
-This converter is for the ARCADE stenosis subset, never the syntax subset.
+2=stenosis lesion (COCO category ID 26). ARCADE's public release has no
+patient/sequence IDs, so generated grouping keys explicitly identify image-level
+splits and must never be reported as patient IDs.
 """
 import argparse
 import csv
@@ -16,24 +17,6 @@ from PIL import Image, ImageDraw
 VESSEL_CATEGORY_IDS = set(range(1, 26))
 LESION_CATEGORY_ID = 26
 EXPECTED_CATEGORY_IDS = VESSEL_CATEGORY_IDS | {LESION_CATEGORY_ID}
-
-
-def load_patient_map(path: Path):
-    mapping = {}
-    with path.open("r", newline="", encoding="utf-8-sig") as handle:
-        reader = csv.DictReader(handle)
-        required = {"file_name", "patient_id"}
-        if not reader.fieldnames or not required.issubset(reader.fieldnames):
-            raise ValueError("patient map CSV must contain file_name,patient_id")
-        for line, row in enumerate(reader, start=2):
-            name = (row.get("file_name") or "").strip()
-            patient = (row.get("patient_id") or "").strip()
-            if not name or not patient:
-                raise ValueError(f"patient map line {line}: file_name and patient_id are required")
-            if name in mapping:
-                raise ValueError(f"patient map contains duplicate file_name: {name}")
-            mapping[name] = patient
-    return mapping
 
 
 def safe_relative_path(file_name: str):
@@ -62,7 +45,7 @@ def polygon_points(segmentation, image_width, image_height, annotation_id):
     return polygons
 
 
-def convert(coco_json: Path, image_dir: Path, output_dir: Path, patient_map_csv: Path, split: str):
+def convert(coco_json: Path, image_dir: Path, output_dir: Path, split: str):
     if split not in {"train", "val", "test"}:
         raise ValueError("split must be train, val, or test")
     data = json.loads(coco_json.read_text(encoding="utf-8"))
@@ -82,17 +65,9 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, patient_map_csv:
         if image_id in images:
             raise ValueError(f"duplicate COCO image id: {image_id}")
         images[image_id] = item
-
-    patients = load_patient_map(patient_map_csv)
     file_names = [str(item["file_name"]) for item in images.values()]
     if len(file_names) != len(set(file_names)):
         raise ValueError("duplicate COCO image file_name values")
-    missing_patient = sorted(set(file_names) - set(patients))
-    extra_patient = sorted(set(patients) - set(file_names))
-    if missing_patient or extra_patient:
-        raise ValueError(
-            f"patient map mismatch: missing={missing_patient[:5]}, extra={extra_patient[:5]}"
-        )
 
     annotations_by_image = {image_id: [] for image_id in images}
     for ann in data["annotations"]:
@@ -134,8 +109,7 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, patient_map_csv:
         image_rel = Path("images") / split / relative_name
         mask_rel = Path("masks") / split / relative_name.with_suffix(".png")
         image_dest, mask_dest = output_dir / image_rel, output_dir / mask_rel
-        key = (split, image_rel.as_posix())
-        if key in existing_keys:
+        if (split, image_rel.as_posix()) in existing_keys:
             raise ValueError(f"image already exists in manifest for split {split}: {file_name}")
         if image_dest.exists() or mask_dest.exists():
             raise FileExistsError(f"refusing to overwrite converted data for {file_name}")
@@ -149,13 +123,14 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, patient_map_csv:
         ordered = sorted(annotations_by_image[image_id], key=lambda a: int(a["category_id"]))
         for ann in ordered:
             label = 2 if int(ann["category_id"]) == LESION_CATEGORY_ID else 1
-            polygons = polygon_points(ann.get("segmentation"), width, height, ann.get("id", "unknown"))
-            for points in polygons:
+            for points in polygon_points(
+                ann.get("segmentation"), width, height, ann.get("id", "unknown")
+            ):
                 draw.polygon(points, fill=label)
         mask.save(mask_dest, format="PNG")
         new_rows.append({
             "split": split,
-            "patient_id": patients[file_name],
+            "patient_id": f"ARCADE_IMAGE_LEVEL_{split}_{image_id}",
             "image_path": image_rel.as_posix(),
             "mask_path": mask_rel.as_posix(),
         })
@@ -165,11 +140,22 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, patient_map_csv:
         writer = csv.DictWriter(handle, fieldnames=["split", "patient_id", "image_path", "mask_path"])
         writer.writeheader()
         writer.writerows(all_rows)
+    metadata_path = output_dir / "dataset_metadata.json"
+    metadata = {
+        "dataset": "ARCADE",
+        "subset": "stenosis",
+        "splitUnit": "image",
+        "patientIdentifiersAvailable": False,
+        "patientLevelLeakageAudited": False,
+        "splitSource": "official_dataset_split",
+        "maskLabels": {"0": "background", "1": "vessel_segments", "2": "stenosis_lesion"},
+        "warning": "ARCADE public release has no patient/sequence IDs. Image-level split only; do not claim patient-level independence."
+    }
+    metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     print(f"CONVERTED_IMAGES={len(new_rows)}")
     print(f"TOTAL_MANIFEST_IMAGES={len(all_rows)}")
     print(f"MANIFEST={manifest_path}")
-    print("LABELS: 0=background, 1=vessel, 2=stenosis lesion")
-    print("PATIENT IDS: supplied by verified patient map; not inferred")
+    print("SPLIT_UNIT=image; patient-level leakage cannot be audited from public ARCADE metadata.")
 
 
 def main():
@@ -177,13 +163,12 @@ def main():
     parser.add_argument("--coco-json", required=True, type=Path)
     parser.add_argument("--image-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
-    parser.add_argument("--patient-map", required=True, type=Path)
     parser.add_argument("--split", required=True, choices=["train", "val", "test"])
     args = parser.parse_args()
-    for path in (args.coco_json, args.image_dir, args.patient_map):
+    for path in (args.coco_json, args.image_dir):
         if not path.exists():
             parser.error(f"path does not exist: {path}")
-    convert(args.coco_json, args.image_dir, args.output_dir, args.patient_map, args.split)
+    convert(args.coco_json, args.image_dir, args.output_dir, args.split)
 
 
 if __name__ == "__main__":
