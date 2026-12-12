@@ -88,6 +88,18 @@ class ArcadePairingAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate COCO category id"):
             audit(syntax, stenosis)
 
+    def test_duplicate_annotation_ids_are_reported_not_silently_accepted(self):
+        syntax = self.write_coco("syntax.json", ["a.png", "b.png"], 4)
+        payload = json.loads(syntax.read_text(encoding="utf-8"))
+        payload["annotations"][1]["id"] = payload["annotations"][0]["id"]
+        syntax.write_text(json.dumps(payload), encoding="utf-8")
+        stenosis = self.write_coco("stenosis.json", ["a.png", "b.png"], 26)
+        result = audit(syntax, stenosis)
+        self.assertFalse(result["dataIntegrity"]["annotationIdsUnique"])
+        self.assertTrue(result["dataIntegrity"]["requiresDatasetOwnerClarification"])
+        self.assertEqual(result["syntax"]["integrity"]["duplicateAnnotationIdCount"], 1)
+        self.assertFalse(result["trainingAuthorized"])
+
 
 if __name__ == "__main__":
     unittest.main()
