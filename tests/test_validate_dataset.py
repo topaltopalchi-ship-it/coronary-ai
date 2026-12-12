@@ -43,6 +43,23 @@ class DatasetValidatorClassCoverageTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertTrue(any("no vessel_lumen pixels" in issue for issue in result["issues"]))
 
+    def test_explicitly_rejects_lesion_only_metadata(self):
+        metadata = {
+            "annotationSemantics": {
+                "lesionOnly": True,
+                "vesselMaskAvailable": False,
+            }
+        }
+        (self.root / "dataset_metadata.json").write_text(
+            __import__("json").dumps(metadata), encoding="utf-8"
+        )
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any(
+            "lesion-only annotations with no vessel mask" in issue
+            for issue in result["issues"]
+        ))
+
     def test_accepts_each_split_when_vessel_pixels_exist(self):
         for split in ("train", "val", "test"):
             mask_path = self.root / "masks" / f"{split}.png"
