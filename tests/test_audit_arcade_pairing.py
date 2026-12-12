@@ -61,6 +61,33 @@ class ArcadePairingAuditTests(unittest.TestCase):
         self.assertEqual(bad["matching"]["pixelDifferencePairs"], 1)
         self.assertEqual(bad["matching"]["pixelStatusCounts"], {"PIXELS_DIFFER": 1})
 
+    def test_rejects_duplicate_image_ids(self):
+        syntax = self.write_coco("syntax.json", ["a.png", "b.png"], 4)
+        payload = json.loads(syntax.read_text(encoding="utf-8"))
+        payload["images"][1]["id"] = payload["images"][0]["id"]
+        syntax.write_text(json.dumps(payload), encoding="utf-8")
+        stenosis = self.write_coco("stenosis.json", ["a.png"], 26)
+        with self.assertRaisesRegex(ValueError, "duplicate COCO image id"):
+            audit(syntax, stenosis)
+
+    def test_rejects_annotations_with_unknown_category_ids(self):
+        syntax = self.write_coco("syntax.json", ["a.png"], 4)
+        payload = json.loads(syntax.read_text(encoding="utf-8"))
+        payload["annotations"][0]["category_id"] = 999
+        syntax.write_text(json.dumps(payload), encoding="utf-8")
+        stenosis = self.write_coco("stenosis.json", ["a.png"], 26)
+        with self.assertRaisesRegex(ValueError, "unknown category_id"):
+            audit(syntax, stenosis)
+
+    def test_rejects_duplicate_category_ids(self):
+        syntax = self.write_coco("syntax.json", ["a.png"], 4)
+        payload = json.loads(syntax.read_text(encoding="utf-8"))
+        payload["categories"].append({"id": 4, "name": "duplicate"})
+        syntax.write_text(json.dumps(payload), encoding="utf-8")
+        stenosis = self.write_coco("stenosis.json", ["a.png"], 26)
+        with self.assertRaisesRegex(ValueError, "duplicate COCO category id"):
+            audit(syntax, stenosis)
+
 
 if __name__ == "__main__":
     unittest.main()
