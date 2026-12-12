@@ -53,14 +53,17 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_SHA: ${{ github.sha }}
+          EVENT_BEFORE: ${{ github.event.before }}
           SUPERVISOR_API_KEY: ${{ secrets.SUPERVISOR_API_KEY }}
           SUPERVISOR_API_BASE_URL: ${{ vars.SUPERVISOR_API_BASE_URL }}
           SUPERVISOR_MODEL: ${{ vars.SUPERVISOR_MODEL }}
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin feature/teacher-student-learning-pipeline:refs/remotes/origin/feature/teacher-student-learning-pipeline
-          BASE_SHA="$(git merge-base origin/feature/teacher-student-learning-pipeline "$GITHUB_SHA")"
+          BASE_SHA="$EVENT_BEFORE"
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            BASE_SHA="$(git rev-parse "$GITHUB_SHA^")"
+          fi
           python tools/independent_supervisor.py \
             --base-sha "$BASE_SHA" \
             --head-sha "$GITHUB_SHA" \
