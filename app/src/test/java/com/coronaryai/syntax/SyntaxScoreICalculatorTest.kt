@@ -15,7 +15,8 @@ class SyntaxScoreICalculatorTest {
         segmentCodes = segments,
         stenosisPercent = stenosis,
         referenceVesselDiameterMm = 2.5,
-        chronicTotalOcclusion = cto
+        chronicTotalOcclusion = cto,
+        modifierAssessmentConfirmed = true
     )
 
     private fun input(
@@ -88,6 +89,19 @@ class SyntaxScoreICalculatorTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             SyntaxSegmentWeightTable.weights(setOf("4"), SyntaxCoronaryDominance.LEFT)
+        }
+    }
+
+    @Test
+    fun calculatorRejectsUnreviewedModifierFieldsInsteadOfTreatingThemAsAbsent() {
+        val unreviewed = SyntaxLesionInput(
+            lesionId = "UNREVIEWED",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreICalculator.calculate(input(SyntaxCoronaryDominance.RIGHT, unreviewed))
         }
     }
 
