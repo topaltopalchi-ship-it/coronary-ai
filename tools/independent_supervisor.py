@@ -34,7 +34,7 @@ def static_review(paths, diff):
         r"AKIA[0-9A-Z]{16}",
         r"AIza[0-9A-Za-z_-]{30,}",
         r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
-        r"(?i)(?:postgres|mysql|mongodb(?:\\+srv)?)://[^/\\s:@]+:[^@\\s/]+@",
+        r"(?i)(?:postgres|mysql|mongodb(?:\+srv)?)://[^/\s:@]+:[^@\s/]+@",
     )
     if any(re.search(pattern, diff) for pattern in secret_patterns):
         findings.append({"severity":"critical","file":"changed source diff",
