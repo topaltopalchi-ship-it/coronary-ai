@@ -45,5 +45,15 @@ class IndependentSupervisorTests(unittest.TestCase):
             result = call_reviewer("diff", ["file.py"])
         self.assertEqual(result["verdict"], "NEEDS_HUMAN_REVIEW")
 
+    def test_high_confidence_secret_pattern_blocks_external_review(self):
+        diff = "diff --git a/app/config.py b/app/config.py\\n+TOKEN = 'ghp_" + ("A" * 36) + "'\\n"
+        findings = static_review(["app/config.py"], diff)
+        self.assertTrue(any("credential or private-key" in f["finding"] for f in findings))
+
+    def test_private_key_pem_blocks_external_review(self):
+        diff = "diff --git a/config.txt b/config.txt\\n+-----BEGIN PRIVATE KEY-----\\n"
+        findings = static_review(["config.txt"], diff)
+        self.assertTrue(any(f["severity"] == "critical" for f in findings))
+
 if __name__ == "__main__":
     unittest.main()
