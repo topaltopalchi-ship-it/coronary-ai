@@ -10,6 +10,7 @@ on:
       - "docs/AUTONOMOUS_SUPERVISOR.md"
       - ".github/workflows/training-data-smoke.yml"
       - ".github/workflows/independent-supervisor.yml"
+      - ".github/workflows/arcade-coco-integration.yml"
   pull_request:
     branches: ["main", "feature/**"]
     paths:
