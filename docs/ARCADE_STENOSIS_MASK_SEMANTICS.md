@@ -26,7 +26,9 @@ The converter rejects annotations from categories 1–25 in the stenosis subset.
 
 These lesion-only masks are **not** a complete vessel-plus-lesion segmentation target. `training/validate_dataset.py` explicitly rejects metadata declaring that vessel masks are unavailable, and independently requires vessel pixels in each split.
 
-Syntax and stenosis image filenames overlap, but pixel hashes differ for all 1,500 same-name image pairs in the official release. Filename equality alone does not establish image identity, registration, or coordinate compatibility. No cross-subset mask merge is authorized by this evidence.
+**The official dataset description explicitly identifies these as different image sets for two separate tasks**: coronary vessel-tree/SYNTAX annotation and stenosis/plaque annotation. It describes the stenosis task as a different set of images, not as a second annotation layer over the syntax images ([Zenodo record 10390295](https://zenodo.org/records/10390295); [dataset article, Data Records](https://www.nature.com/articles/s41597-023-02871-z)).
+
+The local audit also finds that filenames overlap for all 1,500 entries, but pixel hashes differ for all 1,500 same-name pairs. This overlap is therefore a naming coincidence within separately released task datasets, not evidence of image pairing. Registration cannot turn two separately sampled images into the same source frame. **Do not pair or merge syntax and stenosis masks by filename, index, image similarity, or geometric registration.** A paired training target would require a separately documented, authoritative correspondence from the dataset owners; absent that, use the stenosis subset only for its own lesion-detection task and syntax only for its own vessel-segment task.
 
 The public release also does not provide verified patient/sequence identifiers. The converter records image-level grouping only; patient-level leakage cannot be audited from the public metadata.
 
