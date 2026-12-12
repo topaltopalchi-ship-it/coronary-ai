@@ -2,16 +2,14 @@
 """Convert ARCADE *stenosis* COCO polygons into 3-class PNG masks.
 
 Labels: 0=background, 1=coronary vessel segment (COCO category IDs 1..25),
-2=stenosis lesion (COCO category ID 26).
-
-A patient map is mandatory. Do not invent patient IDs from image names or image
-IDs: training is blocked until a verified image-to-patient mapping is supplied.
+2=stenosis lesion (COCO category ID 26). Requires a verified patient map.
 This converter is for the ARCADE stenosis subset, never the syntax subset.
 """
 import argparse
 import csv
 import json
 import math
+import shutil
 from pathlib import Path, PurePosixPath
 from PIL import Image, ImageDraw
 
@@ -38,16 +36,11 @@ def load_patient_map(path: Path):
     return mapping
 
 
-def safe_image_path(image_dir: Path, file_name: str):
+def safe_relative_path(file_name: str):
     rel = PurePosixPath(file_name)
-    if rel.is_absolute() or ".." in rel.parts:
+    if rel.is_absolute() or ".." in rel.parts or not rel.parts:
         raise ValueError(f"unsafe COCO file_name path: {file_name}")
-    path = (image_dir / Path(*rel.parts)).resolve()
-    if not path.is_relative_to(image_dir.resolve()):
-        raise ValueError(f"COCO file_name escapes image directory: {file_name}")
-    if not path.is_file():
-        raise FileNotFoundError(f"COCO image does not exist: {path}")
-    return path
+    return Path(*rel.parts)
 
 
 def polygon_points(segmentation, image_width, image_height, annotation_id):
@@ -78,7 +71,7 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, patient_map_csv:
             raise ValueError(f"COCO JSON must contain a list named '{key}'")
 
     categories = {int(c["id"]): c for c in data["categories"]}
-    if set(categories) != EXPECTED_CATEGORY_IDS:
+    if len(categories) != len(data["categories"]) or set(categories) != EXPECTED_CATEGORY_IDS:
         raise ValueError(
             "unexpected ARCADE stenosis categories; expected IDs 1..26, "
             f"found {sorted(categories)}"
@@ -114,60 +107,67 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, patient_map_csv:
         annotations_by_image[image_id].append(ann)
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    mask_dir = output_dir / "masks"
-    mask_dir.mkdir(parents=True, exist_ok=True)
-    manifest_rows = []
+    manifest_path = output_dir / "coronary_manifest.csv"
+    existing_rows = []
+    if manifest_path.exists():
+        with manifest_path.open("r", newline="", encoding="utf-8") as handle:
+            existing_rows = list(csv.DictReader(handle))
+    existing_keys = {(r["split"], r["image_path"]) for r in existing_rows}
+    new_rows = []
+
     for image_id in sorted(images):
         item = images[image_id]
         file_name = str(item["file_name"])
-        image_path = safe_image_path(image_dir, file_name)
+        relative_name = safe_relative_path(file_name)
+        source_path = (image_dir / relative_name).resolve()
+        if not source_path.is_relative_to(image_dir.resolve()) or not source_path.is_file():
+            raise FileNotFoundError(f"COCO image is missing or outside image directory: {file_name}")
         width, height = int(item["width"]), int(item["height"])
         if width <= 0 or height <= 0:
             raise ValueError(f"image {file_name}: invalid COCO dimensions")
-        with Image.open(image_path) as source:
+        with Image.open(source_path) as source:
             if source.size != (width, height):
                 raise ValueError(
                     f"image {file_name}: COCO size {(width, height)} != actual size {source.size}"
                 )
+
+        image_rel = Path("images") / split / relative_name
+        mask_rel = Path("masks") / split / relative_name.with_suffix(".png")
+        image_dest, mask_dest = output_dir / image_rel, output_dir / mask_rel
+        key = (split, image_rel.as_posix())
+        if key in existing_keys:
+            raise ValueError(f"image already exists in manifest for split {split}: {file_name}")
+        if image_dest.exists() or mask_dest.exists():
+            raise FileExistsError(f"refusing to overwrite converted data for {file_name}")
+        image_dest.parent.mkdir(parents=True, exist_ok=True)
+        mask_dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_path, image_dest)
+
         mask = Image.new("L", (width, height), 0)
         draw = ImageDraw.Draw(mask)
-        for ann in annotations_by_image[image_id]:
+        # Category 26 is drawn last so lesion pixels take precedence over vessel pixels.
+        ordered = sorted(annotations_by_image[image_id], key=lambda a: int(a["category_id"]))
+        for ann in ordered:
             label = 2 if int(ann["category_id"]) == LESION_CATEGORY_ID else 1
             polygons = polygon_points(ann.get("segmentation"), width, height, ann.get("id", "unknown"))
             for points in polygons:
-                # Lesion label 2 always takes precedence over vessel label 1.
-                if label == 2:
-                    draw.polygon(points, fill=2)
-                else:
-                    # Do not overwrite lesion pixels already rasterized.
-                    vessel = Image.new("L", (width, height), 0)
-                    ImageDraw.Draw(vessel).polygon(points, fill=1)
-                    import numpy as np
-                    current = __import__("numpy").asarray(mask).copy()
-                    incoming = __import__("numpy").asarray(vessel)
-                    current[(current == 0) & (incoming == 1)] = 1
-                    mask = Image.fromarray(current.astype("uint8"), mode="L")
-                    draw = ImageDraw.Draw(mask)
-
-        stem = Path(file_name).stem
-        if any(row["mask_path"] == f"masks/{stem}.png" for row in manifest_rows):
-            raise ValueError(f"duplicate output mask stem: {stem}")
-        mask_rel = f"masks/{stem}.png"
-        mask.save(output_dir / mask_rel, format="PNG")
-        manifest_rows.append({
+                draw.polygon(points, fill=label)
+        mask.save(mask_dest, format="PNG")
+        new_rows.append({
             "split": split,
             "patient_id": patients[file_name],
-            "image_path": str(Path("images") / file_name).replace("\\", "/"),
-            "mask_path": mask_rel,
+            "image_path": image_rel.as_posix(),
+            "mask_path": mask_rel.as_posix(),
         })
 
-    manifest = output_dir / "coronary_manifest.csv"
-    with manifest.open("w", newline="", encoding="utf-8") as handle:
+    all_rows = existing_rows + new_rows
+    with manifest_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=["split", "patient_id", "image_path", "mask_path"])
         writer.writeheader()
-        writer.writerows(manifest_rows)
-    print(f"CONVERTED_IMAGES={len(manifest_rows)}")
-    print(f"MANIFEST={manifest}")
+        writer.writerows(all_rows)
+    print(f"CONVERTED_IMAGES={len(new_rows)}")
+    print(f"TOTAL_MANIFEST_IMAGES={len(all_rows)}")
+    print(f"MANIFEST={manifest_path}")
     print("LABELS: 0=background, 1=vessel, 2=stenosis lesion")
     print("PATIENT IDS: supplied by verified patient map; not inferred")
 
