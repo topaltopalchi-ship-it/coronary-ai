@@ -89,21 +89,24 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, split: str):
             raise ValueError(f"annotation {ann.get('id')}: crowd/RLE annotations require explicit review")
         annotations_by_image[image_id].append(ann)
 
-    output_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = output_dir / "coronary_manifest.csv"
     existing_rows = []
     if manifest_path.exists():
         with manifest_path.open("r", newline="", encoding="utf-8") as handle:
             existing_rows = list(csv.DictReader(handle))
     existing_keys = {(r["split"], r["image_path"]) for r in existing_rows}
-    new_rows = []
 
+    # Validate every image, output path, and polygon before creating any output.
+    # This prevents a malformed later annotation from leaving a partial dataset.
+    plans = []
+    planned_image_paths, planned_mask_paths = set(), set()
+    image_root = image_dir.resolve()
     for image_id in sorted(images):
         item = images[image_id]
         file_name = str(item["file_name"])
         relative_name = safe_relative_path(file_name)
-        source_path = (image_dir / relative_name).resolve()
-        if not source_path.is_relative_to(image_dir.resolve()) or not source_path.is_file():
+        source_path = (image_root / relative_name).resolve()
+        if not source_path.is_relative_to(image_root) or not source_path.is_file():
             raise FileNotFoundError(f"COCO image is missing or outside image directory: {file_name}")
         width, height = int(item["width"]), int(item["height"])
         if width <= 0 or height <= 0:
@@ -119,22 +122,39 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, split: str):
         image_dest, mask_dest = output_dir / image_rel, output_dir / mask_rel
         if (split, image_rel.as_posix()) in existing_keys:
             raise ValueError(f"image already exists in manifest for split {split}: {file_name}")
+        if image_rel in planned_image_paths or mask_rel in planned_mask_paths:
+            raise ValueError(f"multiple COCO images resolve to the same output path: {file_name}")
         if image_dest.exists() or mask_dest.exists():
             raise FileExistsError(f"refusing to overwrite converted data for {file_name}")
+
+        ordered_annotations = sorted(
+            annotations_by_image[image_id], key=lambda a: int(a["category_id"])
+        )
+        validated_polygons = []
+        for ann in ordered_annotations:
+            polygons = polygon_points(
+                ann.get("segmentation"), width, height, ann.get("id", "unknown")
+            )
+            label = 2 if int(ann["category_id"]) == LESION_CATEGORY_ID else 1
+            validated_polygons.extend((label, points) for points in polygons)
+
+        planned_image_paths.add(image_rel)
+        planned_mask_paths.add(mask_rel)
+        plans.append((image_id, source_path, image_rel, mask_rel, width, height, validated_polygons))
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    new_rows = []
+    for image_id, source_path, image_rel, mask_rel, width, height, validated_polygons in plans:
+        image_dest, mask_dest = output_dir / image_rel, output_dir / mask_rel
         image_dest.parent.mkdir(parents=True, exist_ok=True)
         mask_dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source_path, image_dest)
 
         mask = Image.new("L", (width, height), 0)
         draw = ImageDraw.Draw(mask)
-        # Category 26 is drawn last so lesion pixels take precedence over vessel pixels.
-        ordered = sorted(annotations_by_image[image_id], key=lambda a: int(a["category_id"]))
-        for ann in ordered:
-            label = 2 if int(ann["category_id"]) == LESION_CATEGORY_ID else 1
-            for points in polygon_points(
-                ann.get("segmentation"), width, height, ann.get("id", "unknown")
-            ):
-                draw.polygon(points, fill=label)
+        # Lesion polygons are pre-sorted after vessel polygons and take precedence.
+        for label, points in validated_polygons:
+            draw.polygon(points, fill=label)
         mask.save(mask_dest, format="PNG")
         new_rows.append({
             "split": split,
