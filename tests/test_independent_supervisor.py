@@ -17,7 +17,7 @@ class IndependentSupervisorTests(unittest.TestCase):
         self.assertEqual(findings[0]["severity"], "critical")
 
     def test_privileged_pr_trigger_is_blocked(self):
-        findings = static_review([".github/workflows/check.yml"], "+on:\n+  pull_request_target:\n")
+        findings = static_review([".github/workflows/check.yml"], "diff --git a/.github/workflows/check.yml b/.github/workflows/check.yml\n+on:\n+  pull_request_target:\n")
         self.assertTrue(any("pull_request_target" in f["finding"] for f in findings))
 
     def test_ci_requires_all_three_workflows_to_pass(self):
@@ -28,6 +28,10 @@ class IndependentSupervisorTests(unittest.TestCase):
         self.assertEqual(summarize_ci_runs(runs)["verdict"], "NEEDS_HUMAN_REVIEW")
         runs[0]["conclusion"] = "failure"
         self.assertEqual(summarize_ci_runs(runs)["verdict"], "FAIL")
+
+    def test_test_fixture_string_does_not_trigger_workflow_guard(self):
+        diff = "diff --git a/tests/test_x.py b/tests/test_x.py\n+    text = 'pull_request_target:'\n"
+        self.assertEqual(static_review(["tests/test_x.py"], diff), [])
 
     def test_missing_credentials_never_pass(self):
         with patch.dict(os.environ, {}, clear=True):
