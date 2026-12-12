@@ -97,7 +97,7 @@ jobs:
               )
           }
           Path("data/arcade-converted/pairing-audit/summary.json").write_text(
-              json.dumps(summary, indent=2) + "\\n"
+              json.dumps(summary, indent=2) + "\n"
           )
           print(json.dumps(summary, indent=2))
           PY
