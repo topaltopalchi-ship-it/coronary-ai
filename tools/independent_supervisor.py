@@ -52,7 +52,7 @@ def static_review(paths, diff):
 def call_reviewer(diff, paths):
     key = os.environ.get("SUPERVISOR_API_KEY", "").strip()
     model = os.environ.get("SUPERVISOR_MODEL", "").strip()
-    base = os.environ.get("SUPERVISOR_API_BASE_URL", "https://openrouter.ai/api/v1").strip().rstrip("/")
+    base = os.environ.get("SUPERVISOR_API_BASE_URL", "").strip().rstrip("/") or "https://openrouter.ai/api/v1"
     if not key or not model:
         return {"verdict":"NEEDS_HUMAN_REVIEW","findings":[],"summary":"External reviewer is not configured. Add SUPERVISOR_API_KEY as a GitHub Actions secret and SUPERVISOR_MODEL as a repository variable."}
     if not base.startswith("https://"):
