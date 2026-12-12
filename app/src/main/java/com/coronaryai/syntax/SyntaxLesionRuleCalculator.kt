@@ -9,6 +9,9 @@ data class SyntaxLesionRuleBreakdown(
 
 object SyntaxLesionRuleCalculator {
     fun calculate(lesion: SyntaxLesionInput): SyntaxLesionRuleBreakdown {
+        require(lesion.modifierAssessmentConfirmed) {
+            "SYNTAX modifier scoring requires specialist confirmation that every modifier was assessed, including absent findings"
+        }
         val details = linkedMapOf<String, Int>()
         lesion.chronicTotalOcclusion?.let { cto ->
             if (cto.age == SyntaxCtoAge.MORE_THAN_THREE_MONTHS || cto.age == SyntaxCtoAge.UNKNOWN)
