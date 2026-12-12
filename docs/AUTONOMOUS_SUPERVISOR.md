@@ -33,7 +33,7 @@ The supervisor must not:
 Routine reversible code changes do not require a separate user message when the task is already authorized. User silence is not consent for irreversible actions or clinical decisions. The supervisor must pause for those actions.
 
 ## Independence and evidence
-The developer and supervisor roles are separate review passes, not independent AI models. GitHub Actions is an execution check. A PASS requires successful, completed checks on the exact commit being evaluated, plus source/diff review.
+The deterministic checks and developer review are not independent AI models. The separate API reviewer becomes active only after its credentials and model identifier are configured. Until then, its verdict is NEEDS_HUMAN_REVIEW and the combined gate cannot PASS. GitHub Actions is an execution check. A PASS requires successful, completed checks on the exact commit being evaluated, plus the external review verdict and source/diff evidence.
 
 ## Operational limitation
 This document defines repository policy. It does not itself create a continuously running AI agent or grant background access to GitHub. Background execution requires a configured agent/automation runner with repository permissions and explicit schedule or trigger.
