@@ -28,7 +28,8 @@ def parse_args():
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--image-size", type=int, default=SIZE)
-    parser.add_argument("--allow-image-level-split", action="store_true",\n                        help="Explicitly acknowledge ARCADE image-level splits; patient leakage is not auditable.")
+    parser.add_argument("--allow-image-level-split", action="store_true",
+                        help="Explicitly acknowledge ARCADE image-level splits; patient leakage is not auditable.")
     return parser.parse_args()
 
 
