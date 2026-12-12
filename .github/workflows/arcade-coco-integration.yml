@@ -48,6 +48,24 @@ jobs:
           unzip -q arcade.zip -d data/arcade
           find data/arcade -maxdepth 5 -type d | sort | head -80
 
+      - name: Audit syntax-to-stenosis image pairing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data/arcade-converted/pairing-audit
+          for split in train val test; do
+            syntax_json="$(find data/arcade -type f -ipath "*/syntax/$split/annotations/$split.json" -print -quit)"
+            stenosis_json="$(find data/arcade -type f -ipath "*/stenosis/$split/annotations/$split.json" -print -quit)"
+            if [ -z "$syntax_json" ] || [ -z "$stenosis_json" ]; then
+              echo "Missing syntax or stenosis COCO JSON for split: $split" >&2
+              exit 2
+            fi
+            python training/audit_arcade_pairing.py \
+              --syntax-json "$syntax_json" \
+              --stenosis-json "$stenosis_json" \
+              --report "data/arcade-converted/pairing-audit/$split.json"
+          done
+
       - name: Convert official train, validation, and test splits
         shell: bash
         run: |
