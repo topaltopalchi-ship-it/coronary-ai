@@ -10,7 +10,7 @@ class SyntaxLesionRuleCalculatorTest {
         bifurcation: SyntaxBifurcationFeatures? = null,
         trifurcation: Int? = null,
         cto: SyntaxCtoFeatures? = null,
-        length: Double? = null,
+        length: Double? = 10.0,
         aortoOstial: Boolean = false,
         tortuosity: Boolean = false,
         bendsAtLeast90: Int = if (tortuosity) 1 else 0,
@@ -57,6 +57,20 @@ class SyntaxLesionRuleCalculatorTest {
         )
         assertThrows(IllegalArgumentException::class.java) {
             SyntaxLesionRuleCalculator.calculate(unreviewed)
+        }
+    }
+
+    @Test
+    fun rejectsMissingLesionLengthInsteadOfTreatingItAsBelowThreshold() {
+        val missingLength = SyntaxLesionInput(
+            lesionId = "MISSING-LENGTH",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5,
+            modifierAssessmentConfirmed = true
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionRuleCalculator.calculate(missingLength)
         }
     }
 

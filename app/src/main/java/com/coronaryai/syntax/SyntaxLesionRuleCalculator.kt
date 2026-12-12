@@ -12,6 +12,9 @@ object SyntaxLesionRuleCalculator {
         require(lesion.modifierAssessmentConfirmed) {
             "SYNTAX modifier scoring requires specialist confirmation that every modifier was assessed, including absent findings"
         }
+        require(lesion.lesionLengthMm != null) {
+            "SYNTAX scoring requires a specialist-measured lesion length; an unknown length cannot be treated as 20 mm or less"
+        }
         val details = linkedMapOf<String, Int>()
         lesion.chronicTotalOcclusion?.let { cto ->
             // SYNTAX I explicitly awards this point when CTO age is >3 months OR unknown.

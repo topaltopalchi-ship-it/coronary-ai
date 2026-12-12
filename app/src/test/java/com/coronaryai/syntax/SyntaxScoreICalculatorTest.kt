@@ -15,6 +15,7 @@ class SyntaxScoreICalculatorTest {
         segmentCodes = segments,
         stenosisPercent = stenosis,
         referenceVesselDiameterMm = 2.5,
+        lesionLengthMm = 10.0,
         chronicTotalOcclusion = cto,
         modifierAssessmentConfirmed = true
     )
@@ -102,6 +103,20 @@ class SyntaxScoreICalculatorTest {
         )
         assertThrows(IllegalArgumentException::class.java) {
             SyntaxScoreICalculator.calculate(input(SyntaxCoronaryDominance.RIGHT, unreviewed))
+        }
+    }
+
+    @Test
+    fun scoreRejectsUnknownLesionLengthEvenWhenOtherModifiersAreConfirmed() {
+        val missingLength = SyntaxLesionInput(
+            lesionId = "MISSING-LENGTH",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5,
+            modifierAssessmentConfirmed = true
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreICalculator.calculate(input(SyntaxCoronaryDominance.RIGHT, missingLength))
         }
     }
 
