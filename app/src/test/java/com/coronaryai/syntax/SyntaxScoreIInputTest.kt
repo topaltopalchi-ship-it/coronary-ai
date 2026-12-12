@@ -266,7 +266,7 @@ class SyntaxScoreIInputTest {
                 lesionGroupingConfirmed = true,
                 lesions = listOf(knownLesion),
                 diffuseSmallVesselSegments = listOf(
-                    SyntaxDiffuseSmallVesselSegment("8", 80.0, "UNKNOWN")
+                    SyntaxDiffuseSmallVesselSegment("8", 80.0, "UNKNOWN", confirmedDistalToAssociatedLesion = true)
                 )
             )
         }
