@@ -6,7 +6,10 @@ on:
     paths:
       - "training/**"
       - "tests/test_*.py"
+      - "tools/**"
+      - "docs/AUTONOMOUS_SUPERVISOR.md"
       - ".github/workflows/training-data-smoke.yml"
+      - ".github/workflows/independent-supervisor.yml"
   pull_request:
     branches: ["main", "feature/**"]
     paths:
