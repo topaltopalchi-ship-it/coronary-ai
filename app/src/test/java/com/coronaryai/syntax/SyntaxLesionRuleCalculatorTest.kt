@@ -1,6 +1,7 @@
 package com.coronaryai.syntax
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class SyntaxLesionRuleCalculatorTest {
@@ -42,8 +43,22 @@ class SyntaxLesionRuleCalculatorTest {
         proximalBends45To89Degrees = bends45To89,
         heavyCalcification = calcification,
         thrombus = thrombus,
-        chronicTotalOcclusion = cto
+        chronicTotalOcclusion = cto,
+        modifierAssessmentConfirmed = true
     )
+
+    @Test
+    fun rejectsUnreviewedModifierFieldsRatherThanScoringThemAsAbsent() {
+        val unreviewed = SyntaxLesionInput(
+            lesionId = "UNREVIEWED",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionRuleCalculator.calculate(unreviewed)
+        }
+    }
 
     @Test
     fun significantNonOcclusiveLesionUsesMultiplierTwo() {
