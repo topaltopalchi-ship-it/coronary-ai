@@ -18,7 +18,6 @@ class ArcadeCocoConverterTests(unittest.TestCase):
         self.images.mkdir()
         Image.new("L", (16, 16), 40).save(self.images / "frame1.png")
         self.coco = self.root / "train.json"
-        self.patient_map = self.root / "patients.csv"
         self.output = self.root / "out"
 
     def tearDown(self):
@@ -36,14 +35,10 @@ class ArcadeCocoConverterTests(unittest.TestCase):
             ],
         }
         self.coco.write_text(json.dumps(payload), encoding="utf-8")
-        with self.patient_map.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=["file_name", "patient_id"])
-            writer.writeheader()
-            writer.writerow({"file_name": "frame1.png", "patient_id": "P001"})
 
     def test_maps_vessel_and_lesion_to_three_classes_and_lesion_wins_overlap(self):
         self.write_inputs()
-        convert(self.coco, self.images, self.output, self.patient_map, "train")
+        convert(self.coco, self.images, self.output, "train")
         mask = np.asarray(Image.open(self.output / "masks/train/frame1.png"))
         self.assertEqual(int(mask[2, 2]), 1)
         self.assertEqual(int(mask[7, 7]), 2)
@@ -52,20 +47,17 @@ class ArcadeCocoConverterTests(unittest.TestCase):
         self.assertTrue((self.output / "images/train/frame1.png").is_file())
         with (self.output / "coronary_manifest.csv").open(encoding="utf-8") as handle:
             row = next(csv.DictReader(handle))
-        self.assertEqual(row["patient_id"], "P001")
+        self.assertEqual(row["patient_id"], "ARCADE_IMAGE_LEVEL_train_1")
         self.assertEqual(row["split"], "train")
+        metadata = json.loads((self.output / "dataset_metadata.json").read_text())
+        self.assertFalse(metadata["patientLevelLeakageAudited"])
+        self.assertEqual(metadata["splitUnit"], "image")
 
     def test_unannotated_image_gets_background_mask(self):
         self.write_inputs(annotations=[])
-        convert(self.coco, self.images, self.output, self.patient_map, "val")
+        convert(self.coco, self.images, self.output, "val")
         mask = np.asarray(Image.open(self.output / "masks/val/frame1.png"))
         self.assertEqual(set(np.unique(mask).tolist()), {0})
-
-    def test_patient_mapping_is_mandatory_and_complete(self):
-        self.write_inputs()
-        self.patient_map.write_text("file_name,patient_id\nframe1.png,\n", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "patient_id are required"):
-            convert(self.coco, self.images, self.output, self.patient_map, "train")
 
     def test_rejects_rle_and_crowd_annotations(self):
         self.write_inputs(annotations=[
@@ -73,7 +65,7 @@ class ArcadeCocoConverterTests(unittest.TestCase):
              "segmentation": {"counts": "abc", "size": [16, 16]}, "iscrowd": 1}
         ])
         with self.assertRaisesRegex(ValueError, "crowd/RLE"):
-            convert(self.coco, self.images, self.output, self.patient_map, "train")
+            convert(self.coco, self.images, self.output, "train")
 
     def test_rejects_unknown_category_layout(self):
         self.write_inputs()
@@ -81,7 +73,15 @@ class ArcadeCocoConverterTests(unittest.TestCase):
         payload["categories"] = payload["categories"][:-1]
         self.coco.write_text(json.dumps(payload), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "expected IDs 1..26"):
-            convert(self.coco, self.images, self.output, self.patient_map, "train")
+            convert(self.coco, self.images, self.output, "train")
+
+    def test_rejects_path_traversal(self):
+        self.write_inputs()
+        payload = json.loads(self.coco.read_text(encoding="utf-8"))
+        payload["images"][0]["file_name"] = "../outside.png"
+        self.coco.write_text(json.dumps(payload), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "unsafe COCO file_name"):
+            convert(self.coco, self.images, self.output, "train")
 
 
 if __name__ == "__main__":
