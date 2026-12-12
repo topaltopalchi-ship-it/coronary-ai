@@ -11,6 +11,7 @@ on:
       - "docs/AUTONOMOUS_SUPERVISOR.md"
       - ".github/workflows/arcade-coco-integration.yml"
       - ".github/workflows/independent-supervisor.yml"
+      - ".github/workflows/training-data-smoke.yml"
   pull_request:
     branches: ["feature/teacher-student-learning-pipeline"]
     paths:
