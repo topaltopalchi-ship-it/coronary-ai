@@ -64,9 +64,12 @@ def audit(syntax_json, stenosis_json, syntax_image_dir=None, stenosis_image_dir=
                 })
             except Exception as exc:
                 pixel_checks.append({"fileName": name, "status": "IMAGE_READ_ERROR", "error": str(exc)})
-    identical = bool(shared) and len(pixel_checks) == len(shared) and all(
-        item["status"] == "IDENTICAL_PIXELS" for item in pixel_checks
-    )
+    pixel_status_counts = Counter(item["status"] for item in pixel_checks)
+    identical_pixel_pairs = pixel_status_counts["IDENTICAL_PIXELS"]
+    pixel_difference_pairs = pixel_status_counts["PIXELS_DIFFER"]
+    missing_image_pairs = pixel_status_counts["MISSING_IMAGE_FILE"]
+    image_read_errors = pixel_status_counts["IMAGE_READ_ERROR"]
+    identical = bool(shared) and len(pixel_checks) == len(shared) and identical_pixel_pairs == len(shared)
     return {
         "syntax": {"images": len(syntax_images), "categories": {str(k): v for k, v in sorted(syntax_categories.items())},
                    "annotationCountsByCategory": {str(k): syntax_counts[k] for k in sorted(syntax_counts)}},
@@ -77,8 +80,12 @@ def audit(syntax_json, stenosis_json, syntax_image_dir=None, stenosis_image_dir=
             "examplesShared": shared[:10], "examplesSyntaxOnly": syntax_only[:10], "examplesStenosisOnly": stenosis_only[:10],
             "canPairByExactFileName": bool(shared) and not syntax_only and not stenosis_only,
             "pixelIdentityChecked": bool(pixel_checks),
-            "identicalPixelPairs": sum(item["status"] == "IDENTICAL_PIXELS" for item in pixel_checks),
-            "pixelChecks": pixel_checks[:20],
+            "identicalPixelPairs": identical_pixel_pairs,
+            "pixelDifferencePairs": pixel_difference_pairs,
+            "missingImagePairs": missing_image_pairs,
+            "imageReadErrors": image_read_errors,
+            "pixelStatusCounts": dict(sorted(pixel_status_counts.items())),
+            "pixelChecksSample": pixel_checks[:20],
             "canPairByPixelIdentity": identical and not syntax_only and not stenosis_only,
         },
         "masksMerged": False, "trainingAuthorized": False,
