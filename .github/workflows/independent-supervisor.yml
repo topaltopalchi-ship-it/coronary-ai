@@ -24,7 +24,7 @@ jobs:
   independent-review:
     name: Independent AI and deterministic quality gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout exact commit and history
         uses: actions/checkout@v4
