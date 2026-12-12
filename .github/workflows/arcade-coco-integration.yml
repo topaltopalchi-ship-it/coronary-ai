@@ -65,6 +65,8 @@ jobs:
             python training/audit_arcade_pairing.py \
               --syntax-json "$syntax_json" \
               --stenosis-json "$stenosis_json" \
+              --syntax-image-dir "$(dirname "$(dirname "$syntax_json")")/images" \
+              --stenosis-image-dir "$(dirname "$(dirname "$stenosis_json")")/images" \
               --report "data/arcade-converted/pairing-audit/$split.json"
           done
 
@@ -77,9 +79,9 @@ jobs:
           for split in ("train", "val", "test"):
               path = Path(f"data/arcade-converted/pairing-audit/{split}.json")
               reports[split] = json.loads(path.read_text())
-          exact = all(r["matching"]["canPairByExactFileName"] for r in reports.values())
+          exact = all(r["matching"]["canPairByPixelIdentity"] for r in reports.values())
           summary = {
-              "pairingStatus": "EXACT_FILENAME_MATCH_ALL_SPLITS" if exact else "INCOMPLETE_OR_UNPROVEN",
+              "pairingStatus": "PIXEL_IDENTICAL_ALL_SPLITS" if exact else "INCOMPLETE_OR_UNPROVEN",
               "splits": {
                   split: {
                       "syntaxImages": r["syntax"]["images"],
