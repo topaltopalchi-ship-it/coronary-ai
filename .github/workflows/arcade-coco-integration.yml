@@ -7,7 +7,10 @@ on:
       - "training/convert_arcade_coco.py"
       - "training/validate_dataset.py"
       - "training/audit_arcade_pairing.py"
+      - "tools/**"
+      - "docs/AUTONOMOUS_SUPERVISOR.md"
       - ".github/workflows/arcade-coco-integration.yml"
+      - ".github/workflows/independent-supervisor.yml"
   pull_request:
     branches: ["feature/teacher-student-learning-pipeline"]
     paths:
