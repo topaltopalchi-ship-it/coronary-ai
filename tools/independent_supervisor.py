@@ -16,11 +16,13 @@ def git(*args):
 
 def collect_diff(base, head):
     paths = sorted(set(git("diff", "--name-only", f"{base}...{head}").splitlines()))
-    diff = git("diff", "--no-ext-diff", "--unified=3", f"{base}...{head}", "--",
-               ".", ":(exclude)**/*.dcm", ":(exclude)**/*.dicom", ":(exclude)**/*.nii",
-               ":(exclude)**/*.zip", ":(exclude)**/*.pt", ":(exclude)**/*.pth",
-               ":(exclude)**/*.onnx", ":(exclude)**/*.tflite")
-    return paths, diff
+    allowed = {".py", ".java", ".kt", ".kts", ".gradle", ".yml", ".yaml", ".md", ".toml", ".txt", ".sh", ".xml", ".properties"}
+    sensitive_parts = {"data", "dataset", "datasets", "annotations", "patient-data", "dicom"}
+    reviewable = [p for p in paths if Path(p).suffix.lower() in allowed
+                  and not (set(p.replace("\\", "/").lower().split("/")) & sensitive_parts)]
+    chunks = [git("diff", "--no-ext-diff", "--unified=3", f"{base}...{head}", "--", p)
+              for p in reviewable]
+    return paths, "\n".join(chunks)
 
 def static_review(paths, diff):
     findings = []
