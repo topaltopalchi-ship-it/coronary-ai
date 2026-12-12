@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail-closed independent review gate. Sends source diffs only, never datasets."""
 from __future__ import annotations
-import argparse, json, os, re, subprocess, sys, urllib.error, urllib.request
+import argparse, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 MAX_DIFF_CHARS = 80000
@@ -71,7 +71,7 @@ def summarize_ci_runs(runs):
     )
     return {"verdict": verdict, "workflows": evidence}
 
-def check_required_ci(head_sha):
+def check_required_ci(head_sha, wait_seconds=0):
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     repository = os.environ.get("GITHUB_REPOSITORY", "").strip()
     if not token or not repository:
@@ -83,15 +83,19 @@ def check_required_ci(head_sha):
         "Accept":"application/vnd.github+json",
         "X-GitHub-Api-Version":"2022-11-28",
     })
-    try:
-        with urllib.request.urlopen(req, timeout=30) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-        result = summarize_ci_runs(payload.get("workflow_runs", []))
-        result["summary"] = "Required workflow evidence for the exact commit."
-        return result
-    except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
-        return {"verdict":"NEEDS_HUMAN_REVIEW","workflows":{},
-                "summary":f"Could not verify required CI evidence ({type(exc).__name__})."}
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        try:
+            with urllib.request.urlopen(req, timeout=30) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            result = summarize_ci_runs(payload.get("workflow_runs", []))
+            result["summary"] = "Required workflow evidence for the exact commit."
+            if result["verdict"] in {"PASS", "FAIL"} or time.monotonic() >= deadline:
+                return result
+            time.sleep(30)
+        except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+            return {"verdict":"NEEDS_HUMAN_REVIEW","workflows":{},
+                    "summary":f"Could not verify required CI evidence ({type(exc).__name__})."}
 
 def call_reviewer(diff, paths):
     key = os.environ.get("SUPERVISOR_API_KEY", "").strip()
@@ -136,7 +140,7 @@ def main():
     static = static_review(paths, diff)
     external = ({"verdict":"NEEDS_HUMAN_REVIEW","findings":[],"summary":"Static guardrails found blockers; AI review cannot override them."}
                 if static else call_reviewer(diff, paths))
-    ci = check_required_ci(args.head_sha)
+    ci = check_required_ci(args.head_sha, wait_seconds=900 if external["verdict"] == "PASS" else 0)
     if static or external["verdict"] == "FAIL" or ci["verdict"] == "FAIL":
         verdict = "FAIL"
     elif external["verdict"] == "PASS" and ci["verdict"] == "PASS":
