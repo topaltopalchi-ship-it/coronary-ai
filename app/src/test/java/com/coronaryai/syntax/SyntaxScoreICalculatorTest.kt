@@ -327,4 +327,34 @@ class SyntaxScoreICalculatorTest {
             SyntaxSegmentWeightTable.weights(setOf("15"), SyntaxCoronaryDominance.RIGHT)
         }
     }
+
+    @Test
+    fun everySegmentWeightMatchesThePublishedRightAndLeftDominanceTable() {
+        val rightExpected = mapOf(
+            "1" to 1.0, "2" to 1.0, "3" to 1.0, "4" to 1.0,
+            "16" to 0.5, "16a" to 0.5, "16b" to 0.5, "16c" to 0.5,
+            "5" to 5.0,
+            "6" to 3.5, "7" to 2.5, "8" to 1.0,
+            "9" to 1.0, "9a" to 1.0, "10" to 0.5, "10a" to 0.5,
+            "11" to 1.5, "12" to 1.0, "12a" to 1.0, "12b" to 1.0,
+            "13" to 0.5, "14" to 0.5, "14a" to 0.5, "14b" to 0.5
+        )
+        val leftExpected = mapOf(
+            "1" to 0.0, "2" to 0.0, "3" to 0.0,
+            "5" to 6.0,
+            "6" to 3.5, "7" to 2.5, "8" to 1.0,
+            "9" to 1.0, "9a" to 1.0, "10" to 0.5, "10a" to 0.5,
+            "11" to 2.5, "12" to 1.0, "12a" to 1.0, "12b" to 1.0,
+            "13" to 1.5, "14" to 1.0, "14a" to 1.0, "14b" to 1.0,
+            "15" to 1.0
+        )
+        assertEquals(
+            rightExpected,
+            SyntaxSegmentWeightTable.weights(rightExpected.keys, SyntaxCoronaryDominance.RIGHT)
+        )
+        assertEquals(
+            leftExpected,
+            SyntaxSegmentWeightTable.weights(leftExpected.keys, SyntaxCoronaryDominance.LEFT)
+        )
+    }
 }
