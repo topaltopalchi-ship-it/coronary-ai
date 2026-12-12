@@ -54,7 +54,7 @@ jobs:
           unzip -q arcade.zip -d data/arcade
           find data/arcade -maxdepth 5 -type d | sort | head -80
 
-      - name: Audit syntax-to-stenosis image pairing
+      - name: Audit separate ARCADE task datasets without pairing
         shell: bash
         run: |
           set -euo pipefail
@@ -74,7 +74,7 @@ jobs:
               --report "data/arcade-converted/pairing-audit/$split.json"
           done
 
-      - name: Evaluate pairing evidence and keep training blocked
+      - name: Record separate-task boundary and keep cross-task pairing blocked
         run: |
           python - <<'PY'
           import json
@@ -83,17 +83,16 @@ jobs:
           for split in ("train", "val", "test"):
               path = Path(f"data/arcade-converted/pairing-audit/{split}.json")
               reports[split] = json.loads(path.read_text())
-          exact = all(r["matching"]["canPairByPixelIdentity"] for r in reports.values())
           annotation_ids_unique = all(
               r["dataIntegrity"]["annotationIdsUnique"] for r in reports.values()
           )
           summary = {
-              "pairingStatus": (
-                  "PIXEL_IDENTICAL_ALL_SPLITS"
-                  if exact and annotation_ids_unique
-                  else "DATA_INTEGRITY_REVIEW_REQUIRED"
-                  if not annotation_ids_unique
-                  else "INCOMPLETE_OR_UNPROVEN"
+              "pairingStatus": "SEPARATE_TASK_DATASETS_NO_PAIRING",
+              "crossTaskPairingAuthorized": False,
+              "reason": (
+                  "ARCADE syntax vessel-tree and stenosis/plaque tasks use separate image sets. "
+                  "Filename overlap or pixel similarity is diagnostic only and never authorizes "
+                  "cross-task mask pairing or merging."
               ),
               "annotationIdsUniqueAcrossAllSplits": annotation_ids_unique,
               "hasDuplicateAnnotationIds": not annotation_ids_unique,
@@ -110,13 +109,10 @@ jobs:
               },
               "masksMerged": False,
               "trainingAuthorized": False,
-              "reason": (
-                  "Duplicate COCO annotation IDs require dataset-owner clarification; "
-                  "pixel identity and annotation geometry must also be validated before any pairing."
+              "dataIntegrityReason": (
+                  "Duplicate COCO annotation IDs require dataset-owner clarification."
                   if not annotation_ids_unique
-                  else
-                  "Exact filename overlap is only preliminary evidence; image identity, dimensions, "
-                  "annotation geometry, and a paired converter still require validation."
+                  else "No duplicate annotation IDs were detected in this release audit."
               )
           }
           Path("data/arcade-converted/pairing-audit/summary.json").write_text(
