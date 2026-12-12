@@ -80,18 +80,37 @@ jobs:
               path = Path(f"data/arcade-converted/pairing-audit/{split}.json")
               reports[split] = json.loads(path.read_text())
           exact = all(r["matching"]["canPairByPixelIdentity"] for r in reports.values())
+          annotation_ids_unique = all(
+              r["dataIntegrity"]["annotationIdsUnique"] for r in reports.values()
+          )
           summary = {
-              "pairingStatus": "PIXEL_IDENTICAL_ALL_SPLITS" if exact else "INCOMPLETE_OR_UNPROVEN",
+              "pairingStatus": (
+                  "PIXEL_IDENTICAL_ALL_SPLITS"
+                  if exact and annotation_ids_unique
+                  else "DATA_INTEGRITY_REVIEW_REQUIRED"
+                  if not annotation_ids_unique
+                  else "INCOMPLETE_OR_UNPROVEN"
+              ),
+              "annotationIdsUniqueAcrossAllSplits": annotation_ids_unique,
+              "hasDuplicateAnnotationIds": not annotation_ids_unique,
+              "requiresDatasetOwnerClarification": not annotation_ids_unique,
               "splits": {
                   split: {
                       "syntaxImages": r["syntax"]["images"],
                       "stenosisImages": r["stenosis"]["images"],
+                      "dataIntegrity": r["dataIntegrity"],
+                      "syntaxAnnotationIntegrity": r["syntax"]["integrity"],
+                      "stenosisAnnotationIntegrity": r["stenosis"]["integrity"],
                       **r["matching"]
                   } for split, r in reports.items()
               },
               "masksMerged": False,
               "trainingAuthorized": False,
               "reason": (
+                  "Duplicate COCO annotation IDs require dataset-owner clarification; "
+                  "pixel identity and annotation geometry must also be validated before any pairing."
+                  if not annotation_ids_unique
+                  else
                   "Exact filename overlap is only preliminary evidence; image identity, dimensions, "
                   "annotation geometry, and a paired converter still require validation."
               )
