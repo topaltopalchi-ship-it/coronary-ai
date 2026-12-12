@@ -1,0 +1,36 @@
+import os
+import unittest
+from unittest.mock import patch
+from tools.independent_supervisor import call_reviewer, static_review
+
+class IndependentSupervisorTests(unittest.TestCase):
+    def test_training_source_requires_regression_test(self):
+        findings = static_review(["training/convert_arcade_coco.py"], "")
+        self.assertTrue(any("without a corresponding" in f["finding"] for f in findings))
+
+    def test_converter_requires_focused_test(self):
+        findings = static_review(["training/convert_arcade_coco.py", "tests/test_other.py"], "")
+        self.assertTrue(any("test_convert_arcade_coco.py" in f["finding"] for f in findings))
+
+    def test_dataset_artifacts_are_blocked(self):
+        findings = static_review(["data/private/frame.dcm"], "")
+        self.assertEqual(findings[0]["severity"], "critical")
+
+    def test_privileged_pr_trigger_is_blocked(self):
+        findings = static_review([".github/workflows/check.yml"], "+on:\n+  pull_request_target:\n")
+        self.assertTrue(any("pull_request_target" in f["finding"] for f in findings))
+
+    def test_missing_credentials_never_pass(self):
+        with patch.dict(os.environ, {}, clear=True):
+            result = call_reviewer("diff", ["file.py"])
+        self.assertEqual(result["verdict"], "NEEDS_HUMAN_REVIEW")
+
+    def test_non_https_endpoint_never_passes(self):
+        env = {"SUPERVISOR_API_KEY":"test-key","SUPERVISOR_MODEL":"test-model",
+               "SUPERVISOR_API_BASE_URL":"http://example.invalid"}
+        with patch.dict(os.environ, env, clear=True):
+            result = call_reviewer("diff", ["file.py"])
+        self.assertEqual(result["verdict"], "NEEDS_HUMAN_REVIEW")
+
+if __name__ == "__main__":
+    unittest.main()
