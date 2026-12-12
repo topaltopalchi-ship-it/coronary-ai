@@ -14,11 +14,12 @@ object SyntaxLesionRuleCalculator {
         }
         val details = linkedMapOf<String, Int>()
         lesion.chronicTotalOcclusion?.let { cto ->
-            require(cto.age != SyntaxCtoAge.UNKNOWN) {
-                "CTO age must be specialist-classified before SYNTAX scoring; unknown age cannot receive points"
+            // SYNTAX I explicitly awards this point when CTO age is >3 months OR unknown.
+            if (cto.age == SyntaxCtoAge.MORE_THAN_THREE_MONTHS ||
+                cto.age == SyntaxCtoAge.UNKNOWN
+            ) {
+                details["cto_age_over_three_months_or_unknown"] = 1
             }
-            if (cto.age == SyntaxCtoAge.MORE_THAN_THREE_MONTHS)
-                details["cto_age_over_three_months"] = 1
             if (cto.bluntStump) details["cto_blunt_stump"] = 1
             if (cto.bridgingCollaterals) details["cto_bridging_collaterals"] = 1
             if (cto.nonVisibleDistalSegments > 0)

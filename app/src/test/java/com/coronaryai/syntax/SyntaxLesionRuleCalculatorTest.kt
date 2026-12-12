@@ -80,9 +80,8 @@ class SyntaxLesionRuleCalculatorTest {
         assertEquals(6, result.modifierPoints)
     }
 
-
     @Test
-    fun unknownCtoAgeIsRejectedAndNeverReceivesTheOverThreeMonthPoint() {
+    fun unknownCtoAgeReceivesTheExplicitSyntaxIAgePoint() {
         val unknownAge = SyntaxCtoFeatures(
             age = SyntaxCtoAge.UNKNOWN,
             bluntStump = false,
@@ -90,9 +89,12 @@ class SyntaxLesionRuleCalculatorTest {
             nonVisibleDistalSegments = 0,
             sideBranchPattern = SyntaxCtoSideBranchPattern.NONE
         )
-        assertThrows(IllegalArgumentException::class.java) {
-            SyntaxLesionRuleCalculator.calculate(lesion(stenosis = 100, cto = unknownAge))
-        }
+        val result = SyntaxLesionRuleCalculator.calculate(lesion(stenosis = 100, cto = unknownAge))
+        assertEquals(1, result.modifierPoints)
+        assertEquals(
+            mapOf("cto_age_over_three_months_or_unknown" to 1),
+            result.modifierDetails
+        )
     }
 
     @Test
@@ -156,7 +158,6 @@ class SyntaxLesionRuleCalculatorTest {
         )
         assertEquals(7, result.modifierPoints)
     }
-
 
     @Test
     fun severeTortuosityRequiresOneNinetyDegreeBendOrThreeModerateBends() {

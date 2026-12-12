@@ -133,7 +133,7 @@ class SyntaxScoreICalculatorTest {
         assertEquals(3, result.lesionScores.single().modifierPoints)
         assertEquals(
             mapOf(
-                "cto_age_over_three_months" to 1,
+                "cto_age_over_three_months_or_unknown" to 1,
                 "cto_blunt_stump" to 1,
                 "cto_non_visible_distal_segments" to 1
             ),
@@ -143,7 +143,7 @@ class SyntaxScoreICalculatorTest {
     }
 
     @Test
-    fun calculatorRejectsUnknownCtoAgeInsteadOfAwardingTheOverThreeMonthPoint() {
+    fun unknownCtoAgeReceivesTheExplicitSyntaxIAgePointInTheTotalScore() {
         val unknownAgeCto = SyntaxCtoFeatures(
             age = SyntaxCtoAge.UNKNOWN,
             bluntStump = false,
@@ -151,11 +151,15 @@ class SyntaxScoreICalculatorTest {
             nonVisibleDistalSegments = 0,
             sideBranchPattern = SyntaxCtoSideBranchPattern.NONE
         )
-        assertThrows(IllegalArgumentException::class.java) {
-            SyntaxScoreICalculator.calculate(
-                input(SyntaxCoronaryDominance.RIGHT, lesion("CTO-UNKNOWN-AGE", setOf("6"), 100, unknownAgeCto))
-            )
-        }
+        val result = SyntaxScoreICalculator.calculate(
+            input(SyntaxCoronaryDominance.RIGHT, lesion("CTO-UNKNOWN-AGE", setOf("6"), 100, unknownAgeCto))
+        )
+        assertEquals(18.5, result.totalScore, 0.0001)
+        assertEquals(1, result.lesionScores.single().modifierPoints)
+        assertEquals(
+            mapOf("cto_age_over_three_months_or_unknown" to 1),
+            result.lesionScores.single().modifierDetails
+        )
     }
 
     @Test
@@ -195,7 +199,6 @@ class SyntaxScoreICalculatorTest {
         assertEquals(1, result.diffuseSmallVesselPoints)
         assertEquals(13.0, result.totalScore, 0.0001)
     }
-
 
     @Test
     fun diffuseDiseaseIsNotScoredForTotalOcclusionVessel() {
@@ -240,6 +243,7 @@ class SyntaxScoreICalculatorTest {
         org.junit.Assert.assertTrue(result.researchOnly)
         org.junit.Assert.assertTrue(result.requiresSpecialistConfirmation)
     }
+
     @Test
     fun calculatorRejectsPendingSerialLesionReview() {
         val l1 = lesion("L1", setOf("6"))
@@ -257,7 +261,6 @@ class SyntaxScoreICalculatorTest {
             SyntaxScoreICalculator.calculate(input)
         }
     }
-
 
     @Test
     fun stenosisThresholdsKeepFiftyThroughNinetyNineAtTwoAndTotalOcclusionAtFive() {
