@@ -33,7 +33,7 @@ class ArcadePairingAuditTests(unittest.TestCase):
         stenosis = self.write_coco("stenosis.json", ["a.png", "c.png"], 26)
         result = audit(syntax, stenosis)
         self.assertEqual(result["matching"]["sharedFileNames"], 1)
-        self.assertFalse(result["matching"]["canPairByExactFileName"])
+        self.assertFalse(result["matching"]["fileNameSetsMatch"])
         self.assertFalse(result["trainingAuthorized"])
 
     def test_zero_overlap_is_reported_without_claiming_pairing(self):
@@ -41,12 +41,12 @@ class ArcadePairingAuditTests(unittest.TestCase):
         stenosis = self.write_coco("stenosis.json", ["z.png"], 26)
         result = audit(syntax, stenosis)
         self.assertEqual(result["matching"]["sharedFileNames"], 0)
-        self.assertFalse(result["matching"]["canPairByExactFileName"])
+        self.assertFalse(result["matching"]["fileNameSetsMatch"])
 
     def test_same_filename_requires_pixel_identity(self):
         syntax = self.write_coco("syntax.json", ["a.png"], 4)
         stenosis = self.write_coco("stenosis.json", ["a.png"], 26)
-        self.assertTrue(audit(syntax, stenosis)["matching"]["canPairByExactFileName"])
+        self.assertTrue(audit(syntax, stenosis)["matching"]["fileNameSetsMatch"])
         left, right = self.root / "left", self.root / "right"
         left.mkdir()
         right.mkdir()
