@@ -43,7 +43,7 @@ class ArcadePairingAuditTests(unittest.TestCase):
         self.assertEqual(result["matching"]["sharedFileNames"], 0)
         self.assertFalse(result["matching"]["fileNameSetsMatch"])
 
-    def test_same_filename_requires_pixel_identity(self):
+    def test_pixel_identity_is_diagnostic_not_pairing_authorization(self):
         syntax = self.write_coco("syntax.json", ["a.png"], 4)
         stenosis = self.write_coco("stenosis.json", ["a.png"], 26)
         self.assertTrue(audit(syntax, stenosis)["matching"]["fileNameSetsMatch"])
@@ -53,11 +53,13 @@ class ArcadePairingAuditTests(unittest.TestCase):
         Image.new("RGB", (8, 8), (1, 2, 3)).save(left / "a.png")
         Image.new("RGB", (8, 8), (1, 2, 3)).save(right / "a.png")
         good = audit(syntax, stenosis, left, right)
-        self.assertTrue(good["matching"]["canPairByPixelIdentity"])
+        self.assertTrue(good["matching"]["allSharedFilesPixelIdentical"])
+        self.assertFalse(good["datasetRelationship"]["pairingAuthorized"])
         self.assertEqual(good["matching"]["pixelStatusCounts"], {"IDENTICAL_PIXELS": 1})
         Image.new("RGB", (8, 8), (9, 2, 3)).save(right / "a.png")
         bad = audit(syntax, stenosis, left, right)
-        self.assertFalse(bad["matching"]["canPairByPixelIdentity"])
+        self.assertFalse(bad["matching"]["allSharedFilesPixelIdentical"])
+        self.assertFalse(bad["datasetRelationship"]["pairingAuthorized"])
         self.assertEqual(bad["matching"]["pixelDifferencePairs"], 1)
         self.assertEqual(bad["matching"]["pixelStatusCounts"], {"PIXELS_DIFFER": 1})
 
