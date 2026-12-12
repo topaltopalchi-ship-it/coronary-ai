@@ -400,4 +400,16 @@ class SyntaxScoreIInputTest {
         }
     }
 
+    @Test
+    fun diffuseSmallVesselRequiresExplicitDistalConfirmation() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxDiffuseSmallVesselSegment(
+                segmentCode = "8",
+                percentLengthBelow2mm = 80.0,
+                associatedLesionId = "L1",
+                confirmedDistalToAssociatedLesion = false
+            )
+        }
+    }
+
 }
