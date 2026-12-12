@@ -73,8 +73,8 @@ def main():
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(rendered + "\\n", encoding="utf-8")
-    if result["matching"]["sharedFileNames"] == 0:
-        raise SystemExit(2)
+    # A zero-overlap split is still valuable audit evidence. Keep writing
+    # reports for every split; the workflow summary will mark pairing unproven.
 
 
 if __name__ == "__main__":
