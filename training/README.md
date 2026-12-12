@@ -37,6 +37,8 @@ Before training, manually review every exported image/mask pair with the desktop
 
 ## Dataset format
 
+> **ARCADE stenosis compatibility warning:** The general dataset format below describes the existing three-class trainer (background, vessel lumen, lesion-region proposal). It is **not** a claim that the ARCADE stenosis subset provides all three classes. ARCADE stenosis annotations are lesion-only (COCO category 26); vessel masks are not supplied. The converter therefore never generates vessel pixels, and `validate_dataset.py` deliberately rejects that lesion-only metadata. Do not feed an ARCADE stenosis-only conversion to the current three-class trainer or invent placeholder vessel labels. The `syntax` and `stenosis` tasks use separate image sets; filename overlap, pixel similarity, or registration does not authorize mask pairing or merging. A dedicated two-class stenosis model/runtime contract would need separate design and validation before training.
+
 Create a CSV manifest with these columns:
 
 `split,patient_id,image_path,mask_path`

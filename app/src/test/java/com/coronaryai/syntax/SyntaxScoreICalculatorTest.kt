@@ -15,7 +15,9 @@ class SyntaxScoreICalculatorTest {
         segmentCodes = segments,
         stenosisPercent = stenosis,
         referenceVesselDiameterMm = 2.5,
-        chronicTotalOcclusion = cto
+        lesionLengthMm = 10.0,
+        chronicTotalOcclusion = cto,
+        modifierAssessmentConfirmed = true
     )
 
     private fun input(
@@ -92,6 +94,33 @@ class SyntaxScoreICalculatorTest {
     }
 
     @Test
+    fun calculatorRejectsUnreviewedModifierFieldsInsteadOfTreatingThemAsAbsent() {
+        val unreviewed = SyntaxLesionInput(
+            lesionId = "UNREVIEWED",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreICalculator.calculate(input(SyntaxCoronaryDominance.RIGHT, unreviewed))
+        }
+    }
+
+    @Test
+    fun scoreRejectsUnknownLesionLengthEvenWhenOtherModifiersAreConfirmed() {
+        val missingLength = SyntaxLesionInput(
+            lesionId = "MISSING-LENGTH",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5,
+            modifierAssessmentConfirmed = true
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreICalculator.calculate(input(SyntaxCoronaryDominance.RIGHT, missingLength))
+        }
+    }
+
+    @Test
     fun nonOcclusiveLesionScoreIsSegmentWeightTimesTwo() {
         val result = SyntaxScoreICalculator.calculate(
             input(SyntaxCoronaryDominance.RIGHT, lesion("L1", setOf("6", "7")))
@@ -129,6 +158,26 @@ class SyntaxScoreICalculatorTest {
     }
 
     @Test
+    fun unknownCtoAgeReceivesTheExplicitSyntaxIAgePointInTheTotalScore() {
+        val unknownAgeCto = SyntaxCtoFeatures(
+            age = SyntaxCtoAge.UNKNOWN,
+            bluntStump = false,
+            bridgingCollaterals = false,
+            nonVisibleDistalSegments = 0,
+            sideBranchPattern = SyntaxCtoSideBranchPattern.NONE
+        )
+        val result = SyntaxScoreICalculator.calculate(
+            input(SyntaxCoronaryDominance.RIGHT, lesion("CTO-UNKNOWN-AGE", setOf("6"), 100, unknownAgeCto))
+        )
+        assertEquals(18.5, result.totalScore, 0.0001)
+        assertEquals(1, result.lesionScores.single().modifierPoints)
+        assertEquals(
+            mapOf("cto_age_over_three_months_or_unknown" to 1),
+            result.lesionScores.single().modifierDetails
+        )
+    }
+
+    @Test
     fun diffuseSmallVesselPointsAreGlobalAndRequireSeventyFivePercentLength() {
         val result = SyntaxScoreICalculator.calculate(
             SyntaxScoreIInput(
@@ -137,8 +186,8 @@ class SyntaxScoreICalculatorTest {
                 lesionGroupingConfirmed = true,
                 lesions = listOf(lesion("L1", setOf("6"))),
                 diffuseSmallVesselSegments = listOf(
-                    SyntaxDiffuseSmallVesselSegment("7", 75.0, "L1"),
-                    SyntaxDiffuseSmallVesselSegment("8", 74.9, "L1")
+                    SyntaxDiffuseSmallVesselSegment("7", 75.0, "L1", confirmedDistalToAssociatedLesion = true),
+                    SyntaxDiffuseSmallVesselSegment("8", 74.9, "L1", confirmedDistalToAssociatedLesion = true)
                 )
             )
         )
@@ -158,7 +207,7 @@ class SyntaxScoreICalculatorTest {
                     lesion("L2", setOf("7"))
                 ),
                 diffuseSmallVesselSegments = listOf(
-                    SyntaxDiffuseSmallVesselSegment("8", 80.0, "L1")
+                    SyntaxDiffuseSmallVesselSegment("8", 80.0, "L1", confirmedDistalToAssociatedLesion = true)
                 )
             )
         )
@@ -166,11 +215,10 @@ class SyntaxScoreICalculatorTest {
         assertEquals(13.0, result.totalScore, 0.0001)
     }
 
-
     @Test
     fun diffuseDiseaseIsNotScoredForTotalOcclusionVessel() {
         val cto = SyntaxCtoFeatures(
-            age = SyntaxCtoAge.UNKNOWN,
+            age = SyntaxCtoAge.THREE_MONTHS_OR_LESS,
             bluntStump = false,
             bridgingCollaterals = false,
             nonVisibleDistalSegments = 0,
@@ -182,7 +230,7 @@ class SyntaxScoreICalculatorTest {
             lesionGroupingConfirmed = true,
             lesions = listOf(lesion("CTO", setOf("6"), 100, cto)),
             diffuseSmallVesselSegments = listOf(
-                SyntaxDiffuseSmallVesselSegment("7", 80.0, "CTO")
+                SyntaxDiffuseSmallVesselSegment("7", 80.0, "CTO", confirmedDistalToAssociatedLesion = true)
             )
         )
         assertThrows(IllegalArgumentException::class.java) {
@@ -193,7 +241,7 @@ class SyntaxScoreICalculatorTest {
     @Test
     fun ctoCannotIncludeDistalSegmentsInLesionSegmentSet() {
         val cto = SyntaxCtoFeatures(
-            age = SyntaxCtoAge.UNKNOWN,
+            age = SyntaxCtoAge.THREE_MONTHS_OR_LESS,
             bluntStump = false,
             bridgingCollaterals = false,
             nonVisibleDistalSegments = 0,
@@ -210,6 +258,7 @@ class SyntaxScoreICalculatorTest {
         org.junit.Assert.assertTrue(result.researchOnly)
         org.junit.Assert.assertTrue(result.requiresSpecialistConfirmation)
     }
+
     @Test
     fun calculatorRejectsPendingSerialLesionReview() {
         val l1 = lesion("L1", setOf("6"))
@@ -227,7 +276,6 @@ class SyntaxScoreICalculatorTest {
             SyntaxScoreICalculator.calculate(input)
         }
     }
-
 
     @Test
     fun stenosisThresholdsKeepFiftyThroughNinetyNineAtTwoAndTotalOcclusionAtFive() {
@@ -293,5 +341,35 @@ class SyntaxScoreICalculatorTest {
         assertThrows(IllegalArgumentException::class.java) {
             SyntaxSegmentWeightTable.weights(setOf("15"), SyntaxCoronaryDominance.RIGHT)
         }
+    }
+
+    @Test
+    fun everySegmentWeightMatchesThePublishedRightAndLeftDominanceTable() {
+        val rightExpected = mapOf(
+            "1" to 1.0, "2" to 1.0, "3" to 1.0, "4" to 1.0,
+            "16" to 0.5, "16a" to 0.5, "16b" to 0.5, "16c" to 0.5,
+            "5" to 5.0,
+            "6" to 3.5, "7" to 2.5, "8" to 1.0,
+            "9" to 1.0, "9a" to 1.0, "10" to 0.5, "10a" to 0.5,
+            "11" to 1.5, "12" to 1.0, "12a" to 1.0, "12b" to 1.0,
+            "13" to 0.5, "14" to 0.5, "14a" to 0.5, "14b" to 0.5
+        )
+        val leftExpected = mapOf(
+            "1" to 0.0, "2" to 0.0, "3" to 0.0,
+            "5" to 6.0,
+            "6" to 3.5, "7" to 2.5, "8" to 1.0,
+            "9" to 1.0, "9a" to 1.0, "10" to 0.5, "10a" to 0.5,
+            "11" to 2.5, "12" to 1.0, "12a" to 1.0, "12b" to 1.0,
+            "13" to 1.5, "14" to 1.0, "14a" to 1.0, "14b" to 1.0,
+            "15" to 1.0
+        )
+        assertEquals(
+            rightExpected,
+            SyntaxSegmentWeightTable.weights(rightExpected.keys, SyntaxCoronaryDominance.RIGHT)
+        )
+        assertEquals(
+            leftExpected,
+            SyntaxSegmentWeightTable.weights(leftExpected.keys, SyntaxCoronaryDominance.LEFT)
+        )
     }
 }

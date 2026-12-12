@@ -161,7 +161,7 @@ class MaskReviewer:
         decision = self.decisions.get(self.key(row), "unreviewed")
         self.status.config(
             text=(f"{self.index + 1}/{len(self.rows)}  |  {row['image'].name}  |  "
-                  f"Patient: {row['patient_id']}  |  Split: {row['split']}  |  "
+                  f"Patient/group key: {row['patient_id']}  |  Split: {row['split']}  |  "
                   f"Decision: {decision}  |  "
                   f"Accepted {counts['accepted']} · Rework {counts['rework']} · "
                   f"Unreviewed {counts['unreviewed']}")

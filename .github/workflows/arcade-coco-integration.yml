@@ -1,0 +1,142 @@
+name: ARCADE COCO Integration Audit
+
+on:
+  push:
+    branches: ["feature/arcade-coco-stenosis-converter"]
+    paths:
+      - "training/convert_arcade_coco.py"
+      - "training/validate_dataset.py"
+      - "training/audit_arcade_pairing.py"
+      - "tools/**"
+      - "docs/AUTONOMOUS_SUPERVISOR.md"
+      - ".github/workflows/arcade-coco-integration.yml"
+      - ".github/workflows/independent-supervisor.yml"
+      - ".github/workflows/training-data-smoke.yml"
+  pull_request:
+    branches: ["feature/teacher-student-learning-pipeline"]
+    paths:
+      - "training/convert_arcade_coco.py"
+      - "training/validate_dataset.py"
+      - "training/audit_arcade_pairing.py"
+      - ".github/workflows/arcade-coco-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  convert-official-arcade:
+    name: Convert and audit official ARCADE stenosis COCO data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install conversion dependencies
+        run: python -m pip install --upgrade pip numpy "Pillow>=10,<12"
+
+      - name: Download official ARCADE COCO release
+        run: |
+          curl --fail --location --retry 3 --retry-delay 3 \
+            "https://zenodo.org/records/10390295/files/arcade.zip?download=1" \
+            --output arcade.zip
+          echo "c5b1973ade06f7dff210f878161e1a76  arcade.zip" | md5sum --check
+
+      - name: Extract official dataset
+        run: |
+          mkdir -p data/arcade
+          unzip -q arcade.zip -d data/arcade
+          find data/arcade -maxdepth 5 -type d | sort | head -80
+
+      - name: Audit separate ARCADE task datasets without pairing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data/arcade-converted/pairing-audit
+          for split in train val test; do
+            syntax_json="$(find data/arcade -type f -ipath "*/syntax/$split/annotations/$split.json" -print -quit)"
+            stenosis_json="$(find data/arcade -type f -ipath "*/stenosis/$split/annotations/$split.json" -print -quit)"
+            if [ -z "$syntax_json" ] || [ -z "$stenosis_json" ]; then
+              echo "Missing syntax or stenosis COCO JSON for split: $split" >&2
+              exit 2
+            fi
+            python training/audit_arcade_pairing.py \
+              --syntax-json "$syntax_json" \
+              --stenosis-json "$stenosis_json" \
+              --syntax-image-dir "$(dirname "$(dirname "$syntax_json")")/images" \
+              --stenosis-image-dir "$(dirname "$(dirname "$stenosis_json")")/images" \
+              --report "data/arcade-converted/pairing-audit/$split.json"
+          done
+
+      - name: Record separate-task boundary and keep cross-task pairing blocked
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          reports = {}
+          for split in ("train", "val", "test"):
+              path = Path(f"data/arcade-converted/pairing-audit/{split}.json")
+              reports[split] = json.loads(path.read_text())
+          annotation_ids_unique = all(
+              r["dataIntegrity"]["annotationIdsUnique"] for r in reports.values()
+          )
+          summary = {
+              "pairingStatus": "SEPARATE_TASK_DATASETS_NO_PAIRING",
+              "crossTaskPairingAuthorized": False,
+              "reason": (
+                  "ARCADE syntax vessel-tree and stenosis/plaque tasks use separate image sets. "
+                  "Filename overlap or pixel similarity is diagnostic only and never authorizes "
+                  "cross-task mask pairing or merging."
+              ),
+              "annotationIdsUniqueAcrossAllSplits": annotation_ids_unique,
+              "hasDuplicateAnnotationIds": not annotation_ids_unique,
+              "requiresDatasetOwnerClarification": not annotation_ids_unique,
+              "splits": {
+                  split: {
+                      "syntaxImages": r["syntax"]["images"],
+                      "stenosisImages": r["stenosis"]["images"],
+                      "dataIntegrity": r["dataIntegrity"],
+                      "syntaxAnnotationIntegrity": r["syntax"]["integrity"],
+                      "stenosisAnnotationIntegrity": r["stenosis"]["integrity"],
+                      **r["matching"]
+                  } for split, r in reports.items()
+              },
+              "masksMerged": False,
+              "trainingAuthorized": False,
+              "dataIntegrityReason": (
+                  "Duplicate COCO annotation IDs require dataset-owner clarification."
+                  if not annotation_ids_unique
+                  else "No duplicate annotation IDs were detected in this release audit."
+              )
+          }
+          Path("data/arcade-converted/pairing-audit/summary.json").write_text(
+              json.dumps(summary, indent=2) + "\n"
+          )
+          print(json.dumps(summary, indent=2))
+          PY
+
+      - name: Publish audit summary
+        if: always()
+        run: |
+          {
+            echo "## Official ARCADE COCO pairing audit"
+            echo "- Source: Zenodo record 10390295 (COCO release)"
+            echo "- No masks were merged and no model training was authorized."
+            if [ -f data/arcade-converted/pairing-audit/summary.json ]; then
+              cat data/arcade-converted/pairing-audit/summary.json
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload pairing audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arcade-pairing-audit
+          path: data/arcade-converted/pairing-audit/
+          if-no-files-found: warn

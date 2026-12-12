@@ -1,6 +1,7 @@
 package com.coronaryai.syntax
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class SyntaxLesionRuleCalculatorTest {
@@ -9,7 +10,7 @@ class SyntaxLesionRuleCalculatorTest {
         bifurcation: SyntaxBifurcationFeatures? = null,
         trifurcation: Int? = null,
         cto: SyntaxCtoFeatures? = null,
-        length: Double? = null,
+        length: Double? = 10.0,
         aortoOstial: Boolean = false,
         tortuosity: Boolean = false,
         bendsAtLeast90: Int = if (tortuosity) 1 else 0,
@@ -42,8 +43,36 @@ class SyntaxLesionRuleCalculatorTest {
         proximalBends45To89Degrees = bends45To89,
         heavyCalcification = calcification,
         thrombus = thrombus,
-        chronicTotalOcclusion = cto
+        chronicTotalOcclusion = cto,
+        modifierAssessmentConfirmed = true
     )
+
+    @Test
+    fun rejectsUnreviewedModifierFieldsRatherThanScoringThemAsAbsent() {
+        val unreviewed = SyntaxLesionInput(
+            lesionId = "UNREVIEWED",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionRuleCalculator.calculate(unreviewed)
+        }
+    }
+
+    @Test
+    fun rejectsMissingLesionLengthInsteadOfTreatingItAsBelowThreshold() {
+        val missingLength = SyntaxLesionInput(
+            lesionId = "MISSING-LENGTH",
+            segmentCodes = setOf("6"),
+            stenosisPercent = 75,
+            referenceVesselDiameterMm = 2.5,
+            modifierAssessmentConfirmed = true
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionRuleCalculator.calculate(missingLength)
+        }
+    }
 
     @Test
     fun significantNonOcclusiveLesionUsesMultiplierTwo() {
@@ -53,7 +82,7 @@ class SyntaxLesionRuleCalculatorTest {
     @Test
     fun totalOcclusionUsesMultiplierFiveAndCtoModifiers() {
         val cto = SyntaxCtoFeatures(
-            age = SyntaxCtoAge.UNKNOWN,
+            age = SyntaxCtoAge.MORE_THAN_THREE_MONTHS,
             bluntStump = true,
             bridgingCollaterals = true,
             nonVisibleDistalSegments = 2,
@@ -65,6 +94,22 @@ class SyntaxLesionRuleCalculatorTest {
         assertEquals(6, result.modifierPoints)
     }
 
+    @Test
+    fun unknownCtoAgeReceivesTheExplicitSyntaxIAgePoint() {
+        val unknownAge = SyntaxCtoFeatures(
+            age = SyntaxCtoAge.UNKNOWN,
+            bluntStump = false,
+            bridgingCollaterals = false,
+            nonVisibleDistalSegments = 0,
+            sideBranchPattern = SyntaxCtoSideBranchPattern.NONE
+        )
+        val result = SyntaxLesionRuleCalculator.calculate(lesion(stenosis = 100, cto = unknownAge))
+        assertEquals(1, result.modifierPoints)
+        assertEquals(
+            mapOf("cto_age_over_three_months_or_unknown" to 1),
+            result.modifierDetails
+        )
+    }
 
     @Test
     fun ctoSideBranchModifierRequiresPresenceAtOcclusionAndUsesOfficialSizeRules() {
@@ -127,7 +172,6 @@ class SyntaxLesionRuleCalculatorTest {
         )
         assertEquals(7, result.modifierPoints)
     }
-
 
     @Test
     fun severeTortuosityRequiresOneNinetyDegreeBendOrThreeModerateBends() {
