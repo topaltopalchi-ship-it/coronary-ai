@@ -59,6 +59,41 @@ class ArcadeCocoConverterTests(unittest.TestCase):
         mask = np.asarray(Image.open(self.output / "masks/val/frame1.png"))
         self.assertEqual(set(np.unique(mask).tolist()), {0})
 
+    def test_prevalidates_all_polygons_before_writing_any_output(self):
+        self.write_inputs(annotations=[
+            {"id": 1, "image_id": 1, "category_id": 1,
+             "segmentation": [[1, 1, 10, 1, 10, 10]], "iscrowd": 0},
+        ])
+        payload = json.loads(self.coco.read_text(encoding="utf-8"))
+        Image.new("L", (16, 16), 50).save(self.images / "frame2.png")
+        payload["images"].append(
+            {"id": 2, "file_name": "frame2.png", "width": 16, "height": 16}
+        )
+        payload["annotations"].append({
+            "id": 2, "image_id": 2, "category_id": 26,
+            "segmentation": [[1, 1, 30, 1, 10, 10]], "iscrowd": 0,
+        })
+        self.coco.write_text(json.dumps(payload), encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "outside image bounds"):
+            convert(self.coco, self.images, self.output, "train")
+
+        self.assertFalse(self.output.exists())
+
+    def test_rejects_colliding_mask_output_names(self):
+        self.write_inputs(annotations=[])
+        Image.new("L", (16, 16), 50).save(self.images / "frame1.jpg")
+        payload = json.loads(self.coco.read_text(encoding="utf-8"))
+        payload["images"].append(
+            {"id": 2, "file_name": "frame1.jpg", "width": 16, "height": 16}
+        )
+        self.coco.write_text(json.dumps(payload), encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "same output path"):
+            convert(self.coco, self.images, self.output, "train")
+
+        self.assertFalse(self.output.exists())
+
     def test_rejects_duplicate_annotation_ids(self):
         self.write_inputs(annotations=[
             {"id": 7, "image_id": 1, "category_id": 1,
