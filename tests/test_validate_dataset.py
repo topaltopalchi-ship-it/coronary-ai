@@ -1,4 +1,5 @@
 import csv
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -51,7 +52,7 @@ class DatasetValidatorClassCoverageTests(unittest.TestCase):
             }
         }
         (self.root / "dataset_metadata.json").write_text(
-            __import__("json").dumps(metadata), encoding="utf-8"
+            json.dumps(metadata), encoding="utf-8"
         )
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
