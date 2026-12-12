@@ -41,6 +41,14 @@ class ArcadePairingAuditTests(unittest.TestCase):
         self.assertFalse(result["masksMerged"])
         self.assertFalse(result["trainingAuthorized"])
 
+    def test_reports_zero_overlap_without_claiming_pairing(self):
+        syntax = self.write_coco("syntax.json", ["a.png"], 4)
+        stenosis = self.write_coco("stenosis.json", ["z.png"], 26)
+        result = audit(syntax, stenosis)
+        self.assertEqual(result["matching"]["sharedFileNames"], 0)
+        self.assertFalse(result["matching"]["canPairByExactFileName"])
+        self.assertFalse(result["trainingAuthorized"])
+
     def test_reports_full_pairing_when_filenames_match(self):
         syntax = self.write_coco("syntax.json", ["a.png"], 4)
         stenosis = self.write_coco("stenosis.json", ["a.png"], 26)
