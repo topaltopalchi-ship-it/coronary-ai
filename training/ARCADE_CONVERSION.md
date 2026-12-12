@@ -17,35 +17,40 @@ https://doi.org/10.1038/s41597-023-02871-z
 The source COCO JSON does not itself provide a verified patient identifier
 field. The converter therefore requires a separately verified CSV mapping
 with columns `file_name,patient_id`. It refuses to guess patient IDs from
-frame names or image IDs. Until the mapping exists and is checked, the
-training manifest cannot be produced. This is intentional: patient-level
-train/validation/test leakage must not be hidden.
+frame names or image IDs. Until the mapping exists and is checked, conversion
+is blocked. This is intentional: patient-level train/validation/test leakage
+must not be hidden.
 
 ## Example
 
-For each split, prepare a patient map CSV with one exact COCO `file_name`
-per image and its verified patient ID, then run:
+Use one shared output directory for all three splits. Run the command once per
+split, changing the three input paths and `--split` each time:
 
 ```bash
 python training/convert_arcade_coco.py \
   --coco-json /data/arcade/stenosis/train/annotations/train.json \
   --image-dir /data/arcade/stenosis/train/images \
   --patient-map /data/arcade/patient-map-train.csv \
-  --output-dir /data/arcade-converted/train \
+  --output-dir /data/arcade-converted \
   --split train
 ```
 
-Repeat for `val` and `test`, using each split's own COCO JSON, image
-directory, patient map, and output directory. Merge the three generated
-`coronary_manifest.csv` files only after checking that patient IDs do not
-overlap across splits. Then run `training/validate_dataset.py` against the
-merged manifest (with paths rooted consistently).
+Repeat for `val` and `test` with their own COCO JSON, image directory,
+patient map, and split value. The converter copies source images into
+`images/<split>/`, creates masks under `masks/<split>/`, and appends all
+rows to one `coronary_manifest.csv`. Then run:
+
+```bash
+python training/validate_dataset.py --manifest /data/arcade-converted/coronary_manifest.csv
+```
+
+The validator must report no patient overlap across splits before training.
 
 The converter accepts polygon segmentations. Crowd/RLE annotations,
 unexpected category sets, out-of-bounds polygons, image-size mismatches,
 duplicate filenames, and incomplete patient maps fail closed. Empty
-annotation lists create an all-background mask; verify that this matches the
-official annotation completeness policy before treating such frames as
+annotation lists create an all-background mask; verify that this matches
+the official annotation completeness policy before treating such frames as
 negative training examples.
 
 The converter performs geometry conversion only. It does not certify
