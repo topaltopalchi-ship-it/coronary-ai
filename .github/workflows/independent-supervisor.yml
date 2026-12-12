@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: independent-supervisor-${{ github.ref }}
@@ -49,6 +50,9 @@ jobs:
 
       - name: Run independent reviewer and fail-closed gate
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
           SUPERVISOR_API_KEY: ${{ secrets.SUPERVISOR_API_KEY }}
           SUPERVISOR_API_BASE_URL: ${{ vars.SUPERVISOR_API_BASE_URL }}
           SUPERVISOR_MODEL: ${{ vars.SUPERVISOR_MODEL }}
