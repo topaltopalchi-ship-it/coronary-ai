@@ -56,7 +56,7 @@ class ArcadeCocoConverterTests(unittest.TestCase):
 
     def test_rejects_syntax_anatomy_categories_in_stenosis_annotations(self):
         self.write_inputs(annotations=[
-            {"id": 1, "image_id": 1, "category_id": 26,
+            {"id": 1, "image_id": 1, "category_id": 1,
              "segmentation": [[1, 1, 10, 1, 10, 10]], "iscrowd": 0},
         ])
         with self.assertRaisesRegex(ValueError, "must use category_id 26 only"):
@@ -71,7 +71,7 @@ class ArcadeCocoConverterTests(unittest.TestCase):
 
     def test_prevalidates_all_polygons_before_writing_any_output(self):
         self.write_inputs(annotations=[
-            {"id": 1, "image_id": 1, "category_id": 1,
+            {"id": 1, "image_id": 1, "category_id": 26,
              "segmentation": [[1, 1, 10, 1, 10, 10]], "iscrowd": 0},
         ])
         payload = json.loads(self.coco.read_text(encoding="utf-8"))
@@ -106,7 +106,7 @@ class ArcadeCocoConverterTests(unittest.TestCase):
 
     def test_rejects_duplicate_annotation_ids(self):
         self.write_inputs(annotations=[
-            {"id": 7, "image_id": 1, "category_id": 1,
+            {"id": 7, "image_id": 1, "category_id": 26,
              "segmentation": [[1, 1, 10, 1, 10, 10]], "iscrowd": 0},
             {"id": 7, "image_id": 1, "category_id": 26,
              "segmentation": [[2, 2, 8, 2, 8, 8]], "iscrowd": 0},
