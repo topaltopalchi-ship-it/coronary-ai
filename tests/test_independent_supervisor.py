@@ -1,7 +1,7 @@
 import os
 import unittest
 from unittest.mock import patch
-from tools.independent_supervisor import call_reviewer, static_review
+from tools.independent_supervisor import call_reviewer, static_review, summarize_ci_runs
 
 class IndependentSupervisorTests(unittest.TestCase):
     def test_training_source_requires_regression_test(self):
@@ -19,6 +19,15 @@ class IndependentSupervisorTests(unittest.TestCase):
     def test_privileged_pr_trigger_is_blocked(self):
         findings = static_review([".github/workflows/check.yml"], "+on:\n+  pull_request_target:\n")
         self.assertTrue(any("pull_request_target" in f["finding"] for f in findings))
+
+    def test_ci_requires_all_three_workflows_to_pass(self):
+        names = ["Android CI", "Training Data Smoke Test", "ARCADE COCO Integration Audit"]
+        runs = [{"name": n, "status": "completed", "conclusion": "success", "created_at": "2026-12-12T00:00:00Z"} for n in names]
+        self.assertEqual(summarize_ci_runs(runs)["verdict"], "PASS")
+        runs[0]["conclusion"] = "cancelled"
+        self.assertEqual(summarize_ci_runs(runs)["verdict"], "NEEDS_HUMAN_REVIEW")
+        runs[0]["conclusion"] = "failure"
+        self.assertEqual(summarize_ci_runs(runs)["verdict"], "FAIL")
 
     def test_missing_credentials_never_pass(self):
         with patch.dict(os.environ, {}, clear=True):
