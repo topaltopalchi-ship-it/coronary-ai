@@ -5,13 +5,13 @@ on:
     branches: ["main", "foundation/**", "feature/**"]
     paths:
       - "training/**"
-      - "tests/test_convert_arcade_coco.py"
+      - "tests/test_*.py"
       - ".github/workflows/training-data-smoke.yml"
   pull_request:
     branches: ["main", "feature/**"]
     paths:
       - "training/**"
-      - "tests/test_convert_arcade_coco.py"
+      - "tests/test_*.py"
       - ".github/workflows/training-data-smoke.yml"
   workflow_dispatch:
 
@@ -39,7 +39,7 @@ jobs:
         run: python -m compileall -q training tests
 
       - name: Run ARCADE COCO converter unit tests
-        run: python -m unittest discover -s tests -p "test_convert_arcade_coco.py" -v
+        run: python -m unittest discover -s tests -p "test_*.py" -v
 
       - name: Run synthetic data smoke test
         run: python training/smoke_test_data_pipeline.py
