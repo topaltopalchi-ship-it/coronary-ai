@@ -27,6 +27,19 @@ def collect_diff(base, head):
 def static_review(paths, diff):
     findings = []
     paths = [p.replace("\\", "/") for p in paths]
+    secret_patterns = (
+        r"gh[pousr]_[A-Za-z0-9_]{20,}",
+        r"github_pat_[A-Za-z0-9_]{20,}",
+        r"sk-[A-Za-z0-9_-]{20,}",
+        r"AKIA[0-9A-Z]{16}",
+        r"AIza[0-9A-Za-z_-]{30,}",
+        r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+        r"(?i)(?:postgres|mysql|mongodb(?:\\+srv)?)://[^/\\s:@]+:[^@\\s/]+@",
+    )
+    if any(re.search(pattern, diff) for pattern in secret_patterns):
+        findings.append({"severity":"critical","file":"changed source diff",
+                         "finding":"A high-confidence credential or private-key pattern appears in the proposed diff; it must not be sent to an external reviewer.",
+                         "recommendation":"Remove the credential, rotate/revoke it if it was real, and store secrets only in GitHub Actions Secrets."})
     tests_changed = any(p.startswith("tests/") and p.endswith(".py") for p in paths)
     training_python = [p for p in paths if p.startswith("training/") and p.endswith(".py")]
     for path in paths:
