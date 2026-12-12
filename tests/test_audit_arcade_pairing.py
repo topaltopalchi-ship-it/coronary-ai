@@ -54,9 +54,12 @@ class ArcadePairingAuditTests(unittest.TestCase):
         Image.new("RGB", (8, 8), (1, 2, 3)).save(right / "a.png")
         good = audit(syntax, stenosis, left, right)
         self.assertTrue(good["matching"]["canPairByPixelIdentity"])
+        self.assertEqual(good["matching"]["pixelStatusCounts"], {"IDENTICAL_PIXELS": 1})
         Image.new("RGB", (8, 8), (9, 2, 3)).save(right / "a.png")
         bad = audit(syntax, stenosis, left, right)
         self.assertFalse(bad["matching"]["canPairByPixelIdentity"])
+        self.assertEqual(bad["matching"]["pixelDifferencePairs"], 1)
+        self.assertEqual(bad["matching"]["pixelStatusCounts"], {"PIXELS_DIFFER": 1})
 
 
 if __name__ == "__main__":
