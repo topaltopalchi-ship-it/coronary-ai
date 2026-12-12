@@ -24,7 +24,7 @@ This policy applies to feature branches and pull requests. It does not authorize
 - **FAIL**: a reproducible code, test, data-contract, or security defect exists.
 - **NEEDS HUMAN REVIEW**: evidence is unavailable, an external service is blocked, or a decision requires domain/clinical judgment.
 
-The developer and auditor roles use separate checklists, but are performed by the same assistant in this workflow; they are not independent models. GitHub Actions provides an additional execution check, not a substitute for clinical review.
+The internal developer checklist is not an independent AI model. The separate API reviewer in `.github/workflows/independent-supervisor.yml` becomes active only after `SUPERVISOR_API_KEY` and `SUPERVISOR_MODEL` are configured; until then the combined gate must report NEEDS HUMAN REVIEW. GitHub Actions provides execution evidence, not clinical validation.
 
 ## Risk gates
 
