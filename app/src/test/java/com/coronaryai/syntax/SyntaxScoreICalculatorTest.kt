@@ -137,8 +137,8 @@ class SyntaxScoreICalculatorTest {
                 lesionGroupingConfirmed = true,
                 lesions = listOf(lesion("L1", setOf("6"))),
                 diffuseSmallVesselSegments = listOf(
-                    SyntaxDiffuseSmallVesselSegment("7", 75.0, "L1"),
-                    SyntaxDiffuseSmallVesselSegment("8", 74.9, "L1")
+                    SyntaxDiffuseSmallVesselSegment("7", 75.0, "L1", confirmedDistalToAssociatedLesion = true),
+                    SyntaxDiffuseSmallVesselSegment("8", 74.9, "L1", confirmedDistalToAssociatedLesion = true)
                 )
             )
         )
@@ -158,7 +158,7 @@ class SyntaxScoreICalculatorTest {
                     lesion("L2", setOf("7"))
                 ),
                 diffuseSmallVesselSegments = listOf(
-                    SyntaxDiffuseSmallVesselSegment("8", 80.0, "L1")
+                    SyntaxDiffuseSmallVesselSegment("8", 80.0, "L1", confirmedDistalToAssociatedLesion = true)
                 )
             )
         )
@@ -182,7 +182,7 @@ class SyntaxScoreICalculatorTest {
             lesionGroupingConfirmed = true,
             lesions = listOf(lesion("CTO", setOf("6"), 100, cto)),
             diffuseSmallVesselSegments = listOf(
-                SyntaxDiffuseSmallVesselSegment("7", 80.0, "CTO")
+                SyntaxDiffuseSmallVesselSegment("7", 80.0, "CTO", confirmedDistalToAssociatedLesion = true)
             )
         )
         assertThrows(IllegalArgumentException::class.java) {
