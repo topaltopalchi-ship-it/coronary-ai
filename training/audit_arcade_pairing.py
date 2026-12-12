@@ -15,8 +15,7 @@ def load_coco(path):
         if not isinstance(data.get(key), list):
             raise ValueError(f"{path}: expected list field '{key}'")
 
-    images = {}
-    image_ids = set()
+    images, image_ids = {}, set()
     for image in data["images"]:
         image_id = int(image["id"])
         name = str(image["file_name"]).strip()
@@ -39,23 +38,26 @@ def load_coco(path):
             raise ValueError(f"{path}: duplicate COCO category id {category_id}")
         categories[category_id] = str(category.get("name", ""))
 
-    counts = Counter()
-    annotation_ids = set()
-    valid_ids = set(image_ids)
-    valid_category_ids = set(categories)
+    counts, annotation_ids = Counter(), Counter()
+    valid_ids, valid_category_ids = set(image_ids), set(categories)
     for ann in data["annotations"]:
         annotation_id = int(ann["id"])
         image_id = int(ann["image_id"])
         category_id = int(ann["category_id"])
-        if annotation_id in annotation_ids:
-            raise ValueError(f"{path}: duplicate COCO annotation id {annotation_id}")
         if image_id not in valid_ids:
             raise ValueError(f"{path}: annotation references unknown image_id {image_id}")
         if category_id not in valid_category_ids:
             raise ValueError(f"{path}: annotation references unknown category_id {category_id}")
-        annotation_ids.add(annotation_id)
+        annotation_ids[annotation_id] += 1
         counts[category_id] += 1
-    return images, categories, counts
+
+    duplicate_ids = {str(k): v for k, v in annotation_ids.items() if v > 1}
+    return images, categories, counts, {
+        "annotationCount": sum(counts.values()),
+        "duplicateAnnotationIdCount": sum(v - 1 for v in duplicate_ids.values()),
+        "duplicateAnnotationIds": dict(list(sorted(duplicate_ids.items()))[:20]),
+        "annotationIdsUnique": not duplicate_ids,
+    }
 
 
 def pixel_fingerprint(path):
@@ -66,8 +68,8 @@ def pixel_fingerprint(path):
 
 
 def audit(syntax_json, stenosis_json, syntax_image_dir=None, stenosis_image_dir=None):
-    syntax_images, syntax_categories, syntax_counts = load_coco(syntax_json)
-    stenosis_images, stenosis_categories, stenosis_counts = load_coco(stenosis_json)
+    syntax_images, syntax_categories, syntax_counts, syntax_integrity = load_coco(syntax_json)
+    stenosis_images, stenosis_categories, stenosis_counts, stenosis_integrity = load_coco(stenosis_json)
     shared = sorted(set(syntax_images) & set(stenosis_images))
     syntax_only = sorted(set(syntax_images) - set(stenosis_images))
     stenosis_only = sorted(set(stenosis_images) - set(syntax_images))
@@ -84,8 +86,7 @@ def audit(syntax_json, stenosis_json, syntax_image_dir=None, stenosis_image_dir=
                 right_size, right_hash = pixel_fingerprint(right)
                 same = left_size == right_size and left_hash == right_hash
                 pixel_checks.append({
-                    "fileName": name,
-                    "status": "IDENTICAL_PIXELS" if same else "PIXELS_DIFFER",
+                    "fileName": name, "status": "IDENTICAL_PIXELS" if same else "PIXELS_DIFFER",
                     "syntaxSize": list(left_size), "stenosisSize": list(right_size),
                     "syntaxPixelSha256": left_hash, "stenosisPixelSha256": right_hash,
                 })
@@ -98,20 +99,24 @@ def audit(syntax_json, stenosis_json, syntax_image_dir=None, stenosis_image_dir=
     missing_image_pairs = pixel_status_counts["MISSING_IMAGE_FILE"]
     image_read_errors = pixel_status_counts["IMAGE_READ_ERROR"]
     identical = bool(shared) and len(pixel_checks) == len(shared) and identical_pixel_pairs == len(shared)
+    annotation_ids_unique = syntax_integrity["annotationIdsUnique"] and stenosis_integrity["annotationIdsUnique"]
     return {
         "syntax": {"images": len(syntax_images), "categories": {str(k): v for k, v in sorted(syntax_categories.items())},
-                   "annotationCountsByCategory": {str(k): syntax_counts[k] for k in sorted(syntax_counts)}},
+                   "annotationCountsByCategory": {str(k): syntax_counts[k] for k in sorted(syntax_counts)},
+                   "integrity": syntax_integrity},
         "stenosis": {"images": len(stenosis_images), "categories": {str(k): v for k, v in sorted(stenosis_categories.items())},
-                     "annotationCountsByCategory": {str(k): stenosis_counts[k] for k in sorted(stenosis_counts)}},
+                     "annotationCountsByCategory": {str(k): stenosis_counts[k] for k in sorted(stenosis_counts)},
+                     "integrity": stenosis_integrity},
+        "dataIntegrity": {"annotationIdsUnique": annotation_ids_unique,
+                          "hasDuplicateAnnotationIds": not annotation_ids_unique,
+                          "requiresDatasetOwnerClarification": not annotation_ids_unique},
         "matching": {
             "sharedFileNames": len(shared), "syntaxOnly": len(syntax_only), "stenosisOnly": len(stenosis_only),
             "examplesShared": shared[:10], "examplesSyntaxOnly": syntax_only[:10], "examplesStenosisOnly": stenosis_only[:10],
             "canPairByExactFileName": bool(shared) and not syntax_only and not stenosis_only,
             "pixelIdentityChecked": bool(pixel_checks),
-            "identicalPixelPairs": identical_pixel_pairs,
-            "pixelDifferencePairs": pixel_difference_pairs,
-            "missingImagePairs": missing_image_pairs,
-            "imageReadErrors": image_read_errors,
+            "identicalPixelPairs": identical_pixel_pairs, "pixelDifferencePairs": pixel_difference_pairs,
+            "missingImagePairs": missing_image_pairs, "imageReadErrors": image_read_errors,
             "pixelStatusCounts": dict(sorted(pixel_status_counts.items())),
             "pixelChecksSample": pixel_checks[:20],
             "canPairByPixelIdentity": identical and not syntax_only and not stenosis_only,
