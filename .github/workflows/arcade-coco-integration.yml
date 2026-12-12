@@ -68,58 +68,54 @@ jobs:
               --report "data/arcade-converted/pairing-audit/$split.json"
           done
 
-      - name: Convert official train, validation, and test splits
-        shell: bash
+      - name: Evaluate pairing evidence and keep training blocked
         run: |
-          set -euo pipefail
-          for split in train val test; do
-            json_path="$(find data/arcade -type f -ipath "*/stenosis/$split/annotations/$split.json" -print -quit)"
-            if [ -z "$json_path" ]; then
-              echo "Missing COCO annotation JSON for split: $split" >&2
-              find data/arcade -type f -iname "*.json" | head -50
-              exit 2
-            fi
-            split_dir="$(dirname "$(dirname "$json_path")")"
-            python training/convert_arcade_coco.py \
-              --coco-json "$json_path" \
-              --image-dir "$split_dir/images" \
-              --output-dir data/arcade-converted \
-              --split "$split"
-          done
-
-      - name: Validate generated manifest and masks
-        run: |
-          python training/validate_dataset.py \
-            --manifest data/arcade-converted/coronary_manifest.csv \
-            --report data/arcade-converted/validation.json
           python - <<'PY'
           import json
           from pathlib import Path
-          report = json.loads(Path("data/arcade-converted/validation.json").read_text())
-          metadata = json.loads(Path("data/arcade-converted/dataset_metadata.json").read_text())
-          print(json.dumps({
-              "passed": report["passed"],
-              "validRecords": report["validRecords"],
-              "summary": report["summary"],
-              "splitUnit": report["splitUnit"],
-              "patientLevelLeakageAudited": report["patientLevelLeakageAudited"],
-              "warnings": report["warnings"],
-              "metadata": metadata
-          }, indent=2))
-          if not report["passed"]:
-              raise SystemExit(2)
-          if report["patientLevelLeakageAudited"]:
-              raise SystemExit("Expected patient-level audit to be unavailable for public ARCADE.")
+          reports = {}
+          for split in ("train", "val", "test"):
+              path = Path(f"data/arcade-converted/pairing-audit/{split}.json")
+              reports[split] = json.loads(path.read_text())
+          exact = all(r["matching"]["canPairByExactFileName"] for r in reports.values())
+          summary = {
+              "pairingStatus": "EXACT_FILENAME_MATCH_ALL_SPLITS" if exact else "INCOMPLETE_OR_UNPROVEN",
+              "splits": {
+                  split: {
+                      "syntaxImages": r["syntax"]["images"],
+                      "stenosisImages": r["stenosis"]["images"],
+                      **r["matching"]
+                  } for split, r in reports.items()
+              },
+              "masksMerged": False,
+              "trainingAuthorized": False,
+              "reason": (
+                  "Exact filename overlap is only preliminary evidence; image identity, dimensions, "
+                  "annotation geometry, and a paired converter still require validation."
+              )
+          }
+          Path("data/arcade-converted/pairing-audit/summary.json").write_text(
+              json.dumps(summary, indent=2) + "\\n"
+          )
+          print(json.dumps(summary, indent=2))
           PY
 
       - name: Publish audit summary
         if: always()
         run: |
           {
-            echo "## Official ARCADE COCO integration audit"
+            echo "## Official ARCADE COCO pairing audit"
             echo "- Source: Zenodo record 10390295 (COCO release)"
-            echo "- Conversion target: stenosis subset only"
-            if [ -f data/arcade-converted/validation.json ]; then
-              cat data/arcade-converted/validation.json
+            echo "- No masks were merged and no model training was authorized."
+            if [ -f data/arcade-converted/pairing-audit/summary.json ]; then
+              cat data/arcade-converted/pairing-audit/summary.json
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload pairing audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arcade-pairing-audit
+          path: data/arcade-converted/pairing-audit/
+          if-no-files-found: warn
