@@ -157,7 +157,7 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, split: str):
 
         mask = Image.new("L", (width, height), 0)
         draw = ImageDraw.Draw(mask)
-        # Lesion polygons are pre-sorted after vessel polygons and take precedence.
+        # This subset contains lesion polygons only; vessel pixels are not inferred.
         for label, points in validated_polygons:
             draw.polygon(points, fill=label)
         mask.save(mask_dest, format="PNG")
