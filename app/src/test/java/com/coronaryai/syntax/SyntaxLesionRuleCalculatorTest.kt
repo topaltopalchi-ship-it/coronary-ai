@@ -68,7 +68,7 @@ class SyntaxLesionRuleCalculatorTest {
     @Test
     fun totalOcclusionUsesMultiplierFiveAndCtoModifiers() {
         val cto = SyntaxCtoFeatures(
-            age = SyntaxCtoAge.UNKNOWN,
+            age = SyntaxCtoAge.MORE_THAN_THREE_MONTHS,
             bluntStump = true,
             bridgingCollaterals = true,
             nonVisibleDistalSegments = 2,
@@ -80,6 +80,20 @@ class SyntaxLesionRuleCalculatorTest {
         assertEquals(6, result.modifierPoints)
     }
 
+
+    @Test
+    fun unknownCtoAgeIsRejectedAndNeverReceivesTheOverThreeMonthPoint() {
+        val unknownAge = SyntaxCtoFeatures(
+            age = SyntaxCtoAge.UNKNOWN,
+            bluntStump = false,
+            bridgingCollaterals = false,
+            nonVisibleDistalSegments = 0,
+            sideBranchPattern = SyntaxCtoSideBranchPattern.NONE
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxLesionRuleCalculator.calculate(lesion(stenosis = 100, cto = unknownAge))
+        }
+    }
 
     @Test
     fun ctoSideBranchModifierRequiresPresenceAtOcclusionAndUsesOfficialSizeRules() {
