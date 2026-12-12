@@ -119,7 +119,16 @@ def audit(syntax_json, stenosis_json, syntax_image_dir=None, stenosis_image_dir=
             "missingImagePairs": missing_image_pairs, "imageReadErrors": image_read_errors,
             "pixelStatusCounts": dict(sorted(pixel_status_counts.items())),
             "pixelChecksSample": pixel_checks[:20],
-            "canPairByPixelIdentity": identical and not syntax_only and not stenosis_only,
+            "allSharedFilesPixelIdentical": identical and not syntax_only and not stenosis_only,
+        },
+        "datasetRelationship": {
+            "tasksAreSeparate": True,
+            "pairingAuthorized": False,
+            "reason": (
+                "ARCADE syntax vessel-tree and stenosis/plaque tasks use separate image sets; "
+                "matching filenames or pixels in a diagnostic sample does not establish a "
+                "cross-task annotation pair. Do not merge masks."
+            ),
         },
         "masksMerged": False, "trainingAuthorized": False,
     }
