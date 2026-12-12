@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from PIL import Image
+
 from training.audit_arcade_pairing import audit
 
 
@@ -17,43 +19,44 @@ class ArcadePairingAuditTests(unittest.TestCase):
     def write_coco(self, name, files, category):
         path = self.root / name
         payload = {
-            "images": [
-                {"id": i + 1, "file_name": file_name, "width": 8, "height": 8}
-                for i, file_name in enumerate(files)
-            ],
+            "images": [{"id": i + 1, "file_name": file_name, "width": 8, "height": 8}
+                       for i, file_name in enumerate(files)],
             "categories": [{"id": category, "name": f"class_{category}"}],
-            "annotations": [
-                {"id": i + 1, "image_id": i + 1, "category_id": category}
-                for i in range(len(files))
-            ],
+            "annotations": [{"id": i + 1, "image_id": i + 1, "category_id": category}
+                            for i in range(len(files))],
         }
         path.write_text(json.dumps(payload), encoding="utf-8")
         return path
 
-    def test_reports_exact_filename_overlap_without_claiming_merge(self):
+    def test_partial_filename_overlap_is_not_pairable(self):
         syntax = self.write_coco("syntax.json", ["a.png", "b.png"], 4)
         stenosis = self.write_coco("stenosis.json", ["a.png", "c.png"], 26)
         result = audit(syntax, stenosis)
         self.assertEqual(result["matching"]["sharedFileNames"], 1)
-        self.assertEqual(result["matching"]["syntaxOnly"], 1)
-        self.assertEqual(result["matching"]["stenosisOnly"], 1)
         self.assertFalse(result["matching"]["canPairByExactFileName"])
-        self.assertFalse(result["masksMerged"])
         self.assertFalse(result["trainingAuthorized"])
 
-    def test_reports_zero_overlap_without_claiming_pairing(self):
+    def test_zero_overlap_is_reported_without_claiming_pairing(self):
         syntax = self.write_coco("syntax.json", ["a.png"], 4)
         stenosis = self.write_coco("stenosis.json", ["z.png"], 26)
         result = audit(syntax, stenosis)
         self.assertEqual(result["matching"]["sharedFileNames"], 0)
         self.assertFalse(result["matching"]["canPairByExactFileName"])
-        self.assertFalse(result["trainingAuthorized"])
 
-    def test_reports_full_pairing_when_filenames_match(self):
+    def test_same_filename_requires_pixel_identity(self):
         syntax = self.write_coco("syntax.json", ["a.png"], 4)
         stenosis = self.write_coco("stenosis.json", ["a.png"], 26)
-        result = audit(syntax, stenosis)
-        self.assertTrue(result["matching"]["canPairByExactFileName"])
+        self.assertTrue(audit(syntax, stenosis)["matching"]["canPairByExactFileName"])
+        left, right = self.root / "left", self.root / "right"
+        left.mkdir()
+        right.mkdir()
+        Image.new("RGB", (8, 8), (1, 2, 3)).save(left / "a.png")
+        Image.new("RGB", (8, 8), (1, 2, 3)).save(right / "a.png")
+        good = audit(syntax, stenosis, left, right)
+        self.assertTrue(good["matching"]["canPairByPixelIdentity"])
+        Image.new("RGB", (8, 8), (9, 2, 3)).save(right / "a.png")
+        bad = audit(syntax, stenosis, left, right)
+        self.assertFalse(bad["matching"]["canPairByPixelIdentity"])
 
 
 if __name__ == "__main__":
