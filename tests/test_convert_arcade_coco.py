@@ -28,22 +28,21 @@ class ArcadeCocoConverterTests(unittest.TestCase):
             "images": [{"id": 1, "file_name": "frame1.png", "width": 16, "height": 16}],
             "categories": [{"id": i, "name": f"class_{i}"} for i in range(1, 27)],
             "annotations": annotations if annotations is not None else [
-                {"id": 1, "image_id": 1, "category_id": 1,
-                 "segmentation": [[1, 1, 10, 1, 10, 10, 1, 10]], "iscrowd": 0},
                 {"id": 2, "image_id": 1, "category_id": 26,
                  "segmentation": [[5, 5, 13, 5, 13, 13, 5, 13]], "iscrowd": 0},
             ],
         }
         self.coco.write_text(json.dumps(payload), encoding="utf-8")
 
-    def test_maps_vessel_and_lesion_to_three_classes_and_lesion_wins_overlap(self):
+    def test_generates_lesion_only_mask_without_inventing_vessel_pixels(self):
         self.write_inputs()
         convert(self.coco, self.images, self.output, "train")
         mask = np.asarray(Image.open(self.output / "masks/train/frame1.png"))
-        self.assertEqual(int(mask[2, 2]), 1)
         self.assertEqual(int(mask[7, 7]), 2)
         self.assertEqual(int(mask[12, 12]), 2)
+        self.assertEqual(int(mask[2, 2]), 0)
         self.assertEqual(int(mask[15, 15]), 0)
+        self.assertEqual(set(np.unique(mask).tolist()), {0, 2})
         self.assertTrue((self.output / "images/train/frame1.png").is_file())
         with (self.output / "coronary_manifest.csv").open(encoding="utf-8") as handle:
             row = next(csv.DictReader(handle))
@@ -52,6 +51,17 @@ class ArcadeCocoConverterTests(unittest.TestCase):
         metadata = json.loads((self.output / "dataset_metadata.json").read_text())
         self.assertFalse(metadata["patientLevelLeakageAudited"])
         self.assertEqual(metadata["splitUnit"], "image")
+        self.assertTrue(metadata["annotationSemantics"]["lesionOnly"])
+        self.assertFalse(metadata["annotationSemantics"]["vesselMaskAvailable"])
+
+    def test_rejects_syntax_anatomy_categories_in_stenosis_annotations(self):
+        self.write_inputs(annotations=[
+            {"id": 1, "image_id": 1, "category_id": 26,
+             "segmentation": [[1, 1, 10, 1, 10, 10]], "iscrowd": 0},
+        ])
+        with self.assertRaisesRegex(ValueError, "must use category_id 26 only"):
+            convert(self.coco, self.images, self.output, "train")
+        self.assertFalse(self.output.exists())
 
     def test_unannotated_image_gets_background_mask(self):
         self.write_inputs(annotations=[])
