@@ -70,7 +70,15 @@ def convert(coco_json: Path, image_dir: Path, output_dir: Path, split: str):
         raise ValueError("duplicate COCO image file_name values")
 
     annotations_by_image = {image_id: [] for image_id in images}
+    annotation_ids = set()
     for ann in data["annotations"]:
+        annotation_id = int(ann["id"])
+        if annotation_id in annotation_ids:
+            raise ValueError(
+                f"duplicate COCO annotation id {annotation_id}; "
+                "dataset-owner clarification is required before conversion"
+            )
+        annotation_ids.add(annotation_id)
         image_id = int(ann["image_id"])
         category_id = int(ann["category_id"])
         if image_id not in images:
