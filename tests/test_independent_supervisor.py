@@ -45,6 +45,10 @@ class IndependentSupervisorTests(unittest.TestCase):
             result = call_reviewer("diff", ["file.py"])
         self.assertEqual(result["verdict"], "NEEDS_HUMAN_REVIEW")
 
+    def test_medical_image_artifacts_are_blocked(self):
+        findings = static_review(["training/stenosis/train/images/frame_001.png"], "")
+        self.assertTrue(any(f["severity"] == "critical" for f in findings))
+
     def test_high_confidence_secret_pattern_blocks_external_review(self):
         diff = "diff --git a/app/config.py b/app/config.py\\n+TOKEN = 'ghp_" + ("A" * 36) + "'\\n"
         findings = static_review(["app/config.py"], diff)
