@@ -113,7 +113,7 @@ def audit(syntax_json, stenosis_json, syntax_image_dir=None, stenosis_image_dir=
         "matching": {
             "sharedFileNames": len(shared), "syntaxOnly": len(syntax_only), "stenosisOnly": len(stenosis_only),
             "examplesShared": shared[:10], "examplesSyntaxOnly": syntax_only[:10], "examplesStenosisOnly": stenosis_only[:10],
-            "canPairByExactFileName": bool(shared) and not syntax_only and not stenosis_only,
+            "fileNameSetsMatch": bool(shared) and not syntax_only and not stenosis_only,
             "pixelIdentityChecked": bool(pixel_checks),
             "identicalPixelPairs": identical_pixel_pairs, "pixelDifferencePairs": pixel_difference_pairs,
             "missingImagePairs": missing_image_pairs, "imageReadErrors": image_read_errors,
