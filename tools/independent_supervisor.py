@@ -49,6 +49,50 @@ def static_review(paths, diff):
         findings.append({"severity":"critical","file":".github/workflows/","finding":"Workflow permissions were broadened to write-all.","recommendation":"Use least-privilege permissions."})
     return findings
 
+REQUIRED_WORKFLOWS = ("Android CI", "Training Data Smoke Test", "ARCADE COCO Integration Audit")
+
+def summarize_ci_runs(runs):
+    evidence = {}
+    for name in REQUIRED_WORKFLOWS:
+        matches = [r for r in runs if r.get("name") == name]
+        active = [r for r in matches if r.get("conclusion") != "cancelled"]
+        if not active:
+            evidence[name] = "MISSING"
+            continue
+        latest = max(active, key=lambda r: r.get("created_at", ""))
+        if latest.get("status") != "completed":
+            evidence[name] = "PENDING"
+        elif latest.get("conclusion") == "success":
+            evidence[name] = "PASS"
+        else:
+            evidence[name] = "FAIL:" + str(latest.get("conclusion"))
+    verdict = "FAIL" if any(v.startswith("FAIL:") for v in evidence.values()) else (
+        "PASS" if all(v == "PASS" for v in evidence.values()) else "NEEDS_HUMAN_REVIEW"
+    )
+    return {"verdict": verdict, "workflows": evidence}
+
+def check_required_ci(head_sha):
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    repository = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    if not token or not repository:
+        return {"verdict":"NEEDS_HUMAN_REVIEW","workflows":{},
+                "summary":"GitHub Actions read token or repository context is unavailable."}
+    url = f"https://api.github.com/repos/{repository}/actions/runs?head_sha={head_sha}&per_page=100"
+    req = urllib.request.Request(url, headers={
+        "Authorization":"Bearer "+token,
+        "Accept":"application/vnd.github+json",
+        "X-GitHub-Api-Version":"2022-11-28",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        result = summarize_ci_runs(payload.get("workflow_runs", []))
+        result["summary"] = "Required workflow evidence for the exact commit."
+        return result
+    except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+        return {"verdict":"NEEDS_HUMAN_REVIEW","workflows":{},
+                "summary":f"Could not verify required CI evidence ({type(exc).__name__})."}
+
 def call_reviewer(diff, paths):
     key = os.environ.get("SUPERVISOR_API_KEY", "").strip()
     model = os.environ.get("SUPERVISOR_MODEL", "").strip()
@@ -92,10 +136,16 @@ def main():
     static = static_review(paths, diff)
     external = ({"verdict":"NEEDS_HUMAN_REVIEW","findings":[],"summary":"Static guardrails found blockers; AI review cannot override them."}
                 if static else call_reviewer(diff, paths))
-    verdict = "FAIL" if static or external["verdict"] == "FAIL" else external["verdict"]
+    ci = check_required_ci(args.head_sha)
+    if static or external["verdict"] == "FAIL" or ci["verdict"] == "FAIL":
+        verdict = "FAIL"
+    elif external["verdict"] == "PASS" and ci["verdict"] == "PASS":
+        verdict = "PASS"
+    else:
+        verdict = "NEEDS_HUMAN_REVIEW"
     report = {"verdict":verdict,"baseSha":args.base_sha,"headSha":args.head_sha,
               "changedFiles":paths,"staticFindings":static,"independentReviewer":external,
-              "trainingAuthorized":False,"mergeAuthorized":False}
+              "requiredCI":ci,"trainingAuthorized":False,"mergeAuthorized":False}
     Path(args.output).write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(report,indent=2))
     return 0 if verdict=="PASS" else (1 if verdict=="FAIL" else 2)
