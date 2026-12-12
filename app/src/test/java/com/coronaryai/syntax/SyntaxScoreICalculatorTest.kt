@@ -133,13 +133,29 @@ class SyntaxScoreICalculatorTest {
         assertEquals(3, result.lesionScores.single().modifierPoints)
         assertEquals(
             mapOf(
-                "cto_age_over_three_months_or_unknown" to 1,
+                "cto_age_over_three_months" to 1,
                 "cto_blunt_stump" to 1,
                 "cto_non_visible_distal_segments" to 1
             ),
             result.lesionScores.single().modifierDetails
         )
         assertEquals(result.lesionScores.single().modifierDetails.values.sum(), result.lesionScores.single().modifierPoints)
+    }
+
+    @Test
+    fun calculatorRejectsUnknownCtoAgeInsteadOfAwardingTheOverThreeMonthPoint() {
+        val unknownAgeCto = SyntaxCtoFeatures(
+            age = SyntaxCtoAge.UNKNOWN,
+            bluntStump = false,
+            bridgingCollaterals = false,
+            nonVisibleDistalSegments = 0,
+            sideBranchPattern = SyntaxCtoSideBranchPattern.NONE
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxScoreICalculator.calculate(
+                input(SyntaxCoronaryDominance.RIGHT, lesion("CTO-UNKNOWN-AGE", setOf("6"), 100, unknownAgeCto))
+            )
+        }
     }
 
     @Test
@@ -184,7 +200,7 @@ class SyntaxScoreICalculatorTest {
     @Test
     fun diffuseDiseaseIsNotScoredForTotalOcclusionVessel() {
         val cto = SyntaxCtoFeatures(
-            age = SyntaxCtoAge.UNKNOWN,
+            age = SyntaxCtoAge.THREE_MONTHS_OR_LESS,
             bluntStump = false,
             bridgingCollaterals = false,
             nonVisibleDistalSegments = 0,
@@ -207,7 +223,7 @@ class SyntaxScoreICalculatorTest {
     @Test
     fun ctoCannotIncludeDistalSegmentsInLesionSegmentSet() {
         val cto = SyntaxCtoFeatures(
-            age = SyntaxCtoAge.UNKNOWN,
+            age = SyntaxCtoAge.THREE_MONTHS_OR_LESS,
             bluntStump = false,
             bridgingCollaterals = false,
             nonVisibleDistalSegments = 0,
