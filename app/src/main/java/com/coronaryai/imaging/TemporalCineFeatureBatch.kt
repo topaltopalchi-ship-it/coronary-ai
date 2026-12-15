@@ -90,7 +90,7 @@ object TemporalCineFeatureBatcher {
         }
 
         val featureSizes = frames.map { it.features.size }.distinct()
-        if (featureSizes.size != 1 || featureSizes.singleOrNull() !in 1..MAX_FEATURE_SIZE) {
+        if (featureSizes.size != 1 || featureSizes.singleOrNull()?.let { it in 1..MAX_FEATURE_SIZE } != true) {
             issues += "Every frame must have the same supported non-empty feature size."
         }
         if (frames.any { frame -> frame.features.any { !it.isFinite() } }) {
