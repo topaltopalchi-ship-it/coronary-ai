@@ -51,7 +51,10 @@ data class CabgTargetCandidate(
         require(distalDiameterMm == null || (distalDiameterMm.isFinite() && distalDiameterMm > 0.0))
         require(landingZoneLengthMm == null || (landingZoneLengthMm.isFinite() && landingZoneLengthMm > 0.0))
         require(confidence.isFinite() && confidence in 0.0..1.0)
-        require(modelId.isNotBlank() && modelRevision.isNotBlank() && sourceStudyId.isNotBlank())
+        require(modelId.isNotBlank() && sourceStudyId.isNotBlank())
+        require(modelRevision.matches(Regex("(?:[a-fA-F0-9]{40}|sha256:[a-fA-F0-9]{64})"))) {
+            "CABG model revision must be an immutable commit SHA or SHA-256 artifact digest"
+        }
     }
 }
 
