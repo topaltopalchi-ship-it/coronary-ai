@@ -239,13 +239,16 @@ data class SyntaxLesionInput(
 
 data class SyntaxScoreIInput(
     val dominance: SyntaxCoronaryDominance,
+    /** Completeness flag: for AUTOMATIC_MODEL this means both coronary systems have sufficient model coverage, not human review. */
     val leftAndRightSystemsReviewed: Boolean,
+    /** Resolution flag: for AUTOMATIC_MODEL this means no unresolved candidate lesion grouping remains. */
     val lesionGroupingConfirmed: Boolean,
     val lesions: List<SyntaxLesionInput>,
     /** Global, non-lesion-specific small-vessel observations across coronary territories. */
     val diffuseSmallVesselSegments: List<SyntaxDiffuseSmallVesselSegment> = emptyList(),
     /** Optional measured separation audit for candidate serial-lesion pairs. */
     val lesionSeparationReviews: List<SyntaxLesionSeparationReview> = emptyList(),
+    /** Provenance for the completeness and modifier evidence above. */
     val assessmentSource: SyntaxAssessmentSource = SyntaxAssessmentSource.SPECIALIST_REVIEW
 ) {
     init {
