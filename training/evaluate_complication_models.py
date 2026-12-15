@@ -9,6 +9,7 @@ import argparse
 import csv
 import json
 import math
+import random
 from collections import defaultdict
 from pathlib import Path
 
@@ -187,6 +188,54 @@ def _calibration_bins(labels, scores, bins=10):
     return result
 
 
+def _percentile(values, fraction):
+    ordered = sorted(values)
+    if not ordered:
+        return None
+    position = (len(ordered) - 1) * fraction
+    lower = int(math.floor(position))
+    upper = int(math.ceil(position))
+    if lower == upper:
+        return ordered[lower]
+    weight = position - lower
+    return ordered[lower] * (1.0 - weight) + ordered[upper] * weight
+
+
+def _patient_bootstrap_intervals(patient_labels, patient_scores, threshold,
+                                 abstain_low, abstain_high, seed=20261215,
+                                 replicates=1000):
+    """Percentile intervals from patient-cluster resampling, never frame-level resampling."""
+    patient_keys = sorted(patient_labels)
+    if len(patient_keys) < 2:
+        return {"method": "patient_cluster_percentile", "seed": seed,
+                "replicates": replicates, "patientCount": len(patient_keys),
+                "status": "INSUFFICIENT_PATIENTS", "intervals": {}}
+    rng = random.Random(seed)
+    metric_names = ("sensitivity", "specificity", "accuracy", "auroc", "auprc", "brierScore")
+    samples = {name: [] for name in metric_names}
+    for _ in range(replicates):
+        chosen = [rng.choice(patient_keys) for _ in patient_keys]
+        labels, scores = [], []
+        for patient in chosen:
+            labels.extend(patient_labels[patient])
+            scores.extend(patient_scores[patient])
+        result = _metrics(labels, scores, threshold, abstain_low, abstain_high)
+        for name in metric_names:
+            value = result[name]
+            if value is not None and math.isfinite(value):
+                samples[name].append(value)
+    intervals = {}
+    for name, values in samples.items():
+        intervals[name] = {
+            "lower95": _percentile(values, 0.025),
+            "upper95": _percentile(values, 0.975),
+            "validReplicates": len(values),
+        }
+    return {"method": "patient_cluster_percentile", "seed": seed,
+            "replicates": replicates, "patientCount": len(patient_keys),
+            "status": "RESEARCH_ONLY", "intervals": intervals}
+
+
 def evaluate(index_path, predictions_path, output_path, thresholds, abstain_low, abstain_high):
     if not (0.0 <= abstain_low <= abstain_high <= 1.0):
         raise ValueError("abstention bounds must satisfy 0 <= low <= high <= 1")
@@ -198,15 +247,24 @@ def evaluate(index_path, predictions_path, output_path, thresholds, abstain_low,
     predictions, model_version = _read_predictions(predictions_path, cases)
     reports = {}
     for complication in sorted(COMPLICATIONS):
-        selected = [(cases[case_id]["label"], probability)
-                    for (case_id, kind), probability in predictions.items() if kind == complication]
-        if not selected:
+        patient_labels = defaultdict(list)
+        patient_scores = defaultdict(list)
+        for (case_id, kind), probability in predictions.items():
+            if kind != complication:
+                continue
+            patient = cases[case_id]["patient_group_id"]
+            patient_labels[patient].append(1 if cases[case_id]["label"] == "present" else 0)
+            patient_scores[patient].append(probability)
+        labels = [label for values in patient_labels.values() for label in values]
+        scores = [score for values in patient_scores.values() for score in values]
+        if not labels:
             reports[complication] = {"caseCount": 0, "status": "NO_TEST_CASES"}
             continue
-        labels = [1 if label == "present" else 0 for label, _ in selected]
-        scores = [score for _, score in selected]
         reports[complication] = _metrics(labels, scores, thresholds[complication],
                                          abstain_low, abstain_high)
+        reports[complication]["patientClusterBootstrap95CI"] = _patient_bootstrap_intervals(
+            patient_labels, patient_scores, thresholds[complication],
+            abstain_low, abstain_high)
         reports[complication]["status"] = "RESEARCH_ONLY"
     output = {
         "schema": "coronary-ai.complication-model-evaluation",
