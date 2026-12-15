@@ -371,7 +371,7 @@ def validate(manifest: Path):
 
 
 
-def validate_export_manifest(csv_path, sidecar_path):
+def validate_export_manifest(csv_path, sidecar_path, structural_report=None):
     """Verify a versioned Android export sidecar against the exact CSV bytes."""
     issues = []
     csv_path = Path(csv_path)
@@ -422,6 +422,17 @@ def validate_export_manifest(csv_path, sidecar_path):
         if type(value) is not int or value < 0:
             issues.append(f"export sidecar {field} must be a non-negative integer")
 
+    if structural_report is not None:
+        expected_counts = {
+            "caseCount": structural_report.get("caseCount"),
+            "assessmentCount": structural_report.get("assessmentCount"),
+            "eligibleConsensusCaseCount": structural_report.get("consensusEligibleCaseCount"),
+            "excludedCaseCount": structural_report.get("splitCaseCounts", {}).get("excluded"),
+        }
+        for field, expected in expected_counts.items():
+            if expected is not None and sidecar.get(field) != expected:
+                issues.append(f"export sidecar {field} does not match the structural CSV report")
+
     return {
         "passed": not issues,
         "schema": sidecar.get("manifestSchema"),
@@ -442,7 +453,7 @@ def main():
     args = parser.parse_args()
     result = validate(args.manifest)
     if args.export_manifest:
-        sidecar_result = validate_export_manifest(args.manifest, args.export_manifest)
+        sidecar_result = validate_export_manifest(args.manifest, args.export_manifest, result)
         result["exportManifestValidation"] = sidecar_result
         if not sidecar_result["passed"]:
             result["passed"] = False
