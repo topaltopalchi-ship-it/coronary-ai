@@ -1,0 +1,83 @@
+package com.coronaryai.media
+
+import android.content.ContentResolver
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.OpenableColumns
+import java.security.MessageDigest
+import java.util.Locale
+
+/**
+ * Local-only provenance for an imported still image.
+ * The source URI is deliberately not retained or logged in this metadata object.
+ */
+data class LocalImageMetadata(
+    val displayName: String,
+    val mimeType: String,
+    val sizeBytes: Long?,
+    val originalWidth: Int?,
+    val originalHeight: Int?,
+    val sha256: String,
+    val importedAtEpochMillis: Long
+)
+
+object LocalImageMetadataReader {
+    /**
+     * Reads metadata and computes SHA-256 with a bounded buffer.
+     * The image bytes are streamed and are never loaded into a byte array.
+     */
+    fun read(contentResolver: ContentResolver, uri: Uri): LocalImageMetadata {
+        var displayName = "angiography-image"
+        var sizeBytes: Long? = null
+        contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (nameIndex >= 0) displayName = cursor.getString(nameIndex) ?: displayName
+                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) sizeBytes = cursor.getLong(sizeIndex)
+            }
+        }
+
+        val mimeType = contentResolver.getType(uri)
+            ?.lowercase(Locale.ROOT)
+            .orEmpty()
+            .ifBlank { "application/octet-stream" }
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, bounds)
+        } ?: error("امکان بازکردن فایل تصویر وجود ندارد.")
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count > 0) digest.update(buffer, 0, count)
+            }
+        } ?: error("خواندن جریان تصویر برای محاسبه شناسه امن ناموفق بود.")
+
+        val sha256 = digest.digest().joinToString("") { byte ->
+            "%02x".format(Locale.ROOT, byte)
+        }
+
+        return LocalImageMetadata(
+            displayName = displayName,
+            mimeType = mimeType,
+            sizeBytes = sizeBytes,
+            originalWidth = bounds.outWidth.takeIf { it > 0 },
+            originalHeight = bounds.outHeight.takeIf { it > 0 },
+            sha256 = sha256,
+            importedAtEpochMillis = System.currentTimeMillis()
+        )
+    }
+
+    private const val BUFFER_SIZE = 64 * 1024
+}
