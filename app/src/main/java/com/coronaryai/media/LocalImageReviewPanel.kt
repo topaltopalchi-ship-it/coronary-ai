@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -34,6 +35,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import com.coronaryai.camera.CapturedFrame
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,6 +52,8 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
     var zoom by remember(uri) { mutableFloatStateOf(1f) }
     var panX by remember(uri) { mutableFloatStateOf(0f) }
     var panY by remember(uri) { mutableFloatStateOf(0f) }
+    var primaryAngleText by remember(uri) { mutableStateOf("") }
+    var secondaryAngleText by remember(uri) { mutableStateOf("") }
 
     LaunchedEffect(uri) {
         var decoded: Bitmap? = null
@@ -100,7 +105,9 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                     bitmap = frameBitmap,
                     quantitativeMeasurementAllowed = false,
                     originalSourceWidth = decodedSourceWidth,
-                    originalSourceHeight = decodedSourceHeight
+                    originalSourceHeight = decodedSourceHeight,
+                    sourcePrimaryAngleDegrees = parseCArmAngleDegrees(primaryAngleText),
+                    sourceSecondaryAngleDegrees = parseCArmAngleDegrees(secondaryAngleText)
                 )
             )
             bitmap = loadedBitmap
@@ -138,6 +145,23 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                 Text("SHA-256: ${details.sha256}", style = MaterialTheme.typography.bodySmall)
                 Text("زمان ورود محلی (epoch ms): ${details.importedAtEpochMillis}", style = MaterialTheme.typography.bodySmall)
             }
+            Text("زاویه‌های دستگاه فقط در صورت اطلاع دقیق وارد شوند؛ نرم‌افزار آن‌ها را از تصویر حدس نمی‌زند.", style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(
+                value = primaryAngleText,
+                onValueChange = { primaryAngleText = it },
+                label = { Text("زاویه اصلی C-arm (درجه)؛ اختیاری") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = secondaryAngleText,
+                onValueChange = { secondaryAngleText = it },
+                label = { Text("زاویه ثانویه C-arm (درجه)؛ اختیاری") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
             metadataStatus?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
@@ -197,3 +221,8 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
         }
     }
 }
+
+
+/** Parses explicitly entered C-arm angles; absent or invalid values remain unknown. */
+internal fun parseCArmAngleDegrees(value: String): Double? =
+    value.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it in -180.0..180.0 }
