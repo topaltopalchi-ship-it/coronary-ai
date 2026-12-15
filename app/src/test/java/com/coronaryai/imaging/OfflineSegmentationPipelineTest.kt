@@ -157,6 +157,12 @@ class OfflineSegmentationPipelineTest {
                     "synthetic", 3, 600, "LOCAL_TEST", 2, 2, 0,
                     preprocessingTransform = FrameCoordinateTransform(
                         2, 2, 16, 16, 16, 16, 0, 0
+                    ),
+                    sourceImageTransform = SourceImageCoordinateTransform(
+                        sourceImageWidth = 4,
+                        sourceImageHeight = 4,
+                        decodedFrameWidth = 2,
+                        decodedFrameHeight = 2
                     )
                 )
             )
@@ -167,6 +173,13 @@ class OfflineSegmentationPipelineTest {
             assertArrayEquals(intArrayOf(1, 0, 2, 1), mask.classIndexByPixel)
             assertNotNull(output.sourceFrameMask)
             assertArrayEquals(intArrayOf(1, 0, 2, 1), output.sourceFrameMask!!.classIndexByPixel)
+            assertNotNull(output.originalImageMask)
+            assertEquals(4, output.originalImageMask!!.width)
+            assertEquals(4, output.originalImageMask!!.height)
+            assertArrayEquals(
+                intArrayOf(1, 1, 0, 0, 1, 1, 0, 0, 2, 2, 1, 1, 2, 2, 1, 1),
+                output.originalImageMask!!.classIndexByPixel
+            )
             assertTrue(output.researchOnly)
             assertFalse(output.clinicalInterpretationAllowed)
             val skeletonized = pipeline.analyze(input, targetClassIndex = 1, minimumForegroundPixels = 1)
