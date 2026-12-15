@@ -31,7 +31,8 @@ data class SyntaxScoreIResult(
     val diffuseSmallVesselPoints: Int,
     val totalScore: Double,
     val researchOnly: Boolean = true,
-    val requiresSpecialistConfirmation: Boolean = true
+    val requiresSpecialistConfirmation: Boolean = true,
+    val assessmentSource: SyntaxAssessmentSource = SyntaxAssessmentSource.SPECIALIST_REVIEW
 ) {
     init {
         require(lesionScores.isNotEmpty() && lesionScores.size <= 12)
@@ -88,7 +89,9 @@ object SyntaxScoreICalculator {
             dominance = input.dominance,
             lesionScores = lesionScores,
             diffuseSmallVesselPoints = diffusePoints,
-            totalScore = lesionScores.sumOf { it.totalPoints } + diffusePoints
+            totalScore = lesionScores.sumOf { it.totalPoints } + diffusePoints,
+            requiresSpecialistConfirmation = input.assessmentSource == SyntaxAssessmentSource.SPECIALIST_REVIEW,
+            assessmentSource = input.assessmentSource
         )
     }
 }
