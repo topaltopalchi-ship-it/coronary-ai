@@ -1,0 +1,4 @@
+split,case_id,study_id,source_id,finding_type,case_label,view_identifier,frame_indices,cardiac_phases,adequate_visualization,annotator_1,annotator_2,adjudication_status,protocol_version
+train,case_token_001,study_token_001,source_token_001,DISSECTION,PRESENT,LAO_30,12,UNKNOWN,true,reader_token_A,reader_token_B,ADJUDICATED,1.0
+val,case_token_002,study_token_002,source_token_002,PERFORATION,INDETERMINATE,RAO_20,21;22,UNKNOWN,false,reader_token_A,reader_token_B,ADJUDICATED,1.0
+test,case_token_003,study_token_003,source_token_003,MYOCARDIAL_BRIDGE,NOT_ASSESSABLE,AP_0,,UNKNOWN,false,reader_token_A,reader_token_B,ADJUDICATED,1.0
