@@ -31,6 +31,13 @@ data class NormalizedEvidenceBox(
     val coordinateSpace: AnnotationCoordinateSpace = AnnotationCoordinateSpace.NORMALIZED_SOURCE_FRAME
 )
 
+data class ComplicationTemporalEvidence(
+    val cardiacPhaseByFrame: Map<Int, CardiacPhase> = emptyMap(),
+    val extravascularContrastEvidence: Boolean = false,
+    val systolicCompressionEvidence: Boolean = false,
+    val diastolicReleaseEvidence: Boolean = false
+)
+
 data class ComplicationExpertAssessment(
     /** Pseudonymous reviewer key; never a name, email, or employee identifier. */
     val reviewerKey: String,
@@ -38,6 +45,7 @@ data class ComplicationExpertAssessment(
     val label: ComplicationAnnotationLabel,
     val reviewedAtEpochMillis: Long,
     val evidenceBoxes: List<NormalizedEvidenceBox> = emptyList(),
+    val temporalEvidence: ComplicationTemporalEvidence = ComplicationTemporalEvidence(),
     /** Controlled code only; do not put patient notes or identifying text here. */
     val rationaleCode: String
 )
@@ -122,6 +130,27 @@ object ComplicationDatasetAnnotationValidator {
             if (assessment.label == ComplicationAnnotationLabel.ABSENT &&
                 assessment.evidenceBoxes.isNotEmpty()
             ) issues += "An absent label must not contain positive-finding evidence boxes."
+
+            val temporal = assessment.temporalEvidence
+            if (temporal.cardiacPhaseByFrame.keys.any { it !in validFrameSet }) {
+                issues += "Cardiac-phase labels must reference frames belonging to this case."
+            }
+            if (temporal.cardiacPhaseByFrame.values.any { it == CardiacPhase.UNKNOWN } &&
+                case.complicationType == CoronaryComplicationType.MYOCARDIAL_BRIDGE &&
+                assessment.label == ComplicationAnnotationLabel.PRESENT
+            ) issues += "Positive myocardial-bridge labels cannot use UNKNOWN cardiac phase."
+            if (assessment.label == ComplicationAnnotationLabel.PRESENT &&
+                case.complicationType == CoronaryComplicationType.PERFORATION &&
+                !temporal.extravascularContrastEvidence
+            ) issues += "Positive perforation labels require extravascular contrast evidence."
+            if (assessment.label == ComplicationAnnotationLabel.PRESENT &&
+                case.complicationType == CoronaryComplicationType.MYOCARDIAL_BRIDGE
+            ) {
+                val phases = temporal.cardiacPhaseByFrame.values.toSet()
+                if (CardiacPhase.SYSTOLE !in phases || CardiacPhase.DIASTOLE !in phases ||
+                    !temporal.systolicCompressionEvidence || !temporal.diastolicReleaseEvidence
+                ) issues += "Positive myocardial-bridge labels require systolic/diastolic phases and compression/release evidence."
+            }
         }
 
         if (issues.isNotEmpty()) {
