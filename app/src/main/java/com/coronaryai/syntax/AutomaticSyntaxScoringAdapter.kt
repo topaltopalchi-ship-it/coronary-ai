@@ -14,12 +14,9 @@ sealed class AutomaticSyntaxScoringResult {
 }
 
 /**
- * First scoring adapter for the automatic pipeline.
- *
- * It deliberately supports the uncomplicated lesion subset only. Advanced
- * SYNTAX modifiers are not fabricated or defaulted: if any is predicted
- * present, this adapter blocks until its complete structured model evidence
- * and validated mapping are implemented.
+ * Provenance-preserving adapter from machine-derived findings to the existing
+ * SYNTAX I research calculation domain. Advanced findings are mapped only
+ * when their structured evidence passes the readiness gate.
  */
 object AutomaticSyntaxScoringAdapter {
     fun calculate(
