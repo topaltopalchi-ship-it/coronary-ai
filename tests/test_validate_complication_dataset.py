@@ -184,7 +184,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertNotIn("secret-pseudonymous-key", json.dumps(result))
-        self.assertTrue(any("patient-level split leakage" in issue for issue in result["issues"]))
+        self.assertTrue(any("patient-level leakage" in issue for issue in result["issues"]))
 
     def test_requires_nonempty_train_validation_and_test_splits(self):
         self.rows = [row for row in self.rows if row["split"] != "test"]
