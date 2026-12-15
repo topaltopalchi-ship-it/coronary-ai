@@ -77,9 +77,14 @@ class ZeroGpuTeacherClient(
             val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
                 val error = runCatching { JSONObject(responseText) }.getOrNull()
+                val details = error?.optJSONObject("error")
                 return@withContext Result.Rejected(
-                    error?.optString("code")?.takeIf { it.isNotBlank() } ?: "HTTP_$status",
-                    error?.optString("message")?.takeIf { it.isNotBlank() } ?: "Remote service rejected the request."
+                    details?.optString("code")?.takeIf { it.isNotBlank() }
+                        ?: error?.optString("code")?.takeIf { it.isNotBlank() }
+                        ?: "HTTP_$status",
+                    details?.optString("message")?.takeIf { it.isNotBlank() }
+                        ?: error?.optString("message")?.takeIf { it.isNotBlank() }
+                        ?: "Remote service rejected the request."
                 )
             }
             val response = JSONObject(responseText)
