@@ -105,6 +105,31 @@ python training/review_masks.py --manifest /secure/coronary-synthetic-demo/coron
 
 Do not pass this synthetic demo manifest to the training command.
 
+## Expert-reviewed complication dataset (research only)
+
+The separate complication dataset validator accepts one CSV row per independent expert assessment. It is intentionally separate from the three-class vessel/lesion segmentation manifest: a segmentation mask is not a dissection, perforation, or myocardial-bridge label.
+
+Required columns are:
+`case_id,patient_group_id,split,source_id,source_sha256,source_mode,view_id,vessel_segment_id,complication_type,frame_indices,reviewer_id,reviewer_discipline,label,reviewed_at_epoch_ms,evidence_boxes_json,rationale_code,deidentified,governance_reference`.
+
+Allowed complication types are `dissection`, `perforation`, and `myocardial_bridge`; labels are `present`, `absent`, and `indeterminate`. Use `still_image` or `cine_sequence` for source mode. Perforation and myocardial-bridge records require Cine with at least two source frames. Every positive assessment must include at least one normalized source-frame evidence box in `evidence_boxes_json`, for example:
+
+```json
+[{"frame_index":10,"x_min":0.12,"y_min":0.25,"x_max":0.38,"y_max":0.61}]
+```
+
+Coordinates are normalized to [0,1] and must identify a frame listed in `frame_indices`. Reviewer identifiers and patient-group identifiers must be pseudonymous. Do not include names, medical-record numbers, dates of birth, free-text clinical notes, or identifying metadata. The manifest requires a governance approval/consent/waiver reference and a de-identification flag; these fields do not themselves prove that authorization is valid.
+
+Run the structural validator:
+
+```bash
+python training/validate_complication_dataset.py \\
+  --manifest /secure/data/complication_annotations.csv \\
+  --report /secure/data/complication-validation.json
+```
+
+The validator checks independent reviewer identities, evidence-box geometry, source provenance consistency, case and patient-level split leakage, minimum review consensus, and required splits. Disagreements are reported for adjudication and are not counted as consensus training targets. A passing report is structural only; it does not prove annotation correctness, model performance, or clinical validity. Do not commit patient data or real manifests to this repository.
+
 ## Train and export
 
 Python 3.10/3.11 is recommended. On a machine with a supported TensorFlow build:
