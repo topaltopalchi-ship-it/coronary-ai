@@ -41,3 +41,7 @@ The Space now exposes `POST /api/v1/predict` alongside the Gradio demo. It accep
 
 
 The Python contract suite includes synthetic Android REST tests for byte-hash mismatch rejection, fail-closed `MODEL_NOT_CONFIGURED` behavior, and successful response provenance with a stub adapter. These tests do not validate clinical performance or a real coronary model.
+
+
+## Access control
+The Android REST endpoint requires an `Authorization: Bearer ...` header. Configure `CORONARY_TEACHER_API_KEY` as a Hugging Face Space Secret; never commit it to GitHub or bake it into the APK. The Android research panel accepts the matching token at runtime in memory only. If the Space secret is absent or the token is invalid, the service rejects the request before reading the image body. The token must be distributed to authorized testers through a separate secure channel.
