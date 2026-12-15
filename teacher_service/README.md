@@ -32,3 +32,9 @@ The free ZeroGPU quota is limited and queue-based. It is suitable for prototypin
 The endpoint returns a structured JSON envelope. Errors use stable codes such as `MODEL_NOT_CONFIGURED`, `INVALID_IMAGE`, and `INFERENCE_FAILED`. Successful results must include exact source dimensions and SHA-256, immutable model ID/revision, normalized coordinates, and research-only limitations.
 
 Do not put Hugging Face access tokens or other secrets in this repository or Android APK. Use Space Secrets when required.
+
+
+## Android REST endpoint
+The Space now exposes `POST /api/v1/predict` alongside the Gradio demo. It accepts JSON fields `schema_version`, `task`, `source_sha256`, `width`, `height`, `image_mime`, and base64-encoded `image_base64`. The SHA-256 is calculated over the exact uploaded PNG bytes. Successful responses echo the hash and dimensions and include immutable model ID/revision plus normalized regions. Errors are fail-closed and use stable error codes.
+
+**Important:** Until `CORONARY_MODEL_ADAPTER` points to a reviewed, tested coronary-specific adapter with verified weights, the endpoint deliberately returns HTTP 503 / `MODEL_NOT_CONFIGURED`. This endpoint implementation does not itself supply or train an AI model. The Hugging Face Space must be deployed from this directory before Android can reach it.
