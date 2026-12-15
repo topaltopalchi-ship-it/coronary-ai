@@ -264,11 +264,20 @@ object AutomaticSyntaxReadinessGate {
             if (present("aorto_ostial")) {
                 checkAdvancedNumeric("AORTO_OSTIAL_DISTANCE", lesion.aortoOstialDistanceFromOriginMm, 0.0, 3.0)
             }
+            val bends90 = lesion.proximalBendsAtLeast90Degrees?.value
+            val bends45to89 = lesion.proximalBends45To89Degrees?.value
             if (present("severe_proximal_tortuosity")) {
                 checkAdvancedNumeric("TORTUOSITY_BENDS_GE_90", lesion.proximalBendsAtLeast90Degrees, 0.0, 20.0)
                 checkInteger("TORTUOSITY_BENDS_GE_90", lesion.proximalBendsAtLeast90Degrees)
                 checkAdvancedNumeric("TORTUOSITY_BENDS_45_TO_89", lesion.proximalBends45To89Degrees, 0.0, 20.0)
                 checkInteger("TORTUOSITY_BENDS_45_TO_89", lesion.proximalBends45To89Degrees)
+                if (bends90 != null && bends45to89 != null &&
+                    bends90 < 1.0 && bends45to89 < 3.0
+                ) reasons += "${prefix}_TORTUOSITY_THRESHOLD_NOT_MET"
+            } else if (bends90 != null && bends45to89 != null &&
+                (bends90 >= 1.0 || bends45to89 >= 3.0)
+            ) {
+                reasons += "${prefix}_TORTUOSITY_COUNTS_CONFLICT_WITH_ABSENT_MODIFIER"
             }
             if (present("double_ostium") && !present("aorto_ostial")) {
                 reasons += "${prefix}_DOUBLE_OSTIUM_REQUIRES_AORTO_OSTIAL"
