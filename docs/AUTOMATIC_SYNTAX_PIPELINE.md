@@ -21,7 +21,7 @@ This document records the first two engineering steps toward that behavior: a ma
 - It does not run a coronary image model.
 - The first contract does not yet carry all conditional SYNTAX feature details (for example CTO age/branch pattern, Medina pattern and branch diameters, ostial distance, and quantitative diffuse-disease observations). These must be added before the scoring adapter can be considered complete.
 - It does not run a coronary image model; inference values in tests are synthetic fixtures.
-- The adapter currently supports only lesions where CTO, bifurcation, trifurcation, aorto-ostial, severe tortuosity, heavy calcification, thrombus and double-ostium are all explicitly predicted ABSENT.
+- The adapter now maps structured evidence for CTO, bifurcation/Medina, trifurcation, aorto-ostial distance, proximal tortuosity counts, heavy calcification, thrombus and double-ostium into the existing rule calculator. These advanced paths have initial unit coverage but still require exhaustive reference-case validation.
 - It does not yet calculate the complete official SYNTAX I modifier set or support automatic advanced-feature parameter mapping.
 - The adapter's numeric score is an engineering/research result, not a validated clinical score.
 - A first adapter now calculates a score for the restricted simple-lesion subset, preserving `AUTOMATIC_MODEL` provenance in the result.
@@ -32,10 +32,9 @@ This document records the first two engineering steps toward that behavior: a ma
 ## Next engineering stages
 
 1. Implement and validate model-specific post-processing that fills this envelope from vessel/lesion model outputs.
-2. Add structured model evidence for CTO age/branch pattern, bifurcation Medina and branch diameters, trifurcation branches, ostial distance, tortuosity bend counts, and all other official modifiers.
-3. Extend the scoring adapter to those features with a locked reference-case suite.
-4. Connect the real inference models and report UI; no synthetic fixture should be mistaken for an image model result.
-5. Add the online ZeroGPU teacher and Android offline student adapters against the same versioned contract.
+2. Complete the official SYNTAX I feature schema and conditional rules, then validate every branch against a locked set of official reference cases.
+3. Connect and evaluate real image models for lesion, segment, stenosis, QCA, and modifier extraction; no synthetic fixture should be mistaken for image inference.
+4. Connect the report UI and ZeroGPU teacher/Android offline student against the same versioned contract.
 
 ## Safety and interpretation
 
