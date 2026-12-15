@@ -60,10 +60,10 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
             }
             metadata = metadataResult.getOrNull()
             metadataStatus = metadataResult.exceptionOrNull()?.let { "مشخصات/هش تصویر قابل ثبت نبود: ${it.localizedMessage ?: "خطای خواندن"}" }
-            val sourceImageId = metadataResult.getOrNull()?.sha256
-                ?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
-                ?.let { "local-image-sha256-$it" }
-                ?: "local-image-${uri.lastPathSegment ?: "selected"}"
+            val sourceImageId = stableLocalImageSourceId(
+                metadataResult.getOrNull()?.sha256,
+                uri.lastPathSegment ?: "selected"
+            )
 
             val loadedBitmap = withContext(Dispatchers.IO) {
                 require(Build.VERSION.SDK_INT >= 28) {
