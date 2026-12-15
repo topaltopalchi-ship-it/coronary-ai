@@ -59,7 +59,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
 
     def _write(self):
         with self.manifest.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=sorted(REQUIRED))
+            writer = csv.DictWriter(handle, fieldnames=sorted(REQUIRED | {"adjudication_json"}))
             writer.writeheader()
             writer.writerows(self.rows)
 
@@ -185,6 +185,65 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertNotIn("secret-pseudonymous-key", json.dumps(result))
         self.assertTrue(any("patient-level leakage" in issue for issue in result["issues"]))
+
+    def _adjudication(self, adjudicator="expert-c"):
+        return json.dumps({
+            "adjudicator_id": adjudicator,
+            "final_label": "present",
+            "reviewed_at_epoch_ms": 1700000100000,
+            "rationale_code": "ADJUDICATED_FINDING",
+            "evidence_boxes": [{
+                "frame_index": 10, "x_min": 0.15, "y_min": 0.25,
+                "x_max": 0.45, "y_max": 0.55
+            }],
+            "temporal_evidence": {
+                "phase_by_frame": {"10": "systole", "11": "diastole"},
+                "extravascular_contrast_evidence": True
+            }
+        })
+
+    def test_independent_third_reviewer_adjudication_is_exported_and_training_eligible(self):
+        self.rows[0]["label"] = "absent"
+        self.rows[0]["evidence_boxes_json"] = "[]"
+        for row in self.rows[:2]:
+            row["adjudication_json"] = self._adjudication()
+        self._write()
+        result = validate(self.manifest)
+        self.assertTrue(result["passed"], result["issues"])
+        self.assertEqual(3, result["consensusEligibleCaseCount"])
+        self.assertEqual(1, result["consensusOutcomeCounts"]["adjudicated_present"])
+        self.assertFalse(any("disagreement requires adjudication" in warning for warning in result["warnings"]))
+
+    def test_adjudicator_must_be_independent_and_case_must_disagree(self):
+        self.rows[0]["label"] = "absent"
+        self.rows[0]["evidence_boxes_json"] = "[]"
+        for row in self.rows[:2]:
+            row["adjudication_json"] = self._adjudication(adjudicator="expert-a")
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("adjudicator must be independent" in issue for issue in result["issues"]))
+
+        for row in self.rows[:2]:
+            row["label"] = "present"
+            row["evidence_boxes_json"] = json.dumps([{
+                "frame_index": 10, "x_min": 0.1, "y_min": 0.2, "x_max": 0.4, "y_max": 0.5
+            }])
+            row["adjudication_json"] = self._adjudication()
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("only valid when initial reviewers disagree" in issue for issue in result["issues"]))
+
+    def test_adjudication_must_be_identical_on_each_case_assessment_row(self):
+        self.rows[0]["label"] = "absent"
+        self.rows[0]["evidence_boxes_json"] = "[]"
+        self.rows[0]["adjudication_json"] = self._adjudication()
+        self.rows[1]["adjudication_json"] = self._adjudication(adjudicator="expert-d")
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("differs between reviewer rows" in issue for issue in result["issues"]))
 
     def test_requires_nonempty_train_validation_and_test_splits(self):
         self.rows = [row for row in self.rows if row["split"] != "test"]
