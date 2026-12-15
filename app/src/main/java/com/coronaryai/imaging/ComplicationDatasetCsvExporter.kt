@@ -2,6 +2,8 @@ package com.coronaryai.imaging
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 
 /**
  * Exports expert-reviewed, de-identified annotation metadata to the CSV
@@ -10,7 +12,7 @@ import org.json.JSONObject
  * No source image bytes, DICOM headers, free-text notes, or direct identifiers
  * are exported. Callers remain responsible for supplying pseudonymous keys.
  */
-object ComplicationDatasetCsvExporter {
+data class ComplicationDatasetExportBundle(\n    val csvContent: String,\n    val manifestJson: String\n)\n\nobject ComplicationDatasetCsvExporter {
     val header: List<String> = listOf(
         "case_id",
         "patient_group_id",
@@ -83,6 +85,89 @@ object ComplicationDatasetCsvExporter {
         return rows.joinToString(separator = "\r\n") { row ->
             row.joinToString(separator = ",") { csvField(it) }
         } + "\r\n"
+    }
+
+    /**
+     * Builds a versioned, privacy-conscious sidecar manifest for the CSV.
+     * The checksum covers the exact UTF-8 CSV bytes. No patient/reviewer keys
+     * or source image bytes are copied into the sidecar.
+     */
+    fun exportBundle(cases: List<ComplicationDatasetCase>): ComplicationDatasetExportBundle {
+        val csv = export(cases)
+        val csvBytes = csv.toByteArray(StandardCharsets.UTF_8)
+        val sha256 = MessageDigest.getInstance("SHA-256")
+            .digest(csvBytes)
+            .joinToString("") { byte -> "%02x".format(byte) }
+
+        val complications = CoronaryComplicationType.values().sortedBy { it.name }
+        val splits = listOf(
+            ComplicationDatasetSplit.TRAIN,
+            ComplicationDatasetSplit.VALIDATION,
+            ComplicationDatasetSplit.TEST,
+            ComplicationDatasetSplit.EXCLUDED
+        )
+        val caseCounts = JSONObject()
+        val eligibleLabelCounts = JSONObject()
+        complications.forEach { complication ->
+            val bySplit = JSONObject()
+            val eligibleBySplit = JSONObject()
+            splits.forEach { split ->
+                val matching = cases.filter { it.complicationType == complication && it.split == split }
+                bySplit.put(splitValue(split), matching.size)
+                val eligibleLabels = JSONObject()
+                eligibleLabels.put("present", 0)
+                eligibleLabels.put("absent", 0)
+                if (split != ComplicationDatasetSplit.EXCLUDED) {
+                    matching.forEach { case ->
+                        when (ComplicationDatasetAnnotationValidator.validate(case).consensus) {
+                            ComplicationAnnotationConsensus.CONSENSUS_CONFIRMED_PRESENT,
+                            ComplicationAnnotationConsensus.ADJUDICATED_PRESENT ->
+                                eligibleLabels.put("present", eligibleLabels.getInt("present") + 1)
+                            ComplicationAnnotationConsensus.CONSENSUS_CONFIRMED_ABSENT,
+                            ComplicationAnnotationConsensus.ADJUDICATED_ABSENT ->
+                                eligibleLabels.put("absent", eligibleLabels.getInt("absent") + 1)
+                            else -> Unit
+                        }
+                    }
+                }
+                eligibleBySplit.put(splitValue(split), eligibleLabels)
+            }
+            caseCounts.put(complication.name.lowercase(), bySplit)
+            eligibleLabelCounts.put(complication.name.lowercase(), eligibleBySplit)
+        }
+
+        val eligibleCaseCount = cases.count { case ->
+            case.split != ComplicationDatasetSplit.EXCLUDED &&
+                when (ComplicationDatasetAnnotationValidator.validate(case).consensus) {
+                    ComplicationAnnotationConsensus.CONSENSUS_CONFIRMED_PRESENT,
+                    ComplicationAnnotationConsensus.CONSENSUS_CONFIRMED_ABSENT,
+                    ComplicationAnnotationConsensus.ADJUDICATED_PRESENT,
+                    ComplicationAnnotationConsensus.ADJUDICATED_ABSENT -> true
+                    else -> false
+                }
+        }
+        val manifest = JSONObject()
+            .put("manifestSchema", "coronary-ai.complication-dataset-export")
+            .put("manifestVersion", 1)
+            .put("annotationSchemaVersion", 1)
+            .put("csvFileName", "complication-annotations.csv")
+            .put("csvSha256", sha256)
+            .put("csvByteLength", csvBytes.size)
+            .put("caseCount", cases.size)
+            .put("assessmentCount", cases.sumOf { it.assessments.size })
+            .put("eligibleConsensusCaseCount", eligibleCaseCount)
+            .put("excludedCaseCount", cases.count { it.split == ComplicationDatasetSplit.EXCLUDED })
+            .put("caseCountsByComplicationAndSplit", caseCounts)
+            .put("eligibleLabelCountsByComplicationAndSplit", eligibleLabelCounts)
+            .put("metadataOnly", true)
+            .put("sourceImageBytesIncluded", false)
+            .put("deidentificationIndependentlyVerified", false)
+            .put("clinicalValidityEstablished", false)
+
+        return ComplicationDatasetExportBundle(
+            csvContent = csv,
+            manifestJson = manifest.toString()
+        )
     }
 
     private fun splitValue(value: ComplicationDatasetSplit): String = when (value) {
