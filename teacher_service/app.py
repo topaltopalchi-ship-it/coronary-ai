@@ -175,6 +175,8 @@ async def android_predict(request: Request):
             return JSONResponse(_error("AUTH_NOT_CONFIGURED", request_id, "Remote access is not configured on the server."), status_code=503)
         if not supplied_key or not secrets.compare_digest(supplied_key, expected_key):
             return JSONResponse(_error("UNAUTHORIZED", request_id, "A valid remote access token is required."), status_code=401)
+        if "application/json" not in request.headers.get("content-type", "").lower():
+            return JSONResponse(_error("INVALID_CONTENT_TYPE", request_id, "Content-Type must be application/json."), status_code=415)
         raw_body = await request.body()
         if len(raw_body) > MAX_REQUEST_BYTES:
             return JSONResponse(_error("REQUEST_TOO_LARGE", request_id, "Request exceeds the upload limit."), status_code=413)
