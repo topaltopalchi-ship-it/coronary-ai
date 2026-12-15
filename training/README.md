@@ -110,7 +110,7 @@ Do not pass this synthetic demo manifest to the training command.
 The separate complication dataset validator accepts one CSV row per independent expert assessment. It is intentionally separate from the three-class vessel/lesion segmentation manifest: a segmentation mask is not a dissection, perforation, or myocardial-bridge label.
 
 Required columns are:
-`case_id,patient_group_id,split,source_id,source_sha256,source_mode,view_id,vessel_segment_id,complication_type,frame_indices,reviewer_id,reviewer_discipline,label,reviewed_at_epoch_ms,evidence_boxes_json,rationale_code,deidentified,governance_reference`.
+`case_id,patient_group_id,split,source_id,source_sha256,source_mode,view_id,vessel_segment_id,complication_type,frame_indices,reviewer_id,reviewer_discipline,label,reviewed_at_epoch_ms,evidence_boxes_json,temporal_evidence_json,rationale_code,deidentified,governance_reference`.
 
 Allowed complication types are `dissection`, `perforation`, and `myocardial_bridge`; labels are `present`, `absent`, and `indeterminate`. Use `still_image` or `cine_sequence` for source mode. Perforation and myocardial-bridge records require Cine with at least two source frames. Every positive assessment must include at least one normalized source-frame evidence box in `evidence_boxes_json`, for example:
 
@@ -118,7 +118,7 @@ Allowed complication types are `dissection`, `perforation`, and `myocardial_brid
 [{"frame_index":10,"x_min":0.12,"y_min":0.25,"x_max":0.38,"y_max":0.61}]
 ```
 
-Coordinates are normalized to [0,1] and must identify a frame listed in `frame_indices`. Reviewer identifiers and patient-group identifiers must be pseudonymous. Do not include names, medical-record numbers, dates of birth, free-text clinical notes, or identifying metadata. The manifest requires a governance approval/consent/waiver reference and a de-identification flag; these fields do not themselves prove that authorization is valid.
+Coordinates are normalized to [0,1] and must identify a frame listed in `frame_indices`. The `temporal_evidence_json` column stores controlled frame-phase and event evidence. Positive perforation labels require `extravascular_contrast_evidence: true`; positive myocardial-bridge labels require both systolic and diastolic frame labels plus `systolic_compression_evidence: true` and `diastolic_release_evidence: true`. Reviewer identifiers and patient-group identifiers must be pseudonymous. Do not include names, medical-record numbers, dates of birth, free-text clinical notes, or identifying metadata. The manifest requires a governance approval/consent/waiver reference and a de-identification flag; these fields do not themselves prove that authorization is valid.
 
 Run the structural validator:
 
