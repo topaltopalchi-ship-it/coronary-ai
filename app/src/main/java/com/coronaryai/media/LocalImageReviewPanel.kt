@@ -49,6 +49,7 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
     var status by remember(uri) { mutableStateOf("تصویر محلی به‌صورت خودکار در حال آماده‌سازی است...") }
     var metadata by remember(uri) { mutableStateOf<LocalImageMetadata?>(null) }
     var metadataStatus by remember(uri) { mutableStateOf<String?>(null) }
+    var preparedFrame by remember(uri) { mutableStateOf<CapturedFrame?>(null) }
     var zoom by remember(uri) { mutableFloatStateOf(1f) }
     var panX by remember(uri) { mutableFloatStateOf(0f) }
     var panY by remember(uri) { mutableFloatStateOf(0f) }
@@ -95,20 +96,16 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
             decoded = loadedBitmap
             val frameBitmap = loadedBitmap.copy(Bitmap.Config.ARGB_8888, false)
                 ?: error("کپی امن تصویر برای تحلیل ناموفق بود.")
-            onFrameSelected(
-                CapturedFrame(
-                    id = sourceImageId,
-                    width = loadedBitmap.width,
-                    height = loadedBitmap.height,
-                    rotationDegrees = 0,
-                    timestampNanos = null,
-                    bitmap = frameBitmap,
-                    quantitativeMeasurementAllowed = false,
-                    originalSourceWidth = decodedSourceWidth,
-                    originalSourceHeight = decodedSourceHeight,
-                    sourcePrimaryAngleDegrees = parseCArmAngleDegrees(primaryAngleText),
-                    sourceSecondaryAngleDegrees = parseCArmAngleDegrees(secondaryAngleText)
-                )
+            preparedFrame = CapturedFrame(
+                id = sourceImageId,
+                width = loadedBitmap.width,
+                height = loadedBitmap.height,
+                rotationDegrees = 0,
+                timestampNanos = null,
+                bitmap = frameBitmap,
+                quantitativeMeasurementAllowed = false,
+                originalSourceWidth = decodedSourceWidth,
+                originalSourceHeight = decodedSourceHeight
             )
             bitmap = loadedBitmap
             status = "تصویر به‌صورت خودکار بارگذاری و برای تحلیل فنی ارسال شد؛ اندازه‌گیری کمی از این ورودی فعال نیست."
@@ -126,6 +123,31 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
         onDispose {
             ownedBitmap?.let { if (!it.isRecycled) it.recycle() }
         }
+    }
+
+    // The review panel owns this prepared bitmap. Each callback receives a fresh copy
+    // because the parent owns and recycles every delivered frame.
+    DisposableEffect(preparedFrame) {
+        val ownedFrameBitmap = preparedFrame?.bitmap
+        onDispose {
+            ownedFrameBitmap?.let { if (!it.isRecycled) it.recycle() }
+        }
+    }
+
+    LaunchedEffect(preparedFrame, primaryAngleText, secondaryAngleText) {
+        val frame = preparedFrame ?: return@LaunchedEffect
+        val callbackBitmap = frame.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            ?: run {
+                status = "کپی امن تصویر برای ثبت زاویه‌ها ناموفق بود."
+                return@LaunchedEffect
+            }
+        onFrameSelected(
+            frame.copy(
+                bitmap = callbackBitmap,
+                sourcePrimaryAngleDegrees = parseCArmAngleDegrees(primaryAngleText),
+                sourceSecondaryAngleDegrees = parseCArmAngleDegrees(secondaryAngleText)
+            )
+        )
     }
 
     ElevatedCard {
