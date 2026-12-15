@@ -169,6 +169,23 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         self.assertTrue(any("disagreement requires adjudication" in warning for warning in result["warnings"]))
         self.assertEqual(2, result["consensusEligibleCaseCount"])  # the two unchanged cases remain eligible
 
+    def test_reports_class_balance_without_echoing_patient_keys(self):
+        result = validate(self.manifest)
+        self.assertEqual(1, result["complicationCaseCountsBySplit"]["perforation"]["train"])
+        self.assertEqual(1, result["complicationCaseCountsBySplit"]["perforation"]["val"])
+        self.assertEqual(1, result["complicationCaseCountsBySplit"]["perforation"]["test"])
+        self.assertEqual(6, result["assessmentLabelCounts"]["present"])
+        self.assertEqual(3, result["sourceModeCaseCounts"]["cine_sequence"])
+
+    def test_patient_leakage_report_does_not_expose_pseudonymous_key(self):
+        self.rows.extend(self._case_rows("case-extra", "secret-pseudonymous-key", "train"))
+        self.rows.extend(self._case_rows("case-leak", "secret-pseudonymous-key", "test"))
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertNotIn("secret-pseudonymous-key", json.dumps(result))
+        self.assertTrue(any("patient-level split leakage" in issue for issue in result["issues"]))
+
     def test_requires_nonempty_train_validation_and_test_splits(self):
         self.rows = [row for row in self.rows if row["split"] != "test"]
         self._write()
