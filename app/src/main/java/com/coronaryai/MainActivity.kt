@@ -178,8 +178,7 @@ private fun CoronaryAiApp() {
                 val analyzedFrame = result.analyzedFrames.firstOrNull()?.analysis
                 val inference = analyzedFrame?.inference
                 if (generation == analysisGeneration) {
-                    latestSegmentationMask = analyzedFrame?.originalImageMask
-                        ?: analyzedFrame?.sourceFrameMask
+                    latestSegmentationMask = analyzedFrame?.sourceFrameMask
                 }
                 if (generation == analysisGeneration) researchReportDraft = ResearchReportDraftFactory.create(
                     caseCode = frame.id,
