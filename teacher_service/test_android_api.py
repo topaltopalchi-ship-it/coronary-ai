@@ -68,7 +68,7 @@ def test_android_endpoint_returns_matching_source_provenance(monkeypatch):
     monkeypatch.setattr(app, "_run_model", lambda _rgb: regions)
     payload = _request_payload()
 
-    response = TestClient(app.app).post("/api/v1/predict", json=payload)
+    response = TestClient(app.app).post("/api/v1/predict", json=payload, headers={"Authorization": "Bearer test-secret"})
     result = response.json()
     assert response.status_code == 200
     assert result["status"] == "PROPOSAL"
