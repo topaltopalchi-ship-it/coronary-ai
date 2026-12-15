@@ -1,6 +1,7 @@
 import csv
 import tempfile
 import unittest
+from PIL import Image
 from pathlib import Path
 
 from training.validate_complication_training_manifest import validate_manifest
@@ -19,7 +20,7 @@ class ComplicationTrainingManifestTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.manifest = self.root / "manifest.csv"
-        (self.root / "frame.png").write_bytes(b"synthetic-image-placeholder")
+        Image.new("RGB", (16, 16), (32, 64, 96)).save(self.root / "frame.png")
 
     def tearDown(self):
         self.temp.cleanup()
