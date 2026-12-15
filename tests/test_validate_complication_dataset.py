@@ -76,6 +76,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("patient-level leakage" in issue for issue in result["issues"]))
+        self.assertEqual(0, result["consensusEligibleCaseCount"])
 
     def test_blocks_different_splits_for_same_case(self):
         self.rows[1]["split"] = "val"
@@ -83,6 +84,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("multiple dataset splits" in issue for issue in result["issues"]))
+        self.assertEqual(2, result["consensusEligibleCaseCount"])
 
     def test_requires_positive_evidence_box(self):
         self.rows[0]["evidence_boxes_json"] = "[]"
@@ -159,6 +161,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("duplicate reviewer" in issue for issue in result["issues"]))
+        self.assertEqual(2, result["consensusEligibleCaseCount"])
 
         self.rows[0]["reviewer_id"] = "expert-a"
         self.rows[0]["label"] = "absent"
