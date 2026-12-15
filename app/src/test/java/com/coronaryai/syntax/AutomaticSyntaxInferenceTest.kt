@@ -18,6 +18,7 @@ class AutomaticSyntaxInferenceTest {
         leftCoronarySystemCovered = AutomaticPrediction(true, 0.98),
         rightCoronarySystemCovered = AutomaticPrediction(true, 0.98),
         lesionGroupingResolved = AutomaticPrediction(true, 0.97),
+        diffuseSmallVesselAssessmentComplete = AutomaticPrediction(true, 0.97),
         lesions = listOf(
             AutomaticSyntaxLesion(
                 lesionId = "AUTO-1",
@@ -29,7 +30,8 @@ class AutomaticSyntaxInferenceTest {
                     AutomaticFeatureEvidence(modifierState, modifierConfidence)
                 }
             )
-        )
+        ),
+        diffuseSmallVesselSegments = emptyList()
     )
 
     @Test
