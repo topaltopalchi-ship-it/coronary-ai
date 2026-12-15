@@ -112,7 +112,7 @@ class ComplicationDatasetPackagerTests(unittest.TestCase):
             self.assertNotIn("patient-train", archive.read("bundle-index.json").decode("utf-8"))
 
     def test_refuses_csv_modified_after_export(self):
-        self.csv_path.write_bytes(self.csv_path.read_bytes() + b"tampered")
+        self.csv_path.write_bytes(self.csv_path.read_bytes().replace(b"case-train", b"case-xrain", 1))
         with self.assertRaisesRegex(ValueError, "CSV SHA-256 does not match"):
             create_bundle(self.csv_path, self.sidecar_path, self.output_path)
         self.assertFalse(self.output_path.exists())
