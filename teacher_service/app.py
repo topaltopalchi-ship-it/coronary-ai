@@ -9,6 +9,7 @@ import binascii
 import hashlib
 import io
 import os
+import secrets
 import uuid
 from typing import Any
 
@@ -167,6 +168,13 @@ api = FastAPI()
 async def android_predict(request: Request):
     request_id = str(uuid.uuid4())
     try:
+        expected_key = os.environ.get("CORONARY_TEACHER_API_KEY", "")
+        authorization = request.headers.get("authorization", "")
+        supplied_key = authorization.removeprefix("Bearer ").strip() if authorization.startswith("Bearer ") else ""
+        if not expected_key:
+            return JSONResponse(_error("AUTH_NOT_CONFIGURED", request_id, "Remote access is not configured on the server."), status_code=503)
+        if not supplied_key or not secrets.compare_digest(supplied_key, expected_key):
+            return JSONResponse(_error("UNAUTHORIZED", request_id, "A valid remote access token is required."), status_code=401)
         raw_body = await request.body()
         if len(raw_body) > MAX_REQUEST_BYTES:
             return JSONResponse(_error("REQUEST_TOO_LARGE", request_id, "Request exceeds the upload limit."), status_code=413)
