@@ -61,6 +61,36 @@ data class SpatialSegmentationMask(
         )
     }
 
+    /**
+     * Projects the model mask through both preprocessing and source-image resize geometry.
+     * Returns null when either transform is missing, inconsistent, or exceeds safety limits.
+     */
+    fun projectToOriginalImage(): SpatialSegmentationMask? {
+        val frameMask = projectToSourceFrame() ?: return null
+        val transform = frameMask.provenance.sourceImageTransform ?: return null
+        if (transform.decodedFrameWidth != frameMask.width ||
+            transform.decodedFrameHeight != frameMask.height ||
+            !transform.preservesAspectRatio
+        ) return null
+        val pixelCount = transform.sourceImageWidth.toLong() * transform.sourceImageHeight.toLong()
+        if (pixelCount > MAX_SOURCE_FRAME_PIXELS) return null
+        val projected = IntArray(pixelCount.toInt())
+        for (sourceY in 0 until transform.sourceImageHeight) {
+            for (sourceX in 0 until transform.sourceImageWidth) {
+                val framePixel = transform.sourceToFramePixel(sourceX, sourceY) ?: return null
+                projected[sourceY * transform.sourceImageWidth + sourceX] =
+                    frameMask.classAt(framePixel.first, framePixel.second)
+            }
+        }
+        return SpatialSegmentationMask(
+            width = transform.sourceImageWidth,
+            height = transform.sourceImageHeight,
+            classCount = frameMask.classCount,
+            classIndexByPixel = projected,
+            provenance = frameMask.provenance.copy(sourceImageTransform = null)
+        )
+    }
+
     companion object {
         const val MAX_SOURCE_FRAME_PIXELS = 4_194_304L
     }
