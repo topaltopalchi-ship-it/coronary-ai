@@ -88,7 +88,7 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                     width = loadedBitmap.width,
                     height = loadedBitmap.height,
                     rotationDegrees = 0,
-                    timestampNanos = 0L,
+                    timestampNanos = null,
                     bitmap = frameBitmap,
                     quantitativeMeasurementAllowed = false
                 )
