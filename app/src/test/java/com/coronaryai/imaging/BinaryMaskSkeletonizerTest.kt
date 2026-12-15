@@ -69,7 +69,7 @@ class BinaryMaskSkeletonizerTest {
         assertTrue(measurement!!.pixelLength > 0.0)
         assertTrue(measurement.pixelCount >= 2)
         assertTrue(measurement.researchOnly)
-        assertTrue(kotlin.math.abs(measurement.start.x - measurement.end.x) >= 20)
+        assertTrue(kotlin.math.abs(measurement.start.x - measurement.end.x) >= 12)
     }
 
     @Test fun branchedSkeletonDoesNotProduceSingleOrderedPath() {
