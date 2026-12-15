@@ -187,6 +187,34 @@ class FrameCoordinateTransformTest {
     }
 
     @Test
+    fun refusesOriginalImageProjectionAboveMemorySafetyPixelLimit() {
+        val frameWidth = 1001
+        val frameHeight = 1000
+        val mask = SpatialSegmentationMask(
+            width = frameWidth,
+            height = frameHeight,
+            classCount = 2,
+            classIndexByPixel = IntArray(frameWidth * frameHeight),
+            provenance = FrameProvenance(
+                sourceId = "large-source-image",
+                frameIndex = 0,
+                timestampMillis = null,
+                sourceKind = "LOCAL_TEST",
+                originalWidth = frameWidth,
+                originalHeight = frameHeight,
+                rotationDegrees = 0,
+                sourceImageTransform = SourceImageCoordinateTransform(
+                    sourceImageWidth = 2001,
+                    sourceImageHeight = 2000,
+                    decodedFrameWidth = frameWidth,
+                    decodedFrameHeight = frameHeight
+                )
+            )
+        )
+        assertNull(mask.projectToOriginalImage())
+    }
+
+    @Test
     fun rejectsTransformThatDisagreesWithSourceProvenance() {
         val transform = FrameCoordinateTransform(
             sourceWidth = 5,
