@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import com.coronaryai.camera.CameraCapturePanel
 import com.coronaryai.camera.CapturedFrame
@@ -77,6 +78,7 @@ private fun CoronaryAiApp() {
         var remoteOptIn by remember { mutableStateOf(false) }
         var remoteResearchAuthorized by remember { mutableStateOf(false) }
         var remoteDeidReviewed by remember { mutableStateOf(false) }
+        var remoteAccessToken by remember { mutableStateOf("") }
         var isRemoteSubmitting by remember { mutableStateOf(false) }
         var remoteTeacherStatus by remember { mutableStateOf("ارسال آنلاین خاموش است؛ هیچ تصویری ارسال نمی‌شود.") }
         var isFrameAnalyzing by remember { mutableStateOf(false) }
@@ -773,9 +775,17 @@ private fun CoronaryAiApp() {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("تحلیل پژوهشی آنلاین (ZeroGPU)", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "با فعال‌کردن گزینه‌ها و فشردن دکمه، فقط همین فریم PNG به سرور پژوهشی ارسال می‌شود. اطلاعات DICOM، نام فایل و یادداشت بیمار ارسال نمی‌شود. تا زمان راه‌اندازی سرور و مدل معتبر، نتیجه تشخیصی در دسترس نیست.",
+                                "با فعال‌کردن گزینه‌ها و فشردن دکمه، فقط همین فریم PNG به سرور پژوهشی ارسال می‌شود. اطلاعات DICOM، نام فایل و یادداشت بیمار ارسال نمی‌شود. تا زمان راه‌اندازی سرور و مدل معتبر، نتیجه تشخیصی در دسترس نیست. کلید دسترسی را فقط پس از تنظیم Secret در Space وارد کنید؛ در APK ذخیره نمی‌شود.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error
+                            )
+                            OutlinedTextField(
+                                value = remoteAccessToken,
+                                onValueChange = { remoteAccessToken = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("کلید دسترسی سرویس پژوهشی") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation()
                             )
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Checkbox(checked = remoteOptIn, onCheckedChange = { remoteOptIn = it })
@@ -790,7 +800,7 @@ private fun CoronaryAiApp() {
                                 Text("تأیید می‌کنم هیچ نام، شماره پرونده، تاریخ تولد یا شناسه‌ای داخل خود تصویر دیده نمی‌شود")
                             }
                             Button(
-                                enabled = remoteOptIn && remoteResearchAuthorized && remoteDeidReviewed && !isRemoteSubmitting,
+                                enabled = remoteOptIn && remoteResearchAuthorized && remoteDeidReviewed && remoteAccessToken.isNotBlank() && !isRemoteSubmitting,
                                 onClick = {
                                     val safeCopy = frame.bitmap.copy(Bitmap.Config.ARGB_8888, false)
                                     if (safeCopy == null) {
@@ -800,7 +810,7 @@ private fun CoronaryAiApp() {
                                         remoteTeacherStatus = "در حال تلاش برای اتصال امن؛ این سرویس فعلاً ممکن است پیکربندی نشده باشد."
                                         scope.launch {
                                             try {
-                                                val result = ZeroGpuTeacherClient().submitFrame(
+                                                val result = ZeroGpuTeacherClient(accessToken = remoteAccessToken).submitFrame(
                                                     safeCopy,
                                                     ZeroGpuTeacherClient.Consent(
                                                         userOptIn = remoteOptIn,
