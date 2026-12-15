@@ -2,3 +2,5 @@ gradio>=5.0,<6
 spaces
 Pillow>=10.0
 numpy>=1.26
+fastapi>=0.115,<1.0
+uvicorn>=0.30,<1.0
