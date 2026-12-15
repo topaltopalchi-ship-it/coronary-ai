@@ -27,3 +27,7 @@ The existing Gradio `/predict` scaffold is not this REST endpoint. Until the mat
 - The UI displays remote failures as failures and does not synthesize a fallback result.
 - A returned proposal is shown only with model ID/revision and an explicit research-only warning; it is not interpreted as a diagnosis.
 - This UI does not make the server or model available. The remote REST endpoint and validated coronary model must still be deployed/configured before a successful proposal can be returned.
+
+
+## Access control
+The Android REST endpoint requires an `Authorization: Bearer ...` header. Configure `CORONARY_TEACHER_API_KEY` as a Hugging Face Space Secret; never commit it to GitHub or bake it into the APK. The Android research panel accepts the matching token at runtime in memory only. If the Space secret is absent or the token is invalid, the service rejects the request before reading the image body. The token must be distributed to authorized testers through a separate secure channel.
