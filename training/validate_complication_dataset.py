@@ -52,7 +52,7 @@ def _parse_temporal_evidence(value, valid_frames, complication, label):
             frame = int(frame_key)
         except (TypeError, ValueError) as exc:
             raise ValueError("phase_by_frame keys must be source frame indices") from exc
-        if frame not in valid_frames or phase not in allowed_phases:
+        if frame not in valid_frames or not isinstance(phase, str) or phase not in allowed_phases:
             raise ValueError("cardiac phase must reference a selected frame and use a controlled phase value")
     boolean_fields = ("extravascular_contrast_evidence", "systolic_compression_evidence", "diastolic_release_evidence")
     if any(field in evidence and not isinstance(evidence[field], bool) for field in boolean_fields):
@@ -84,7 +84,7 @@ def _parse_boxes(value, valid_frames, label):
             raise ValueError("each evidence box must contain frame_index and normalized x/y bounds")
         frame = box["frame_index"]
         coords = [box["x_min"], box["y_min"], box["x_max"], box["y_max"]]
-        if not isinstance(frame, int) or frame not in valid_frames:
+        if not isinstance(frame, int) or isinstance(frame, bool) or frame not in valid_frames:
             raise ValueError("evidence box references a frame outside this case")
         if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in coords):
             raise ValueError("evidence box coordinates must be numeric")
@@ -108,14 +108,12 @@ def _parse_adjudication(value, valid_frames, complication):
     label = item["final_label"]
     if not isinstance(adjudicator, str) or not adjudicator.strip():
         raise ValueError("adjudication requires a non-empty pseudonymous adjudicator_id")
-    if label not in LABELS:
+    if not isinstance(label, str) or label not in LABELS:
         raise ValueError("adjudication final_label must be present, absent, or indeterminate")
-    try:
-        reviewed_at = int(item["reviewed_at_epoch_ms"])
-    except (TypeError, ValueError) as exc:
-        raise ValueError("adjudication reviewed_at_epoch_ms must be a positive integer") from exc
-    if reviewed_at <= 0:
-        raise ValueError("adjudication reviewed_at_epoch_ms must be positive")
+    reviewed_at_value = item["reviewed_at_epoch_ms"]
+    if not isinstance(reviewed_at_value, int) or isinstance(reviewed_at_value, bool) or reviewed_at_value <= 0:
+        raise ValueError("adjudication reviewed_at_epoch_ms must be a positive integer")
+    reviewed_at = reviewed_at_value
     rationale = item["rationale_code"]
     if not isinstance(rationale, str) or not CONTROLLED_CODE.fullmatch(rationale):
         raise ValueError("adjudication rationale_code must be a controlled uppercase code")
