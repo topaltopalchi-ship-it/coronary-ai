@@ -226,4 +226,20 @@ class AutomaticSyntaxScoringAdapterTest {
         )
     }
 
+    @Test
+    fun rejectsTortuosityModifierWhenOfficialBendThresholdIsNotMet() {
+        val base = inference(mapOf("severe_proximal_tortuosity" to AutomaticFeatureEvidence(
+            AutomaticFeatureEvidence.State.PRESENT, 0.99
+        )))
+        val lesion = base.lesions.single().copy(
+            proximalBendsAtLeast90Degrees = AutomaticNumericPrediction(0.0, 0.99),
+            proximalBends45To89Degrees = AutomaticNumericPrediction(2.0, 0.99)
+        )
+        val result = AutomaticSyntaxScoringAdapter.calculate(base.copy(lesions = listOf(lesion)))
+        assertTrue(result is AutomaticSyntaxScoringResult.Blocked)
+        assertTrue((result as AutomaticSyntaxScoringResult.Blocked).reasons.contains(
+            "LESION_1_TORTUOSITY_THRESHOLD_NOT_MET"
+        ))
+    }
+
 }
