@@ -53,7 +53,7 @@ object AutomaticSyntaxScoringAdapter {
             val state = { name: String ->
                 lesion.modifiers.getValue(name).state
             }
-            val cto = lesion.cto?.let { feature ->
+            val cto = lesion.cto?.takeIf { state("chronic_total_occlusion") == AutomaticFeatureEvidence.State.PRESENT }?.let { feature ->
                 SyntaxCtoFeatures(
                     age = feature.age.value!!,
                     bluntStump = feature.bluntStump.value!!,
@@ -68,7 +68,7 @@ object AutomaticSyntaxScoringAdapter {
                     listOf("${lesion.lesionId}_CTO_AND_100_PERCENT_STENOSIS_CONFLICT")
                 )
             }
-            val bifurcation = lesion.bifurcation?.let { feature ->
+            val bifurcation = lesion.bifurcation?.takeIf { state("bifurcation") == AutomaticFeatureEvidence.State.PRESENT }?.let { feature ->
                 SyntaxBifurcationFeatures(
                     medina = feature.medina.value!!,
                     angleBelow70Degrees = feature.angleBelow70Degrees.value!!,
@@ -79,10 +79,10 @@ object AutomaticSyntaxScoringAdapter {
                     medinaSegmentOrder = feature.medinaSegmentOrder
                 )
             }
-            val trifurcation = lesion.trifurcation?.let { feature ->
+            val trifurcation = lesion.trifurcation?.takeIf { state("trifurcation") == AutomaticFeatureEvidence.State.PRESENT }?.let { feature ->
                 feature.diseasedSegmentCount.value!!.toInt()
             }
-            val trifurcationJunction = lesion.trifurcation?.junction?.value
+            val trifurcationJunction = lesion.trifurcation?.takeIf { state("trifurcation") == AutomaticFeatureEvidence.State.PRESENT }?.junction?.value
             SyntaxLesionInput(
                 lesionId = lesion.lesionId,
                 segmentCodes = lesion.segmentCodes,
@@ -92,12 +92,12 @@ object AutomaticSyntaxScoringAdapter {
                 bifurcation = bifurcation,
                 trifurcationDiseasedSegmentCount = trifurcation,
                 trifurcationJunction = trifurcationJunction,
-                trifurcationBranchDiametersMm = lesion.trifurcation?.branchDiametersMm?.map { it.value!! } ?: emptyList(),
+                trifurcationBranchDiametersMm = lesion.trifurcation?.takeIf { state("trifurcation") == AutomaticFeatureEvidence.State.PRESENT }?.branchDiametersMm?.map { it.value!! } ?: emptyList(),
                 aortoOstial = state("aorto_ostial") == AutomaticFeatureEvidence.State.PRESENT,
                 doubleOstium = state("double_ostium") == AutomaticFeatureEvidence.State.PRESENT,
-                aortoOstialDistanceFromOriginMm = lesion.aortoOstialDistanceFromOriginMm?.value,
-                proximalBendsAtLeast90Degrees = lesion.proximalBendsAtLeast90Degrees?.value?.toInt() ?: 0,
-                proximalBends45To89Degrees = lesion.proximalBends45To89Degrees?.value?.toInt() ?: 0,
+                aortoOstialDistanceFromOriginMm = lesion.aortoOstialDistanceFromOriginMm?.takeIf { state("aorto_ostial") == AutomaticFeatureEvidence.State.PRESENT }?.value,
+                proximalBendsAtLeast90Degrees = lesion.proximalBendsAtLeast90Degrees?.takeIf { state("severe_proximal_tortuosity") == AutomaticFeatureEvidence.State.PRESENT }?.value?.toInt() ?: 0,
+                proximalBends45To89Degrees = lesion.proximalBends45To89Degrees?.takeIf { state("severe_proximal_tortuosity") == AutomaticFeatureEvidence.State.PRESENT }?.value?.toInt() ?: 0,
                 heavyCalcification = state("heavy_calcification") == AutomaticFeatureEvidence.State.PRESENT,
                 thrombus = state("thrombus") == AutomaticFeatureEvidence.State.PRESENT,
                 chronicTotalOcclusion = cto,
