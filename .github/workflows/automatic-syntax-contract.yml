@@ -12,13 +12,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: automatic-syntax-${{ github.ref }}
+  group: automatic-syntax-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   syntax-contract-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,7 +27,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Run unit tests and build debug APK
         run: |
-          chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+          java -version
+          gradle --version
+          gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
