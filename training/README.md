@@ -306,3 +306,21 @@ python training/rasterize_complication_expert_masks.py \
 ```
 
 The manifest records each pseudonymous case/reviewer, source-frame provenance, mask dimensions, and SHA-256. Output filenames are opaque hashes rather than patient or reviewer keys. Keep the manifest, masks, inventory, annotations, and original images out of GitHub. These masks are research targets only; a qualified reviewer must inspect overlays and verify coordinate conventions before any training. The utility does not establish clinical validity.
+
+
+## Independent expert-mask manifest validation (research only)
+
+After rasterization, independently validate the mask files before any overlay review or model-preparation step. The validator re-checks the exact manifest schema, unique case/frame/reviewer/region identities, source and frame SHA-256 values against the local frame inventory, source-frame dimensions, each mask's SHA-256, PNG grayscale mode, exact binary pixel values (0 and 255 only), and absent/present label consistency. It rejects unsafe paths, missing assets, changed files, duplicate mask identities, and patient- or case-level split leakage. The report contains aggregate counts only and does not echo pseudonymous case, patient, source, or reviewer keys.
+
+Run only inside the approved secure local environment:
+
+```bash
+python training/validate_complication_expert_mask_manifest.py \\
+  --manifest /secure/derived/expert-mask-manifest.json \\
+  --frame-inventory /secure/data/complication-frame-assets.json \\
+  --dataset-root /secure/data/source-assets \\
+  --mask-root /secure/derived/expert-masks \\
+  --report /secure/reports/expert-mask-validation.json
+```
+
+A successful report establishes structural and checksum consistency only. It does not prove that the experts' contours are clinically correct, that source data are authorized or fully de-identified, or that a model trained on the masks will perform safely. Inspect overlays independently with qualified reviewers. Keep all real images, inventories, manifests, masks, and reports outside GitHub.
