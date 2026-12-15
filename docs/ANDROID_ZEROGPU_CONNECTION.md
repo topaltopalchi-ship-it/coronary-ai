@@ -18,3 +18,12 @@ This branch adds the Android-side HTTPS transport boundary. It is not a live ser
 5. Run contract, network, privacy, and end-to-end tests against the deployed Space.
 
 The existing Gradio `/predict` scaffold is not this REST endpoint. Until the matching endpoint and model are deployed, requests will fail closed and no medical inference is available. Research use only; not for diagnosis or treatment.
+
+
+## Explicit Android consent UI
+- The active captured-frame screen now presents three unchecked-by-default confirmations: user opt-in, research/institutional authorization, and de-identification review.
+- The remote request button remains disabled until all three are checked and no request is in progress.
+- Only a copy of the currently displayed still frame is submitted; the original captured frame remains local.
+- The UI displays remote failures as failures and does not synthesize a fallback result.
+- A returned proposal is shown only with model ID/revision and an explicit research-only warning; it is not interpreted as a diagnosis.
+- This UI does not make the server or model available. The remote REST endpoint and validated coronary model must still be deployed/configured before a successful proposal can be returned.
