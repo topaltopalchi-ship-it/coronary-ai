@@ -49,7 +49,7 @@ class ComplicationTrainingManifestTests(unittest.TestCase):
 
     def test_accepts_patient_separated_adjudicated_multilabel_rows(self):
         self.write([
-            self.row("train", "p1", "s1", 1, myocardial_bridge_label="PRESENT", image_path="bad.png"),
+            self.row("train", "p1", "s1", 1, myocardial_bridge_label="PRESENT"),
             self.row("train", "p4", "s4", 2, dissection_label="ABSENT",
                      perforation_label="PRESENT", myocardial_bridge_label="ABSENT"),
             self.row("val", "p2", "s2", 1, myocardial_bridge_label="PRESENT"),
@@ -65,7 +65,7 @@ class ComplicationTrainingManifestTests(unittest.TestCase):
     def test_rejects_corrupt_image_file(self):
         (self.root / "bad.png").write_bytes(b"not-a-real-image")
         self.write([
-            self.row("train", "p1", "s1", 1, myocardial_bridge_label="PRESENT"),
+            self.row("train", "p1", "s1", 1, myocardial_bridge_label="PRESENT", image_path="bad.png"),
             self.row("train", "p4", "s4", 2, dissection_label="ABSENT",
                      perforation_label="PRESENT", myocardial_bridge_label="ABSENT"),
             self.row("val", "p2", "s2", 1, myocardial_bridge_label="PRESENT"),
