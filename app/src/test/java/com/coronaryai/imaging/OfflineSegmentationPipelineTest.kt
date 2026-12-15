@@ -65,6 +65,7 @@ class OfflineSegmentationPipelineTest {
             )
             assertNotNull(accepted.sourceFrameMask)
             assertEquals(2, accepted.sourceFrameMask!!.width)
+            assertNull(accepted.originalImageMask)
             assertNotNull(accepted.skeletonization)
             assertTrue(accepted.researchOnly)
             assertFalse(accepted.clinicalInterpretationAllowed)
