@@ -111,7 +111,7 @@ def validate(manifest_path, inventory_path, dataset_root, mask_root):
     identities, file_names = set(), set()
     patient_splits, case_splits = {}, {}
     counts = Counter()
-    verified_frames, verified_masks = set(), 0
+    verified_frames, verified_masks = {}, 0
 
     record_keys = {
         "case_id", "patient_group_id", "split", "complication_type", "source_mode",
@@ -176,8 +176,8 @@ def validate(manifest_path, inventory_path, dataset_root, mask_root):
                 if source_image.format not in {"PNG", "JPEG"}:
                     raise ValueError("source frame must be PNG or JPEG")
                 source_image.load()
-                source_size = source_image.size
-            verified_frames.add(frame_key)
+                verified_frames[frame_key] = source_image.size
+        source_size = verified_frames[frame_key]
         if source_size != (record["mask_width"], record["mask_height"]):
             raise ValueError("mask dimensions do not match source-frame dimensions")
 
