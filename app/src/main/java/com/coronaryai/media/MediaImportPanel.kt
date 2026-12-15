@@ -83,14 +83,11 @@ fun MediaImportPanel(
 
             val isDicomByName = displayName.endsWith(".dcm", ignoreCase = true) ||
                 displayName.endsWith(".dicom", ignoreCase = true)
-            val supported = if (imagesOnly) {
-                mimeType.startsWith("image/")
-            } else {
-                mimeType.startsWith("image/") ||
-                    mimeType.startsWith("video/") ||
-                    mimeType == LocalMediaAsset.DICOM_MIME ||
-                    (mimeType == "application/octet-stream" && isDicomByName)
-            }
+            val supported = MediaImportPolicy.isSupported(
+                mimeType = mimeType,
+                displayName = displayName,
+                imagesOnly = imagesOnly
+            )
 
             if (!supported) {
                 importError = if (imagesOnly) "فقط فایل تصویری ثابت مانند JPG، PNG یا WebP انتخاب کنید." else
