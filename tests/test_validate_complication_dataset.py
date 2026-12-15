@@ -42,6 +42,12 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
             "label": label,
             "reviewed_at_epoch_ms": "1700000000000",
             "evidence_boxes_json": json.dumps(boxes),
+            "temporal_evidence_json": json.dumps({
+                "phase_by_frame": {"10": "systole", "11": "diastole"},
+                "extravascular_contrast_evidence": True,
+                "systolic_compression_evidence": True,
+                "diastolic_release_evidence": True,
+            }),
             "rationale_code": "VISIBLE_FINDING",
             "deidentified": "true",
             "governance_reference": "IRB_APPROVAL_2026_01",
@@ -101,6 +107,42 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("require Cine" in issue for issue in result["issues"]))
+
+    def test_perforation_requires_extravascular_contrast_evidence(self):
+        for row in self.rows:
+            row["temporal_evidence_json"] = json.dumps({
+                "phase_by_frame": {},
+                "extravascular_contrast_evidence": False,
+            })
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("extravascular contrast evidence" in issue for issue in result["issues"]))
+
+    def test_myocardial_bridge_requires_systole_diastole_and_compression_release(self):
+        self.rows = []
+        self.rows.extend(self._case_rows(
+            "bridge-train", "bridge-patient-train", "train",
+            complication="myocardial_bridge"
+        ))
+        self.rows.extend(self._case_rows(
+            "bridge-val", "bridge-patient-val", "val",
+            complication="myocardial_bridge"
+        ))
+        self.rows.extend(self._case_rows(
+            "bridge-test", "bridge-patient-test", "test",
+            complication="myocardial_bridge"
+        ))
+        for row in self.rows:
+            row["temporal_evidence_json"] = json.dumps({
+                "phase_by_frame": {"10": "systole"},
+                "systolic_compression_evidence": True,
+                "diastolic_release_evidence": True,
+            })
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("both systolic and diastolic" in issue for issue in result["issues"]))
 
     def test_rejects_not_deidentified_data_and_missing_governance(self):
         self.rows[0]["deidentified"] = "false"
