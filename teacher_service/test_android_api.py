@@ -24,15 +24,17 @@ def _request_payload():
     }
 
 
-def test_android_endpoint_rejects_hash_mismatch():
+def test_android_endpoint_rejects_hash_mismatch(monkeypatch):
+    monkeypatch.setenv("CORONARY_TEACHER_API_KEY", "test-secret")
     payload = _request_payload()
     payload["source_sha256"] = "0" * 64
-    response = TestClient(app.app).post("/api/v1/predict", json=payload)
+    response = TestClient(app.app).post("/api/v1/predict", json=payload, headers={"Authorization": "Bearer test-secret"})
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "SOURCE_HASH_MISMATCH"
 
 
 def test_android_endpoint_fails_closed_without_model(monkeypatch):
+    monkeypatch.setenv("CORONARY_TEACHER_API_KEY", "test-secret")
     monkeypatch.setattr(app, "MODEL_ADAPTER", None)
     called = {"inference": False}
 
@@ -41,13 +43,14 @@ def test_android_endpoint_fails_closed_without_model(monkeypatch):
         raise AssertionError("unconfigured model must not run")
 
     monkeypatch.setattr(app, "_run_model", forbidden)
-    response = TestClient(app.app).post("/api/v1/predict", json=_request_payload())
+    response = TestClient(app.app).post("/api/v1/predict", json=_request_payload(), headers={"Authorization": "Bearer test-secret"})
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "MODEL_NOT_CONFIGURED"
     assert called["inference"] is False
 
 
 def test_android_endpoint_returns_matching_source_provenance(monkeypatch):
+    monkeypatch.setenv("CORONARY_TEACHER_API_KEY", "test-secret")
     class Adapter:
         MODEL_ID = "research/coronary-segmentation"
         MODEL_REVISION = "0123456789abcdef"
@@ -75,3 +78,11 @@ def test_android_endpoint_returns_matching_source_provenance(monkeypatch):
     assert result["model_id"] == Adapter.MODEL_ID
     assert result["model_revision"] == Adapter.MODEL_REVISION
     assert result["regions"] == regions
+
+
+
+def test_android_endpoint_requires_bearer_token(monkeypatch):
+    monkeypatch.setenv("CORONARY_TEACHER_API_KEY", "test-secret")
+    response = TestClient(app.app).post("/api/v1/predict", json=_request_payload())
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
