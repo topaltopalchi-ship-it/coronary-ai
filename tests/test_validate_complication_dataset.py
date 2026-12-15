@@ -344,6 +344,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
             }
             for kind in eligible_counts
         }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
         structural_report = {
             "caseCount": 1,
             "assessmentCount": 1,
@@ -420,7 +421,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
             "manifestVersion": 1,
             "annotationSchemaVersion": 1,
             "csvFileName": csv_path.name,
-            "csvSha256": __import__("hashlib").sha256(payload).hexdigest(),
+            "csvSha256": hashlib.sha256(payload).hexdigest(),
             "csvByteLength": len(payload),
             "caseCount": 1,
             "assessmentCount": 1,
