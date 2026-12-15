@@ -55,11 +55,11 @@ data class SyntaxBifurcationFeatures(
     val medina: String,
     val angleBelow70Degrees: Boolean,
     val junction: SyntaxBifurcationJunction,
-    /** Specialist-measured diameter of the distal main daughter branch, in mm. */
+    /** Measured diameter of the distal main daughter branch, in mm. */
     val distalMainVesselDiameterMm: Double? = null,
-    /** Specialist-measured diameter of the smaller daughter branch designated as side branch, in mm. */
+    /** Measured diameter of the smaller daughter branch designated as side branch, in mm. */
     val sideBranchDiameterMm: Double? = null,
-    /** Specialist-measured distance from lesion to bifurcation point; scoring threshold is 3 mm. */
+    /** Measured distance from lesion to bifurcation point; scoring threshold is 3 mm. */
     val distanceFromBifurcationPointMm: Double? = null,
     /**
      * Medina order is proximal main, distal main, side branch.
@@ -75,7 +75,7 @@ data class SyntaxBifurcationFeatures(
         require(distanceFromBifurcationPointMm != null &&
             distanceFromBifurcationPointMm.isFinite() &&
             distanceFromBifurcationPointMm in 0.0..3.0
-        ) { "Bifurcation scoring requires specialist-confirmed lesion distance within 3 mm" }
+        ) { "Bifurcation scoring requires a measured lesion distance within 3 mm" }
         require(distalMainVesselDiameterMm != null &&
             distalMainVesselDiameterMm.isFinite() && distalMainVesselDiameterMm >= 1.5
         ) { "Bifurcation distal main branch must be measured and at least 1.5 mm" }
@@ -102,15 +102,15 @@ data class SyntaxBifurcationFeatures(
 data class SyntaxDiffuseSmallVesselSegment(
     val segmentCode: String,
     val percentLengthBelow2mm: Double,
-    /** Lesion associated with this distal segment; confirmed by the specialist. */
+    /** Lesion associated with this distal segment. */
     val associatedLesionId: String,
-    /** Explicit specialist confirmation that this segment is distal to the associated lesion. */
+    /** Explicit model or reviewer evidence that this segment is distal to the associated lesion. */
     val confirmedDistalToAssociatedLesion: Boolean
 ) {
     init {
         require(segmentCode.matches(Regex("[0-9]{1,2}[a-z]?"))) { "Invalid segment label" }
         require(confirmedDistalToAssociatedLesion) {
-            "Diffuse/small-vessel points require specialist confirmation that the segment is distal to its associated lesion"
+            "Diffuse/small-vessel points require evidence that the segment is distal to its associated lesion"
         }
         require(percentLengthBelow2mm.isFinite() && percentLengthBelow2mm in 0.0..100.0) {
             "Diffuse-disease percentage must be between 0 and 100"
@@ -131,11 +131,11 @@ data class SyntaxLesionInput(
     val bifurcation: SyntaxBifurcationFeatures? = null,
     val trifurcationDiseasedSegmentCount: Int? = null,
     val trifurcationJunction: SyntaxTrifurcationJunction? = null,
-    /** Specialist-measured diameters of all three daughter branches defining the trifurcation, in mm. */
+    /** Measured diameters of all three daughter branches defining the trifurcation, in mm. */
     val trifurcationBranchDiametersMm: List<Double> = emptyList(),
     val aortoOstial: Boolean = false,
     val doubleOstium: Boolean = false,
-    /** Specialist-measured distance from the coronary ostium, required when aorto-ostial is selected. */
+    /** Measured distance from the coronary ostium, required when aorto-ostial is selected. */
     val aortoOstialDistanceFromOriginMm: Double? = null,
     /** Count of bends of at least 90 degrees proximal to the lesion. */
     val proximalBendsAtLeast90Degrees: Int = 0,
@@ -230,7 +230,7 @@ data class SyntaxLesionInput(
                 )
             ) {
                 require(bifurcation != null) {
-                    "A CTO with a side branch at least 1.5 mm requires specialist review of the recognised bifurcation"
+                    "A CTO with a side branch at least 1.5 mm requires a recognised bifurcation assessment"
                 }
             }
         }
