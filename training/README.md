@@ -133,6 +133,57 @@ The validator checks independent reviewer identities, evidence-box geometry, sou
 
 When the CSV came from Android `exportBundle`, pass its `export-manifest.json` sidecar with `--export-manifest`. The validator checks schema versions, filename, byte length, and SHA-256 against the exact CSV bytes, and rejects modified or mismatched files. This checksum is not a digital signature and cannot prove source provenance, authorization, pixel-level de-identification, or clinical correctness. A passing report is structural only; it does not prove annotation correctness, model performance, or clinical validity. Do not commit patient data or real manifests to this repository. To create a shareable research bundle after validation, run `python training/package_complication_dataset.py --csv /secure/data/complication-annotations.csv --export-manifest /secure/data/export-manifest.json --output /secure/data/complication-research-bundle.zip`. The packager re-runs structural and checksum validation and fails closed on any issue. Its ZIP contains only the CSV, export sidecar, generated validation report, and a checksum index; it does not include angiography images, DICOM files, or model weights. The package is research metadata only and is not a clinically deployable model.
 
+## Complication frame index (research preparation only)
+
+The expert-reviewed complication CSV contains labels and normalized evidence boxes, but it does not contain source images. Before any future sequence-model experiment, build a local frame index that links each consensus-eligible case to the exact de-identified source asset and its reviewed source-frame files. The index builder does not copy images, generate masks, train a model, infer a diagnosis, or establish clinical validity.
+
+Create an **institution-controlled local** `assets.json` with this exact schema (all paths are relative to one secure dataset root):
+
+```json
+{
+  "schema": "coronary-ai.complication-frame-assets",
+  "version": 1,
+  "assets": [
+    {
+      "case_id": "pseudonymous-case-key",
+      "source_id": "pseudonymous-source-key",
+      "source_sha256": "64-lowercase-hex-characters",
+      "source_path": "sources/source-file.dcm",
+      "frames": [
+        {
+          "frame_index": 12,
+          "path": "frames/case-frame-12.png",
+          "sha256": "64-lowercase-hex-characters"
+        },
+        {
+          "frame_index": 18,
+          "path": "frames/case-frame-18.png",
+          "sha256": "64-lowercase-hex-characters"
+        }
+      ]
+    }
+  ]
+}
+```
+
+The source hash must match the source SHA-256 in the expert annotation CSV. Each extracted frame must be a readable PNG/JPEG whose SHA-256 matches the inventory. Frame indices must exactly match the case's selected source-frame indices. The builder rejects missing/extra cases, path traversal, symlink escapes, changed files, inconsistent provenance, invalid expert consensus, and any annotation CSV or Android sidecar that fails structural/integrity validation.
+
+Run it locally:
+
+```bash
+python training/build_complication_frame_index.py \
+  --csv /secure/data/complication-annotations.csv \
+  --export-manifest /secure/data/export-manifest.json \
+  --assets-json /secure/data/assets.json \
+  --dataset-root /secure/data/deidentified-assets \
+  --output-jsonl /secure/data/complication-frame-index.jsonl \
+  --output-manifest /secure/data/complication-frame-index-manifest.json
+```
+
+The JSONL contains one record per consensus-eligible case, retains independent reviewer evidence separately (it does not merge reviewer boxes into fabricated ground truth), preserves patient-level split assignment, and stores relative frame paths plus hashes and dimensions. It contains metadata and local file references only; source image bytes are not copied. Keep the assets inventory and generated index inside the approved secure environment. Do not commit them to GitHub or upload identifiable images to cloud services.
+
+**Important:** normalized bounding boxes are not pixel masks. This index is a provenance-checked input-preparation step for later sequence-level research, not a trained dissection/perforation/myocardial-bridge detector. Model design, independent training, patient-level evaluation, external validation, and specialist review remain separate future gates.
+
 ## Train and export
 
 Python 3.10/3.11 is recommended. On a machine with a supported TensorFlow build:
