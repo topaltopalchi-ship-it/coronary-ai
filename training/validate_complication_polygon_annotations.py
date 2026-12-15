@@ -68,8 +68,6 @@ def _validate_polygon(points):
         - normalized[(i + 1) % len(normalized)][0] * normalized[i][1]
         for i in range(len(normalized))
     )
-    if abs(twice_area) <= 1e-10:
-        raise ValueError("polygon area must be positive")
     count = len(normalized)
     for i in range(count):
         a, b = normalized[i], normalized[(i + 1) % count]
@@ -79,6 +77,8 @@ def _validate_polygon(points):
             c, d = normalized[j], normalized[(j + 1) % count]
             if _segments_intersect(a, b, c, d):
                 raise ValueError("polygon must not self-intersect")
+    if abs(twice_area) <= 1e-10:
+        raise ValueError("polygon area must be positive")
     return normalized
 
 
