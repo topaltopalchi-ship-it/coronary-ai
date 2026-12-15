@@ -83,6 +83,60 @@ class ComplicationDatasetAnnotationValidatorTest {
     }
 
     @Test
+    fun independentThirdReviewerCanResolveDisagreement() {
+        val result = ComplicationDatasetAnnotationValidator.validate(
+            case(
+                assessments = listOf(
+                    assessment("reviewer-a", ComplicationAnnotationLabel.PRESENT),
+                    assessment("reviewer-b", ComplicationAnnotationLabel.ABSENT)
+                )
+            ).copy(
+                adjudication = ComplicationAdjudication(
+                    adjudicatorKey = "reviewer-c",
+                    finalLabel = ComplicationAnnotationLabel.PRESENT,
+                    reviewedAtEpochMillis = 1_700_000_100_000L,
+                    evidenceBoxes = listOf(NormalizedEvidenceBox(0, 0.25, 0.25, 0.45, 0.55)),
+                    rationaleCode = "ADJUDICATED_FINDING"
+                )
+            )
+        )
+        assertEquals(ComplicationAnnotationConsensus.ADJUDICATED_PRESENT, result.consensus)
+        assertTrue(result.issues.isEmpty())
+    }
+
+    @Test
+    fun adjudicatorMustBeIndependentAndOnlyResolveDisagreement() {
+        val disagreement = listOf(
+            assessment("reviewer-a", ComplicationAnnotationLabel.PRESENT),
+            assessment("reviewer-b", ComplicationAnnotationLabel.ABSENT)
+        )
+        val reusedReviewer = ComplicationDatasetAnnotationValidator.validate(
+            case(assessments = disagreement).copy(
+                adjudication = ComplicationAdjudication(
+                    adjudicatorKey = "reviewer-a",
+                    finalLabel = ComplicationAnnotationLabel.ABSENT,
+                    reviewedAtEpochMillis = 1_700_000_100_000L,
+                    rationaleCode = "ADJUDICATED_ABSENCE"
+                )
+            )
+        )
+        assertEquals(ComplicationAnnotationConsensus.INVALID, reusedReviewer.consensus)
+
+        val unnecessary = ComplicationDatasetAnnotationValidator.validate(
+            case().copy(
+                adjudication = ComplicationAdjudication(
+                    adjudicatorKey = "reviewer-c",
+                    finalLabel = ComplicationAnnotationLabel.PRESENT,
+                    reviewedAtEpochMillis = 1_700_000_100_000L,
+                    evidenceBoxes = listOf(NormalizedEvidenceBox(0, 0.2, 0.2, 0.4, 0.5)),
+                    rationaleCode = "UNNECESSARY_ADJUDICATION"
+                )
+            )
+        )
+        assertEquals(ComplicationAnnotationConsensus.INVALID, unnecessary.consensus)
+    }
+
+    @Test
     fun oneReviewIsNotEnoughForConsensus() {
         val result = ComplicationDatasetAnnotationValidator.validate(
             case(assessments = listOf(
