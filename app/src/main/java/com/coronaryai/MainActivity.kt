@@ -27,6 +27,7 @@ import com.coronaryai.imaging.FrameProvenance
 import com.coronaryai.imaging.OfflineFrameAnalysisCoordinator
 import com.coronaryai.imaging.OfflineSegmentationPipeline
 import com.coronaryai.imaging.OfflineSequenceAnalysisCoordinator
+import com.coronaryai.imaging.SourceImageCoordinateTransform
 import com.coronaryai.imaging.SequenceFrameInput
 import com.coronaryai.media.LocalMediaAsset
 import com.coronaryai.media.LocalImageReviewPanel
@@ -149,7 +150,18 @@ private fun CoronaryAiApp() {
                                     acquisitionSecondaryAngleDegrees = frame.sourceSecondaryAngleDegrees,
                                     originalWidth = frame.width,
                                     originalHeight = frame.height,
-                                    rotationDegrees = frame.rotationDegrees
+                                    rotationDegrees = frame.rotationDegrees,
+                                    sourceImageTransform = if (
+                                        frame.originalSourceWidth != null &&
+                                        frame.originalSourceHeight != null
+                                    ) {
+                                        SourceImageCoordinateTransform(
+                                            sourceImageWidth = frame.originalSourceWidth,
+                                            sourceImageHeight = frame.originalSourceHeight,
+                                            decodedFrameWidth = frame.width,
+                                            decodedFrameHeight = frame.height
+                                        )
+                                    } else null
                                 )
                             )
                         ),
