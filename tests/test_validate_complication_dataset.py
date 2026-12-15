@@ -1,10 +1,11 @@
 import csv
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from training.validate_complication_dataset import REQUIRED, validate
+from training.validate_complication_dataset import REQUIRED, validate, validate_export_manifest
 
 
 class ComplicationDatasetValidatorTests(unittest.TestCase):
@@ -76,6 +77,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("patient-level leakage" in issue for issue in result["issues"]))
+        self.assertEqual(2, result["consensusEligibleCaseCount"])
 
     def test_blocks_different_splits_for_same_case(self):
         self.rows[1]["split"] = "val"
@@ -83,6 +85,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("multiple dataset splits" in issue for issue in result["issues"]))
+        self.assertEqual(2, result["consensusEligibleCaseCount"])
 
     def test_requires_positive_evidence_box(self):
         self.rows[0]["evidence_boxes_json"] = "[]"
@@ -159,6 +162,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("duplicate reviewer" in issue for issue in result["issues"]))
+        self.assertEqual(2, result["consensusEligibleCaseCount"])
 
         self.rows[0]["reviewer_id"] = "expert-a"
         self.rows[0]["label"] = "absent"
@@ -176,6 +180,11 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         self.assertEqual(1, result["complicationCaseCountsBySplit"]["perforation"]["test"])
         self.assertEqual(6, result["assessmentLabelCounts"]["present"])
         self.assertEqual(3, result["sourceModeCaseCounts"]["cine_sequence"])
+        self.assertEqual(1, result["consensusEligibleCaseCountsByComplicationAndSplit"]["perforation"]["train"])
+        self.assertEqual(
+            {"present": 1, "absent": 0},
+            result["consensusEligibleLabelCountsByComplicationAndSplit"]["perforation"]["train"]
+        )
 
     def test_patient_leakage_report_does_not_expose_pseudonymous_key(self):
         self.rows.extend(self._case_rows("case-extra", "secret-pseudonymous-key", "train"))
@@ -256,6 +265,19 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("must occur after all initial expert assessments" in issue for issue in result["issues"]))
+        self.assertEqual(2, result["consensusEligibleCaseCount"])
+        self.assertEqual(1, result["consensusOutcomeCounts"]["invalid_or_unresolved_adjudication"])
+
+    def test_invalid_adjudicator_is_not_counted_as_training_eligible(self):
+        self.rows[0]["label"] = "absent"
+        self.rows[0]["evidence_boxes_json"] = "[]"
+        for row in self.rows[:2]:
+            row["adjudication_json"] = self._adjudication(adjudicator="expert-a")
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertEqual(2, result["consensusEligibleCaseCount"])
+        self.assertEqual(1, result["consensusOutcomeCounts"]["invalid_or_unresolved_adjudication"])
 
     def test_rejects_boolean_adjudication_timestamp(self):
         item = json.loads(self._adjudication())
@@ -280,6 +302,169 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("controlled phase value" in issue for issue in result["issues"]))
+
+    def test_validates_android_export_sidecar_checksum_and_schema(self):
+        csv_path = self.root / "complication-annotations.csv"
+        sidecar_path = self.root / "export-manifest.json"
+        payload = b"case_id,reviewer_id\\r\\ncase-1,expert-a\\r\\n"
+        csv_path.write_bytes(payload)
+        sidecar = {
+            "manifestSchema": "coronary-ai.complication-dataset-export",
+            "manifestVersion": 1,
+            "annotationSchemaVersion": 1,
+            "csvFileName": csv_path.name,
+            "csvSha256": hashlib.sha256(payload).hexdigest(),
+            "csvByteLength": len(payload),
+            "caseCount": 1,
+            "assessmentCount": 1,
+            "eligibleConsensusCaseCount": 1,
+            "excludedCaseCount": 0,
+            "metadataOnly": True,
+            "sourceImageBytesIncluded": False,
+            "deidentificationIndependentlyVerified": False,
+            "clinicalValidityEstablished": False,
+        }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        complication_counts = {
+            kind: {"train": int(kind == "perforation"), "val": 0, "test": 0, "excluded": 0}
+            for kind in ("dissection", "perforation", "myocardial_bridge")
+        }
+        eligible_counts = {
+            kind: {
+                split: {"present": int(kind == "perforation" and split == "train"), "absent": 0}
+                for split in ("train", "val", "test")
+            }
+            for kind in ("dissection", "perforation", "myocardial_bridge")
+        }
+        sidecar["caseCountsByComplicationAndSplit"] = complication_counts
+        sidecar["eligibleLabelCountsByComplicationAndSplit"] = {
+            kind: {
+                **eligible_counts[kind],
+                "excluded": {"present": 0, "absent": 0},
+            }
+            for kind in eligible_counts
+        }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        structural_report = {
+            "caseCount": 1,
+            "assessmentCount": 1,
+            "consensusEligibleCaseCount": 1,
+            "splitCaseCounts": {"excluded": 0},
+            "complicationCaseCountsBySplit": complication_counts,
+            "consensusEligibleLabelCountsByComplicationAndSplit": eligible_counts,
+        }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        result = validate_export_manifest(csv_path, sidecar_path, structural_report)
+        self.assertTrue(result["passed"], result["issues"])
+        self.assertEqual(sidecar["csvSha256"], result["csvSha256"])
+
+    def test_rejects_export_sidecar_aggregate_count_mismatch(self):
+        csv_path = self.root / "complication-annotations.csv"
+        sidecar_path = self.root / "export-manifest.json"
+        payload = b"case_id\\r\\ncase-1\\r\\n"
+        csv_path.write_bytes(payload)
+        sidecar = {
+            "manifestSchema": "coronary-ai.complication-dataset-export",
+            "manifestVersion": 1,
+            "annotationSchemaVersion": 1,
+            "csvFileName": csv_path.name,
+            "csvSha256": hashlib.sha256(payload).hexdigest(),
+            "csvByteLength": len(payload),
+            "caseCount": 99,
+            "assessmentCount": 1,
+            "eligibleConsensusCaseCount": 1,
+            "excludedCaseCount": 0,
+            "metadataOnly": True,
+            "sourceImageBytesIncluded": False,
+            "deidentificationIndependentlyVerified": False,
+            "clinicalValidityEstablished": False,
+        }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        complication_counts = {
+            kind: {"train": int(kind == "perforation"), "val": 0, "test": 0, "excluded": 0}
+            for kind in ("dissection", "perforation", "myocardial_bridge")
+        }
+        eligible_counts = {
+            kind: {
+                split: {"present": int(kind == "perforation" and split == "train"), "absent": 0}
+                for split in ("train", "val", "test")
+            }
+            for kind in ("dissection", "perforation", "myocardial_bridge")
+        }
+        sidecar["caseCountsByComplicationAndSplit"] = complication_counts
+        sidecar["eligibleLabelCountsByComplicationAndSplit"] = {
+            kind: {
+                **eligible_counts[kind],
+                "excluded": {"present": 0, "absent": 0},
+            }
+            for kind in eligible_counts
+        }
+        structural_report = {
+            "caseCount": 1,
+            "assessmentCount": 1,
+            "consensusEligibleCaseCount": 1,
+            "splitCaseCounts": {"excluded": 0},
+            "complicationCaseCountsBySplit": complication_counts,
+            "consensusEligibleLabelCountsByComplicationAndSplit": eligible_counts,
+        }
+        result = validate_export_manifest(csv_path, sidecar_path, structural_report)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("caseCount does not match" in issue for issue in result["issues"]))
+
+    def test_rejects_unexpected_export_sidecar_fields(self):
+        csv_path = self.root / "complication-annotations.csv"
+        sidecar_path = self.root / "export-manifest.json"
+        payload = b"case_id\\r\\ncase-1\\r\\n"
+        csv_path.write_bytes(payload)
+        sidecar = {
+            "manifestSchema": "coronary-ai.complication-dataset-export",
+            "manifestVersion": 1,
+            "annotationSchemaVersion": 1,
+            "csvFileName": csv_path.name,
+            "csvSha256": hashlib.sha256(payload).hexdigest(),
+            "csvByteLength": len(payload),
+            "caseCount": 1,
+            "assessmentCount": 1,
+            "eligibleConsensusCaseCount": 1,
+            "excludedCaseCount": 0,
+            "metadataOnly": True,
+            "sourceImageBytesIncluded": False,
+            "deidentificationIndependentlyVerified": False,
+            "clinicalValidityEstablished": False,
+            "patient_id": "must-not-be-exported",
+        }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        result = validate_export_manifest(csv_path, sidecar_path)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("unsupported fields" in issue for issue in result["issues"]))
+
+    def test_rejects_modified_csv_against_android_export_sidecar(self):
+        csv_path = self.root / "complication-annotations.csv"
+        sidecar_path = self.root / "export-manifest.json"
+        payload = b"case_id\\r\\ncase-1\\r\\n"
+        csv_path.write_bytes(payload)
+        sidecar = {
+            "manifestSchema": "coronary-ai.complication-dataset-export",
+            "manifestVersion": 1,
+            "annotationSchemaVersion": 1,
+            "csvFileName": csv_path.name,
+            "csvSha256": hashlib.sha256(payload).hexdigest(),
+            "csvByteLength": len(payload),
+            "caseCount": 1,
+            "assessmentCount": 1,
+            "eligibleConsensusCaseCount": 1,
+            "excludedCaseCount": 0,
+            "metadataOnly": True,
+            "sourceImageBytesIncluded": False,
+            "deidentificationIndependentlyVerified": False,
+            "clinicalValidityEstablished": False,
+        }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        csv_path.write_bytes(payload + b"tampered")
+        result = validate_export_manifest(csv_path, sidecar_path)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("SHA-256 does not match" in issue for issue in result["issues"]))
+        self.assertTrue(any("byte length does not match" in issue for issue in result["issues"]))
 
     def test_requires_nonempty_train_validation_and_test_splits(self):
         self.rows = [row for row in self.rows if row["split"] != "test"]
