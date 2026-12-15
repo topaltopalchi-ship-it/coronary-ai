@@ -31,7 +31,7 @@ def _sha256(path):
 def _safe_file(root, relative_path, description):
     if not isinstance(relative_path, str) or not relative_path.strip():
         raise ValueError(f"{description} path must be a non-empty relative path")
-    if "\\\\" in relative_path:
+    if "\\" in relative_path:
         raise ValueError(f"{description} path must use POSIX separators")
     posix = PurePosixPath(relative_path)
     if posix.is_absolute() or any(part in {"", ".", ".."} for part in posix.parts):
