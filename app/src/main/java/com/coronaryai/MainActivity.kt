@@ -76,6 +76,7 @@ private fun CoronaryAiApp() {
         var isFrameAnalyzing by remember { mutableStateOf(false) }
         var latestSegmentationMask by remember { mutableStateOf<SpatialSegmentationMask?>(null) }
         var latestSkeletonGraph by remember { mutableStateOf<BinarySkeletonGraph?>(null) }
+        var latestSkeletonStatus by remember { mutableStateOf("خط مرکزی هنوز استخراج نشده است.") }
         var segmentationBackgroundClassIndex by remember { mutableStateOf<Int?>(null) }
         var isVideoSequenceAnalyzing by remember { mutableStateOf(false) }
         var videoSequenceStatus by remember { mutableStateOf("پس از بارگذاری مدل پژوهشی، تحلیل چندفریمی ویدئوی رمزگذاری‌شده فعال می‌شود.") }
@@ -142,6 +143,7 @@ private fun CoronaryAiApp() {
             isFrameAnalyzing = true
             latestSegmentationMask = null
             latestSkeletonGraph = null
+            latestSkeletonStatus = "در انتظار خروجی قطعه‌بندی..."
             frameAnalysisStatus = "فریم به‌صورت خودکار برای تحلیل فنی محلی ارسال شد..."
             try {
                 val result = withContext(Dispatchers.Default) {
@@ -183,7 +185,15 @@ private fun CoronaryAiApp() {
                 val inference = analyzedFrame?.inference
                 if (generation == analysisGeneration) {
                     latestSegmentationMask = analyzedFrame?.sourceFrameMask
-                    latestSkeletonGraph = (analyzedFrame?.skeletonization as? SkeletonizationResult.Extracted)?.graph
+                    val skeletonResult = analyzedFrame?.skeletonization
+                    latestSkeletonGraph = (skeletonResult as? SkeletonizationResult.Extracted)?.graph
+                    latestSkeletonStatus = when (skeletonResult) {
+                        is SkeletonizationResult.Extracted ->
+                            "خط مرکزی پژوهشی استخراج شد؛ تعداد پیکسل‌ها: ${skeletonResult.graph.skeletonPixels.size}."
+                        is SkeletonizationResult.Rejected ->
+                            "خط مرکزی استخراج نشد: ${skeletonResult.reason}"
+                        null -> "خط مرکزی در دسترس نیست؛ کلاس لومن یا خروجی معتبر مدل وجود ندارد."
+                    }
                 }
                 if (generation == analysisGeneration) researchReportDraft = ResearchReportDraftFactory.create(
                     caseCode = frame.id,
@@ -591,6 +601,7 @@ private fun CoronaryAiApp() {
                             researchReportDraft = null
                             latestSegmentationMask = null
                             latestSkeletonGraph = null
+                            latestSkeletonStatus = "تصویر جدید؛ منتظر تحلیل هستیم."
                             latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
                         },
                         onVideoRecorded = { videoFile ->
@@ -638,6 +649,7 @@ private fun CoronaryAiApp() {
                         latestImportedMedia = asset
                         latestSegmentationMask = null
                         latestSkeletonGraph = null
+                        latestSkeletonStatus = "رسانه جدید؛ منتظر تحلیل هستیم."
                         latestRecordedVideo = null
                         latestCapturedFrame = null
                     }
@@ -742,7 +754,8 @@ private fun CoronaryAiApp() {
                             image = frame.bitmap,
                             mask = mask,
                             backgroundClassIndex = segmentationBackgroundClassIndex,
-                            skeleton = latestSkeletonGraph
+                            skeleton = latestSkeletonGraph,
+                            skeletonStatus = latestSkeletonStatus
                         )
                     }
                     Text(
