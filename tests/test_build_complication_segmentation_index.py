@@ -87,7 +87,7 @@ class ComplicationSegmentationIndexTests(unittest.TestCase):
             "dissection", "intimal_flap", self.index
         )
         lines = [json.loads(line) for line in self.index.read_text().splitlines()]
-        self.assertEqual(6, report["sampleCount"])
+        self.assertEqual(8, report["sampleCount"])
         self.assertEqual(2, report["countsBySplit"]["train"]["presentMaskCount"])
         self.assertEqual(2, report["countsBySplit"]["train"]["absentMaskCount"])
         self.assertEqual(2, report["countsBySplit"]["val"]["presentMaskCount"])
