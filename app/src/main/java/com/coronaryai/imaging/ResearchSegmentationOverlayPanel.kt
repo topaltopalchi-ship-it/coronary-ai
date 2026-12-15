@@ -37,6 +37,15 @@ fun ResearchSegmentationOverlayPanel(
         return
     }
 
+    if (mask.width != image.width || mask.height != image.height) {
+        Text(
+            "پوشش نمایش داده نشد: ابعاد ماسک با تصویر نمایشی یکسان نیست. برای جلوگیری از جابه‌جایی یا تحریف مختصات، هم‌پوشانی متوقف شد.",
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall
+        )
+        return
+    }
+
     val overlay = produceState<Bitmap?>(initialValue = null, mask, backgroundClassIndex) {
         value = withContext(Dispatchers.Default) {
             renderClassIndexOverlay(mask, backgroundClassIndex)
