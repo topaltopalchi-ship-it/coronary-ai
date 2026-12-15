@@ -144,6 +144,16 @@ class ComplicationFrameIndexTests(unittest.TestCase):
             )
         self.assertFalse(self.output_path.exists())
 
+    def test_rejects_output_inside_source_dataset_root(self):
+        inside_jsonl = self.dataset_root / "index.jsonl"
+        inside_manifest = self.dataset_root / "index-manifest.json"
+        with self.assertRaisesRegex(ValueError, "outside the source dataset root"):
+            build_frame_index(
+                self.csv_path, self.sidecar_path, self.assets_path, self.dataset_root,
+                inside_jsonl, inside_manifest,
+            )
+        self.assertFalse(inside_jsonl.exists())
+
     def test_rejects_path_traversal_in_asset_inventory(self):
         payload = json.loads(self.assets_path.read_text())
         payload["assets"][0]["frames"][0]["path"] = "../outside.png"
