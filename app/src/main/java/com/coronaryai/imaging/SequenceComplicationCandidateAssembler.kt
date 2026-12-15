@@ -58,6 +58,9 @@ object SequenceComplicationCandidateAssembler {
             if (frame.analysis.inference.status != LocalInferenceStatus.OUTPUT_AVAILABLE) {
                 return rejected("A selected frame has no available inference output.")
             }
+            if (frame.analysis.sourceFrameMask == null) {
+                return rejected("A selected frame has no segmentation mask in original source-frame coordinates.")
+            }
             val provenance = frame.quality.provenance
             if (provenance.frameIndex !in 0L..Int.MAX_VALUE.toLong()) {
                 return rejected("A selected frame index cannot be represented safely.")
