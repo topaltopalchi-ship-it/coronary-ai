@@ -14,13 +14,15 @@ class ComplicationDatasetAnnotationValidatorTest {
         boxes: List<NormalizedEvidenceBox> =
             if (label == ComplicationAnnotationLabel.PRESENT)
                 listOf(NormalizedEvidenceBox(0, 0.2, 0.2, 0.4, 0.5))
-            else emptyList()
+            else emptyList(),
+        temporalEvidence: ComplicationTemporalEvidence = ComplicationTemporalEvidence()
     ) = ComplicationExpertAssessment(
         reviewerKey = reviewer,
         discipline = ComplicationReviewerDiscipline.INTERVENTIONAL_CARDIOLOGY,
         label = label,
         reviewedAtEpochMillis = 1_700_000_000_000L,
         evidenceBoxes = boxes,
+        temporalEvidence = temporalEvidence,
         rationaleCode = "VISIBLE_FINDING"
     )
 
@@ -121,6 +123,58 @@ class ComplicationDatasetAnnotationValidatorTest {
             case(type = CoronaryComplicationType.PERFORATION)
         )
         assertEquals(ComplicationAnnotationConsensus.INVALID, result.consensus)
+    }
+
+    @Test
+    fun positivePerforationRequiresExtravascularContrastEvidence() {
+        val noEvidence = ComplicationDatasetAnnotationValidator.validate(
+            case(
+                mode = ComplicationInputMode.CINE_SEQUENCE,
+                type = CoronaryComplicationType.PERFORATION
+            )
+        )
+        assertEquals(ComplicationAnnotationConsensus.INVALID, noEvidence.consensus)
+
+        val evidence = ComplicationTemporalEvidence(extravascularContrastEvidence = true)
+        val accepted = ComplicationDatasetAnnotationValidator.validate(
+            case(
+                mode = ComplicationInputMode.CINE_SEQUENCE,
+                type = CoronaryComplicationType.PERFORATION,
+                assessments = listOf(
+                    assessment("reviewer-a", ComplicationAnnotationLabel.PRESENT, temporalEvidence = evidence),
+                    assessment("reviewer-b", ComplicationAnnotationLabel.PRESENT, temporalEvidence = evidence)
+                )
+            )
+        )
+        assertEquals(ComplicationAnnotationConsensus.CONSENSUS_CONFIRMED_PRESENT, accepted.consensus)
+    }
+
+    @Test
+    fun positiveMyocardialBridgeRequiresSystoleDiastoleAndCompressionRelease() {
+        val incomplete = ComplicationDatasetAnnotationValidator.validate(
+            case(
+                mode = ComplicationInputMode.CINE_SEQUENCE,
+                type = CoronaryComplicationType.MYOCARDIAL_BRIDGE
+            )
+        )
+        assertEquals(ComplicationAnnotationConsensus.INVALID, incomplete.consensus)
+
+        val evidence = ComplicationTemporalEvidence(
+            cardiacPhaseByFrame = mapOf(0 to CardiacPhase.SYSTOLE, 1 to CardiacPhase.DIASTOLE),
+            systolicCompressionEvidence = true,
+            diastolicReleaseEvidence = true
+        )
+        val accepted = ComplicationDatasetAnnotationValidator.validate(
+            case(
+                mode = ComplicationInputMode.CINE_SEQUENCE,
+                type = CoronaryComplicationType.MYOCARDIAL_BRIDGE,
+                assessments = listOf(
+                    assessment("reviewer-a", ComplicationAnnotationLabel.PRESENT, temporalEvidence = evidence),
+                    assessment("reviewer-b", ComplicationAnnotationLabel.PRESENT, temporalEvidence = evidence)
+                )
+            )
+        )
+        assertEquals(ComplicationAnnotationConsensus.CONSENSUS_CONFIRMED_PRESENT, accepted.consensus)
     }
 
     @Test
