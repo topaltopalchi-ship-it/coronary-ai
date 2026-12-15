@@ -188,8 +188,14 @@ private fun CoronaryAiApp() {
                     val skeletonResult = analyzedFrame?.skeletonization
                     latestSkeletonGraph = (skeletonResult as? SkeletonizationResult.Extracted)?.graph
                     latestSkeletonStatus = when (skeletonResult) {
-                        is SkeletonizationResult.Extracted ->
-                            "خط مرکزی پژوهشی استخراج شد؛ تعداد پیکسل‌ها: ${skeletonResult.graph.skeletonPixels.size}."
+                        is SkeletonizationResult.Extracted -> {
+                            val pixelPath = skeletonResult.graph.simplePathMeasurementOrNull()
+                            if (pixelPath == null) {
+                                "گراف خط مرکزی پژوهشی استخراج شد؛ تعداد پیکسل‌ها: ${skeletonResult.graph.skeletonPixels.size}. به علت شاخه‌دار یا چرخه‌ای بودن، طول یک مسیر واحد محاسبه نشد."
+                            } else {
+                                "خط مرکزی پژوهشی استخراج شد؛ طول مسیر: ${"%.1f".format(pixelPath.pixelLength)} پیکسل. این مقدار طول ضایعه یا اندازه میلی‌متری نیست."
+                            }
+                        }
                         is SkeletonizationResult.Rejected ->
                             "خط مرکزی استخراج نشد: ${skeletonResult.reason}"
                         null -> "خط مرکزی در دسترس نیست؛ کلاس لومن یا خروجی معتبر مدل وجود ندارد."
