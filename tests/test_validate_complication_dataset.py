@@ -109,7 +109,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("de-identified" in issue for issue in result["issues"]))
-        self.assertTrue(any("governance reference" in issue for issue in result["issues"]))
+        self.assertTrue(any("ethics approval" in issue for issue in result["issues"]))
 
     def test_requires_distinct_reviewers_and_reports_disagreement(self):
         self.rows[0]["reviewer_id"] = "expert-b"
@@ -125,7 +125,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertTrue(result["passed"], result["issues"])
         self.assertTrue(any("disagreement requires adjudication" in warning for warning in result["warnings"]))
-        self.assertEqual(0, result["consensusEligibleCaseCount"])
+        self.assertEqual(2, result["consensusEligibleCaseCount"])  # the two unchanged cases remain eligible
 
     def test_requires_nonempty_train_validation_and_test_splits(self):
         self.rows = [row for row in self.rows if row["split"] != "test"]
