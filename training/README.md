@@ -370,3 +370,40 @@ python training/build_complication_segmentation_index.py \
 
 
 The training split must contain both exact-region positive masks and agreed-absent masks. Validation and test counts are reported independently; they must remain patient-disjoint from training. The JSONL contains pseudonymous case/patient/reviewer keys and local relative paths, so it is sensitive research metadata and must not be committed to GitHub. This builder prepares a data index only; it does not train a model, infer a complication, estimate diagnostic performance, or establish clinical validity. Each region is a separate task; a region model must not be presented as a complete complication detector.
+
+
+## Research-only binary complication-region segmentation trainer
+
+A separate U-Net trainer is provided for one exact complication/region pair per run. It is not a complete detector for a complication. Example targets include dissection/intimal_flap, perforation/extravascular_contrast, and myocardial_bridge/bridged_segment. Train each region as a separately versioned research model; do not combine the region outputs into a clinical diagnosis without a separately validated system.
+
+The trainer validates the region-index JSONL before training: exact schema, task identity, patient/case split isolation, unique reviewer-mask identities, local path containment, source-frame and mask SHA-256 values, matching dimensions, grayscale PNG masks, binary pixel values, and present/absent mask consistency. Every train/validation/test split must contain both present and absent targets and at least two distinct patient groups. It uses patient-disjoint splits, keeps reviewer masks separate, selects the probability threshold on validation data only, and evaluates the held-out test split once. Bootstrap intervals resample patient groups, not individual frames or reviewer masks.
+
+Install dependencies in the approved local environment:
+
+\`\`\`bash
+python -m venv .venv
+# Windows: .venv\\\\Scripts\\\\activate
+# Linux/macOS: source .venv/bin/activate
+pip install -r training/requirements.txt
+\`\`\`
+
+Example for one dissection subregion:
+
+\`\`\`bash
+python training/train_complication_region_segmenter.py \\\\
+  --index /secure/derived/dissection-intimal-flap-index.jsonl \\\\
+  --dataset-root /secure/data/source-assets \\\\
+  --mask-root /secure/derived/expert-masks \\\\
+  --complication-type dissection \\\\
+  --region intimal_flap \\\\
+  --output-dir /secure/model-output/dissection-intimal-flap-v0 \\\\
+  --model-version dissection-intimal-flap-v0.1 \\\\
+  --epochs 60 \\\\
+  --batch-size 2 \\\\
+  --image-size 512 \\\\
+  --learning-rate 0.0001
+\`\`\`
+
+The run exports a Keras model, a TensorFlow Lite artifact, a SHA-256 model manifest, and a research evaluation report. The threshold is chosen on validation pixels before test evaluation. The report includes held-out test pixel Dice, sensitivity, specificity, precision, and patient-cluster bootstrap uncertainty. Reviewer masks are correlated observations; the number of masks must not be presented as the number of independent patients.
+
+This script has not been run on the user's real angiography data. CI tests exercise only synthetic images and masks. A successful synthetic test or training run does not establish clinical validity, sensitivity to rare events, external generalization, or regulatory readiness. Do not use the model for diagnosis, PCI/CABG decisions, stent sizing, or treatment recommendations. Real training requires approved de-identified data, independent specialist annotation/overlay review, sufficient patient-level sample sizes, external validation, and appropriate clinical/regulatory oversight. Keep all source images, indexes, masks, checkpoints, and reports in the approved secure environment; never commit them to GitHub.
