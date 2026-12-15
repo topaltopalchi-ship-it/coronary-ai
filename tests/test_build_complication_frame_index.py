@@ -74,6 +74,30 @@ class ComplicationFrameIndexTests(unittest.TestCase):
                 {**common, "reviewer_id": "expert-b"},
             ])
 
+        # A structurally valid but unresolved case must remain out of the index.
+        rows.append({
+            "case_id": "case-needs-second-review",
+            "patient_group_id": "patient-unresolved",
+            "split": "train",
+            "source_id": "source-unresolved",
+            "source_sha256": "b" * 64,
+            "source_mode": "still_image",
+            "view_id": "LAO-CRA",
+            "vessel_segment_id": "LAD-2",
+            "complication_type": "dissection",
+            "frame_indices": "0",
+            "reviewer_id": "expert-pending",
+            "reviewer_discipline": "interventional_cardiology",
+            "label": "indeterminate",
+            "reviewed_at_epoch_ms": "1700000000000",
+            "evidence_boxes_json": "[]",
+            "temporal_evidence_json": "{}",
+            "rationale_code": "NEEDS_REVIEW",
+            "deidentified": "true",
+            "governance_reference": "IRB_APPROVAL_2026_01",
+            "adjudication_json": "",
+        })
+
         with self.csv_path.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=sorted(REQUIRED | {"adjudication_json"}))
             writer.writeheader()
@@ -124,6 +148,7 @@ class ComplicationFrameIndexTests(unittest.TestCase):
         )
         records = [json.loads(line) for line in self.output_path.read_text().splitlines()]
         self.assertEqual(3, result["recordCount"])
+        self.assertNotIn("case-needs-second-review", {item["case_id"] for item in records})
         self.assertEqual({"train", "val", "test"}, {item["split"] for item in records})
         self.assertTrue(all(item["label"] == "present" for item in records))
         self.assertTrue(all(item["researchOnly"] for item in records))
