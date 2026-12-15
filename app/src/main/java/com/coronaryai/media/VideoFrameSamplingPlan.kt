@@ -17,13 +17,20 @@ object VideoFrameSamplingPlan {
      * Widens the sampling interval for long videos so the bounded frame budget
      * covers the clip instead of stopping near its beginning.
      */
-    fun intervalForDuration(durationMs: Long, maxFrames: Int = DEFAULT_MAX_FRAMES): Long {
+    fun intervalForDuration(
+        durationMs: Long,
+        maxFrames: Int = DEFAULT_MAX_FRAMES,
+        minimumIntervalMs: Long = DEFAULT_INTERVAL_MS
+    ): Long {
         require(durationMs > 0L) { "Video duration must be positive." }
         require(maxFrames in 1..MAX_ALLOWED_FRAMES) {
             "Maximum frame count must be between 1 and $MAX_ALLOWED_FRAMES."
         }
+        require(minimumIntervalMs in MIN_INTERVAL_MS..MAX_INTERVAL_MS) {
+            "Minimum frame interval must be between $MIN_INTERVAL_MS and $MAX_INTERVAL_MS ms."
+        }
         val coverageInterval = kotlin.math.ceil(durationMs.toDouble() / maxFrames).toLong()
-        return maxOf(DEFAULT_INTERVAL_MS, coverageInterval).coerceAtMost(MAX_INTERVAL_MS)
+        return maxOf(minimumIntervalMs, coverageInterval).coerceAtMost(MAX_INTERVAL_MS)
     }
 
     fun timestamps(
