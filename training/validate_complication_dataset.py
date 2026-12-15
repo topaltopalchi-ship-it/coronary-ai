@@ -384,6 +384,18 @@ def validate_export_manifest(csv_path, sidecar_path, structural_report=None):
     if not isinstance(sidecar, dict):
         return {"passed": False, "issues": ["export sidecar must be a JSON object"]}
 
+    allowed_fields = {
+        "manifestSchema", "manifestVersion", "annotationSchemaVersion",
+        "csvFileName", "csvSha256", "csvByteLength", "caseCount",
+        "assessmentCount", "eligibleConsensusCaseCount", "excludedCaseCount",
+        "caseCountsByComplicationAndSplit", "eligibleLabelCountsByComplicationAndSplit",
+        "metadataOnly", "sourceImageBytesIncluded",
+        "deidentificationIndependentlyVerified", "clinicalValidityEstablished",
+    }
+    unexpected_fields = set(sidecar) - allowed_fields
+    if unexpected_fields:
+        issues.append("export sidecar contains unsupported fields; possible unapproved metadata")
+
     if sidecar.get("manifestSchema") != "coronary-ai.complication-dataset-export":
         issues.append("unsupported export sidecar schema")
     if type(sidecar.get("manifestVersion")) is not int or sidecar.get("manifestVersion") != 1:
@@ -438,6 +450,10 @@ def validate_export_manifest(csv_path, sidecar_path, structural_report=None):
         eligible_counts = sidecar.get("eligibleLabelCountsByComplicationAndSplit")
         report_case_counts = structural_report.get("complicationCaseCountsBySplit", {})
         report_eligible_counts = structural_report.get("consensusEligibleLabelCountsByComplicationAndSplit", {})
+        if not isinstance(case_counts, dict) or set(case_counts) != TYPES:
+            issues.append("export sidecar case-count complication keys do not match the supported schema")
+        if not isinstance(eligible_counts, dict) or set(eligible_counts) != TYPES:
+            issues.append("export sidecar eligible-label complication keys do not match the supported schema")
         for complication in sorted(TYPES):
             sidecar_case_row = case_counts.get(complication) if isinstance(case_counts, dict) else None
             sidecar_eligible_row = eligible_counts.get(complication) if isinstance(eligible_counts, dict) else None
@@ -446,6 +462,11 @@ def validate_export_manifest(csv_path, sidecar_path, structural_report=None):
             if not isinstance(sidecar_case_row, dict) or not isinstance(sidecar_eligible_row, dict):
                 issues.append(f"export sidecar aggregate rows are missing for {complication}")
                 continue
+            expected_splits = {"train", "val", "test", "excluded"}
+            if set(sidecar_case_row) != expected_splits:
+                issues.append(f"export sidecar case-count split keys are invalid for {complication}")
+            if set(sidecar_eligible_row) != expected_splits:
+                issues.append(f"export sidecar eligible-label split keys are invalid for {complication}")
             for split in ("train", "val", "test", "excluded"):
                 declared_case_count = sidecar_case_row.get(split)
                 if type(declared_case_count) is not int or declared_case_count < 0:
@@ -456,6 +477,8 @@ def validate_export_manifest(csv_path, sidecar_path, structural_report=None):
                 if not isinstance(declared_labels, dict):
                     issues.append(f"export sidecar eligible-label counts are missing for {complication}/{split}")
                     continue
+                if set(declared_labels) != {"present", "absent"}:
+                    issues.append(f"export sidecar label keys are invalid for {complication}/{split}")
                 report_labels = report_eligible_row.get(split, {})
                 for label in ("present", "absent"):
                     declared_label_count = declared_labels.get(label)
