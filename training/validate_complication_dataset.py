@@ -23,7 +23,7 @@ CONTROLLED_CODE = re.compile(r"^[A-Z0-9_]{2,48}$")
 REQUIRED = {
     "case_id", "patient_group_id", "split", "source_id", "source_sha256",
     "source_mode", "view_id", "vessel_segment_id", "complication_type",
-    "frame_indices", "reviewer_id", "reviewer_discipline", "label",
+    "frame_indices", "reviewer_id", "reviewer_discipline", "label", "temporal_evidence_json",
     "reviewed_at_epoch_ms", "evidence_boxes_json", "rationale_code",
     "deidentified", "governance_reference"
 }
@@ -34,6 +34,38 @@ def _parse_frames(value):
     if not frames or any(frame < 0 for frame in frames) or len(frames) != len(set(frames)):
         raise ValueError("frame_indices must be unique non-negative integers")
     return frames
+
+
+def _parse_temporal_evidence(value, valid_frames, complication, label):
+    try:
+        evidence = json.loads(value or "{}")
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"temporal_evidence_json is invalid JSON: {exc}") from exc
+    if not isinstance(evidence, dict):
+        raise ValueError("temporal_evidence_json must be a JSON object")
+    phase_by_frame = evidence.get("phase_by_frame", {})
+    if not isinstance(phase_by_frame, dict):
+        raise ValueError("phase_by_frame must be a JSON object")
+    allowed_phases = {"systole", "diastole", "unknown"}
+    for frame_key, phase in phase_by_frame.items():
+        try:
+            frame = int(frame_key)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("phase_by_frame keys must be source frame indices") from exc
+        if frame not in valid_frames or phase not in allowed_phases:
+            raise ValueError("cardiac phase must reference a selected frame and use a controlled phase value")
+    boolean_fields = ("extravascular_contrast_evidence", "systolic_compression_evidence", "diastolic_release_evidence")
+    if any(field in evidence and not isinstance(evidence[field], bool) for field in boolean_fields):
+        raise ValueError("temporal evidence flags must be booleans")
+    if label == "present" and complication == "perforation" and evidence.get("extravascular_contrast_evidence") is not True:
+        raise ValueError("positive perforation labels require extravascular contrast evidence")
+    if label == "present" and complication == "myocardial_bridge":
+        phases = set(phase_by_frame.values())
+        if not {"systole", "diastole"}.issubset(phases):
+            raise ValueError("positive myocardial_bridge labels require both systolic and diastolic frame labels")
+        if evidence.get("systolic_compression_evidence") is not True or evidence.get("diastolic_release_evidence") is not True:
+            raise ValueError("positive myocardial_bridge labels require compression and release evidence")
+    return evidence
 
 
 def _parse_boxes(value, valid_frames, label):
@@ -106,6 +138,9 @@ def validate(manifest: Path):
                     raise ValueError("Cine cases require at least two source frames")
                 if complication in {"perforation", "myocardial_bridge"} and source_mode != "cine_sequence":
                     raise ValueError("perforation and myocardial_bridge cases require Cine sequences")
+                temporal_evidence = _parse_temporal_evidence(
+                    row["temporal_evidence_json"], set(frames), complication, label
+                )
                 boxes = _parse_boxes(row["evidence_boxes_json"], set(frames), label)
                 record = {
                     "case_id": case_id, "patient_group_id": patient, "split": split,
