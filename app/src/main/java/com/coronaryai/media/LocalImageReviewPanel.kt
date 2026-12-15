@@ -55,6 +55,7 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
     var panY by remember(uri) { mutableFloatStateOf(0f) }
     var primaryAngleText by remember(uri) { mutableStateOf("") }
     var secondaryAngleText by remember(uri) { mutableStateOf("") }
+    var projectionLabelText by remember(uri) { mutableStateOf("") }
 
     LaunchedEffect(uri) {
         var decoded: Bitmap? = null
@@ -134,7 +135,7 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
         }
     }
 
-    LaunchedEffect(preparedFrame, primaryAngleText, secondaryAngleText) {
+    LaunchedEffect(preparedFrame, primaryAngleText, secondaryAngleText, projectionLabelText) {
         val frame = preparedFrame ?: return@LaunchedEffect
         val callbackBitmap = frame.bitmap.copy(Bitmap.Config.ARGB_8888, false)
             ?: run {
@@ -145,7 +146,8 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
             frame.copy(
                 bitmap = callbackBitmap,
                 sourcePrimaryAngleDegrees = parseCArmAngleDegrees(primaryAngleText),
-                sourceSecondaryAngleDegrees = parseCArmAngleDegrees(secondaryAngleText)
+                sourceSecondaryAngleDegrees = parseCArmAngleDegrees(secondaryAngleText),
+                sourceViewIdentifier = projectionLabelText.trim().takeIf { it.isNotEmpty() }
             )
         )
     }
@@ -182,6 +184,13 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                 label = { Text("زاویه ثانویه C-arm (درجه)؛ اختیاری") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = projectionLabelText,
+                onValueChange = { projectionLabelText = it },
+                label = { Text("برچسب نما (مثلاً RAO / LAO؛ اختیاری)") },
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             metadataStatus?.let {
