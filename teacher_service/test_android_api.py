@@ -86,3 +86,30 @@ def test_android_endpoint_requires_bearer_token(monkeypatch):
     response = TestClient(app.app).post("/api/v1/predict", json=_request_payload())
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+
+def test_android_endpoint_rejects_non_json_content_type(monkeypatch):
+    monkeypatch.setenv("CORONARY_TEACHER_API_KEY", "test-secret")
+    response = TestClient(app.app).post(
+        "/api/v1/predict",
+        content=b"{}",
+        headers={"Authorization": "Bearer test-secret", "Content-Type": "text/plain"},
+    )
+    assert response.status_code == 415
+    assert response.json()["error"]["code"] == "INVALID_CONTENT_TYPE"
+
+
+def test_android_endpoint_rejects_oversized_declared_body(monkeypatch):
+    monkeypatch.setenv("CORONARY_TEACHER_API_KEY", "test-secret")
+    response = TestClient(app.app).post(
+        "/api/v1/predict",
+        content=b"{}",
+        headers={
+            "Authorization": "Bearer test-secret",
+            "Content-Type": "application/json",
+            "Content-Length": str(app.MAX_REQUEST_BYTES + 1),
+        },
+    )
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "REQUEST_TOO_LARGE"
