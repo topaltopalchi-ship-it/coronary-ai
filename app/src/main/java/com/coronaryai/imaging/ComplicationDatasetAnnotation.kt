@@ -17,6 +17,9 @@ enum class ComplicationAnnotationConsensus {
     CONSENSUS_CONFIRMED_PRESENT,
     CONSENSUS_CONFIRMED_ABSENT,
     ADJUDICATION_REQUIRED,
+    ADJUDICATED_PRESENT,
+    ADJUDICATED_ABSENT,
+    ADJUDICATED_INDETERMINATE,
     INDETERMINATE,
     INVALID
 }
@@ -50,6 +53,15 @@ data class ComplicationExpertAssessment(
     val rationaleCode: String
 )
 
+data class ComplicationAdjudication(
+    /** Pseudonymous adjudicator key; must be independent of the initial reviewers. */
+    val adjudicatorKey: String,
+    val finalLabel: ComplicationAnnotationLabel,
+    val reviewedAtEpochMillis: Long,
+    val evidenceBoxes: List<NormalizedEvidenceBox> = emptyList(),
+    val rationaleCode: String
+)
+
 data class ComplicationDatasetCase(
     val caseKey: String,
     /** Stable pseudonymous patient-group key used to prevent patient-level split leakage. */
@@ -66,7 +78,8 @@ data class ComplicationDatasetCase(
     val deidentified: Boolean,
     /** Ethics approval, consent, or documented waiver reference; no patient data. */
     val governanceApprovalReference: String,
-    val assessments: List<ComplicationExpertAssessment>
+    val assessments: List<ComplicationExpertAssessment>,
+    val adjudication: ComplicationAdjudication? = null
 )
 
 data class ComplicationAnnotationValidation(
@@ -153,6 +166,39 @@ object ComplicationDatasetAnnotationValidator {
             }
         }
 
+        case.adjudication?.let { adjudication ->
+            if (case.assessments.size < 2) {
+                issues += "Adjudication requires at least two independent initial assessments."
+            }
+            if (adjudication.adjudicatorKey.isBlank() ||
+                adjudication.adjudicatorKey in case.assessments.map { it.reviewerKey }
+            ) issues += "Adjudicator must have a distinct pseudonymous key from the initial reviewers."
+            if (adjudication.reviewedAtEpochMillis <= 0L) {
+                issues += "Adjudication requires a valid review timestamp."
+            }
+            if (!rationalePattern.matches(adjudication.rationaleCode)) {
+                issues += "Adjudication rationale must use a controlled code."
+            }
+            if (adjudication.finalLabel == ComplicationAnnotationLabel.PRESENT &&
+                adjudication.evidenceBoxes.isEmpty()
+            ) issues += "A positive adjudication requires localized evidence."
+            if (adjudication.finalLabel == ComplicationAnnotationLabel.ABSENT &&
+                adjudication.evidenceBoxes.isNotEmpty()
+            ) issues += "An absent adjudication must not contain positive-finding evidence boxes."
+            if (adjudication.evidenceBoxes.any { box ->
+                    box.frameIndex !in validFrameSet ||
+                        !box.xMin.isFinite() || !box.yMin.isFinite() ||
+                        !box.xMax.isFinite() || !box.yMax.isFinite() ||
+                        box.xMin < 0.0 || box.yMin < 0.0 ||
+                        box.xMax > 1.0 || box.yMax > 1.0 ||
+                        box.xMin >= box.xMax || box.yMin >= box.yMax
+                }
+            ) issues += "Adjudication evidence boxes must be valid normalized regions on source frames."
+            if (labelsForAdjudication(case.assessments).size < 2) {
+                issues += "Adjudication is only valid when initial reviewers disagree."
+            }
+        }
+
         if (issues.isNotEmpty()) {
             return ComplicationAnnotationValidation(
                 consensus = ComplicationAnnotationConsensus.INVALID,
@@ -161,7 +207,15 @@ object ComplicationDatasetAnnotationValidator {
         }
 
         val labels = case.assessments.map { it.label }.toSet()
+        val adjudicatedConsensus = case.adjudication?.let { adjudication ->
+            when (adjudication.finalLabel) {
+                ComplicationAnnotationLabel.PRESENT -> ComplicationAnnotationConsensus.ADJUDICATED_PRESENT
+                ComplicationAnnotationLabel.ABSENT -> ComplicationAnnotationConsensus.ADJUDICATED_ABSENT
+                ComplicationAnnotationLabel.INDETERMINATE -> ComplicationAnnotationConsensus.ADJUDICATED_INDETERMINATE
+            }
+        }
         val consensus = when {
+            adjudicatedConsensus != null -> adjudicatedConsensus
             case.assessments.size < 2 -> ComplicationAnnotationConsensus.NEEDS_SECOND_REVIEW
             labels.size > 1 -> ComplicationAnnotationConsensus.ADJUDICATION_REQUIRED
             labels.single() == ComplicationAnnotationLabel.PRESENT ->
@@ -182,6 +236,10 @@ object ComplicationDatasetAnnotationValidator {
  * more than one of TRAIN, VALIDATION, or TEST. EXCLUDED records are not used
  * for training or evaluation and may coexist with a retained split record.
  */
+private fun labelsForAdjudication(
+    assessments: List<ComplicationExpertAssessment>
+): Set<ComplicationAnnotationLabel> = assessments.map { it.label }.toSet()
+
 object ComplicationDatasetSplitValidator {
     fun validate(cases: List<ComplicationDatasetCase>): List<String> {
         val issues = mutableListOf<String>()
