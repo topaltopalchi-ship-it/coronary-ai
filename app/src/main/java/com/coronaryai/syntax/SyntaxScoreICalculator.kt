@@ -31,7 +31,8 @@ data class SyntaxScoreIResult(
     val diffuseSmallVesselPoints: Int,
     val totalScore: Double,
     val researchOnly: Boolean = true,
-    val requiresSpecialistConfirmation: Boolean = true
+    val requiresSpecialistConfirmation: Boolean = true,
+    val assessmentSource: SyntaxAssessmentSource = SyntaxAssessmentSource.SPECIALIST_REVIEW
 ) {
     init {
         require(lesionScores.isNotEmpty() && lesionScores.size <= 12)
@@ -44,7 +45,7 @@ data class SyntaxScoreIResult(
     }
 }
 
-/** Research-only calculator; all inputs and outputs require specialist confirmation. */
+/** Research-only calculator; input provenance is retained in the result and must be interpreted accordingly. */
 object SyntaxScoreICalculator {
     fun calculate(input: SyntaxScoreIInput): SyntaxScoreIResult {
         require(input.leftAndRightSystemsReviewed)
@@ -88,7 +89,10 @@ object SyntaxScoreICalculator {
             dominance = input.dominance,
             lesionScores = lesionScores,
             diffuseSmallVesselPoints = diffusePoints,
-            totalScore = lesionScores.sumOf { it.totalPoints } + diffusePoints
+            totalScore = lesionScores.sumOf { it.totalPoints } + diffusePoints,
+            // Every research-stage score remains pending explicit specialist confirmation.
+            requiresSpecialistConfirmation = true,
+            assessmentSource = input.assessmentSource
         )
     }
 }

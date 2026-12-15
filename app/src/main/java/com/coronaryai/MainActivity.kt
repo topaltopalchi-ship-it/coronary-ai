@@ -386,6 +386,25 @@ private fun CoronaryAiApp() {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ElevatedCard(
+                        onClick = { activeDashboardSection = "single-image" },
+                        modifier = Modifier.fillMaxWidth().height(104.dp),
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF15546A))
+                    ) {
+                        Row(
+                            Modifier.fillMaxSize().padding(12.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("🖼️", style = MaterialTheme.typography.headlineMedium)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("تحلیل تک‌تصویر آنژیوگرافی", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                                Text("ورود یک عکس ثابت و بازبینی کیفیت تصویر", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ElevatedCard(
                         onClick = { activeDashboardSection = "training" },
                         modifier = Modifier.weight(1f).height(112.dp),
                         colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF174B62))
@@ -403,7 +422,7 @@ private fun CoronaryAiApp() {
                         TextButton(onClick = { activeDashboardSection = "home" }) { Text("← بازگشت به داشبورد") }
                         Spacer(Modifier.weight(1f))
                         Text(
-                            when (activeDashboardSection) { "camera" -> "دوربین زنده"; "import" -> "ورود فایل"; "model" -> "مدیریت مدل"; "training" -> "آموزش پژوهشی"; else -> "داشبورد" },
+                            when (activeDashboardSection) { "camera" -> "دوربین زنده"; "import" -> "ورود فایل"; "single-image" -> "تحلیل تک‌تصویر"; "model" -> "مدیریت مدل"; "training" -> "آموزش پژوهشی"; else -> "داشبورد" },
                             color = androidx.compose.ui.graphics.Color.White,
                             style = MaterialTheme.typography.titleSmall
                         )
@@ -556,21 +575,33 @@ private fun CoronaryAiApp() {
                         }
                     )
                 }
-                if (activeDashboardSection == "import") {
-                    LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor, segmentationSpec ->
-                        if (sequenceCoordinator == null) {
-                            sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
-                                frameCoordinator = OfflineFrameAnalysisCoordinator(
-                                    pipeline = OfflineSegmentationPipeline(runtime),
-                                    inputWidth = descriptor.inputWidth,
-                                    inputHeight = descriptor.inputHeight,
-                                    segmentationSpec = segmentationSpec
+                if (activeDashboardSection == "import" || activeDashboardSection == "single-image") {
+                    if (activeDashboardSection == "import") {
+                        LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor, segmentationSpec ->
+                            if (sequenceCoordinator == null) {
+                                sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
+                                    frameCoordinator = OfflineFrameAnalysisCoordinator(
+                                        pipeline = OfflineSegmentationPipeline(runtime),
+                                        inputWidth = descriptor.inputWidth,
+                                        inputHeight = descriptor.inputHeight,
+                                        segmentationSpec = segmentationSpec
+                                    )
                                 )
-                            )
-                            frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
+                                frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
+                            }
+                        })
+                    } else {
+                        ElevatedCard {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("ورود مستقل یک تصویر ثابت", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "این مسیر فقط فایل تصویری را می‌پذیرد؛ ویدئو و DICOM در این بخش انتخاب نمی‌شوند. پس از بارگذاری، تصویر برای بازبینی و کنترل کیفیت فنی نمایش داده می‌شود.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
-                    })
-                    MediaImportPanel { asset ->
+                    }
+                    MediaImportPanel(imagesOnly = activeDashboardSection == "single-image") { asset ->
                         analysisGeneration += 1
                         latestImportedDicomFrames?.closeOwner()
                         latestImportedDicomFrames = null

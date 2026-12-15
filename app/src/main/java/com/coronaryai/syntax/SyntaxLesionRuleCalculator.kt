@@ -9,8 +9,8 @@ data class SyntaxLesionRuleBreakdown(
 
 object SyntaxLesionRuleCalculator {
     fun calculate(lesion: SyntaxLesionInput): SyntaxLesionRuleBreakdown {
-        require(lesion.modifierAssessmentConfirmed) {
-            "SYNTAX modifier scoring requires specialist confirmation that every modifier was assessed, including absent findings"
+        require(lesion.modifierAssessmentComplete) {
+            "SYNTAX modifier scoring requires complete evidence for every modifier, including absent findings"
         }
         require(lesion.lesionLengthMm != null) {
             "SYNTAX scoring requires a specialist-measured lesion length; an unknown length cannot be treated as 20 mm or less"
