@@ -49,6 +49,7 @@ class ZeroGpuTeacherClient(
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) { "IMAGE_ENCODING_FAILED" }
             out.toByteArray()
         }
+        require(imageBytes.size <= MAX_IMAGE_BYTES) { "FRAME_PAYLOAD_TOO_LARGE" }
         val digest = sha256(imageBytes)
         val body = JSONObject()
             .put("schema_version", "1.0")
@@ -129,6 +130,7 @@ class ZeroGpuTeacherClient(
     companion object {
         private const val MAX_EDGE = 2048
         private const val MAX_PIXELS = 4_194_304L
+        private const val MAX_IMAGE_BYTES = 18 * 1024 * 1024
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 60_000
     }
