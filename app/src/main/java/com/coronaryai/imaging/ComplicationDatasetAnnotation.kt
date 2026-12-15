@@ -59,6 +59,7 @@ data class ComplicationAdjudication(
     val finalLabel: ComplicationAnnotationLabel,
     val reviewedAtEpochMillis: Long,
     val evidenceBoxes: List<NormalizedEvidenceBox> = emptyList(),
+    val temporalEvidence: ComplicationTemporalEvidence = ComplicationTemporalEvidence(),
     val rationaleCode: String
 )
 
@@ -194,6 +195,23 @@ object ComplicationDatasetAnnotationValidator {
                         box.xMin >= box.xMax || box.yMin >= box.yMax
                 }
             ) issues += "Adjudication evidence boxes must be valid normalized regions on source frames."
+            val adjudicatedTemporal = adjudication.temporalEvidence
+            if (adjudicatedTemporal.cardiacPhaseByFrame.keys.any { it !in validFrameSet }) {
+                issues += "Adjudication cardiac-phase labels must reference frames belonging to this case."
+            }
+            if (adjudication.finalLabel == ComplicationAnnotationLabel.PRESENT &&
+                case.complicationType == CoronaryComplicationType.PERFORATION &&
+                !adjudicatedTemporal.extravascularContrastEvidence
+            ) issues += "Positive perforation adjudication requires extravascular contrast evidence."
+            if (adjudication.finalLabel == ComplicationAnnotationLabel.PRESENT &&
+                case.complicationType == CoronaryComplicationType.MYOCARDIAL_BRIDGE
+            ) {
+                val phases = adjudicatedTemporal.cardiacPhaseByFrame.values.toSet()
+                if (CardiacPhase.SYSTOLE !in phases || CardiacPhase.DIASTOLE !in phases ||
+                    !adjudicatedTemporal.systolicCompressionEvidence ||
+                    !adjudicatedTemporal.diastolicReleaseEvidence
+                ) issues += "Positive myocardial-bridge adjudication requires systolic/diastolic phases and compression/release evidence."
+            }
             if (labelsForAdjudication(case.assessments).size < 2) {
                 issues += "Adjudication is only valid when initial reviewers disagree."
             }
