@@ -4,6 +4,8 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 
 class ComplicationDatasetCsvExporterTest {
 
@@ -33,6 +35,33 @@ class ComplicationDatasetCsvExporterTest {
             adjudication.getJSONObject("temporal_evidence")
                 .getBoolean("extravascular_contrast_evidence")
         )
+    }
+
+    @Test
+    fun exportsVersionedManifestWithCsvChecksumAndAggregateCountsOnly() {
+        val bundle = ComplicationDatasetCsvExporter.exportBundle(listOf(sampleCase()))
+        val manifest = JSONObject(bundle.manifestJson)
+        val expectedHash = MessageDigest.getInstance("SHA-256")
+            .digest(bundle.csvContent.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
+        assertEquals("coronary-ai.complication-dataset-export", manifest.getString("manifestSchema"))
+        assertEquals(1, manifest.getInt("manifestVersion"))
+        assertEquals("complication-annotations.csv", manifest.getString("csvFileName"))
+        assertEquals(expectedHash, manifest.getString("csvSha256"))
+        assertEquals(bundle.csvContent.toByteArray(StandardCharsets.UTF_8).size, manifest.getInt("csvByteLength"))
+        assertEquals(1, manifest.getInt("caseCount"))
+        assertEquals(2, manifest.getInt("assessmentCount"))
+        assertEquals(1, manifest.getInt("eligibleConsensusCaseCount"))
+        assertEquals(1, manifest.getJSONObject("eligibleLabelCountsByComplicationAndSplit")
+            .getJSONObject("perforation").getJSONObject("train").getInt("present"))
+        assertTrue(manifest.getBoolean("metadataOnly"))
+        assertTrue(!manifest.getBoolean("sourceImageBytesIncluded"))
+        assertTrue(!manifest.getBoolean("deidentificationIndependentlyVerified"))
+        assertTrue(!manifest.getBoolean("clinicalValidityEstablished"))
+        assertTrue(!bundle.manifestJson.contains("pseudonymous-patient-01"))
+        assertTrue(!bundle.manifestJson.contains("expert-a"))
+        assertTrue(!bundle.manifestJson.contains("source-001"))
     }
 
     @Test
