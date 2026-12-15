@@ -238,3 +238,49 @@ python training/evaluate_complication_models.py \
 ```
 
 The report includes per-complication confusion matrix, sensitivity, specificity, PPV, NPV, accuracy, balanced accuracy, F1, AUROC, AUPRC, Brier score, reliability-bin summaries, abstention count, coverage, and selective accuracy. The abstention band is fixed before evaluation; cases inside the inclusive band are abstained, not silently classified. Metrics are descriptive and may be undefined when the test set lacks positive or negative examples. The report also includes deterministic 95% percentile intervals from 1,000 patient-cluster bootstrap replicates (seed 20261215); cases are resampled by patient group, never as independent frames. Intervals are omitted when fewer than two patient groups are available, and individual metrics may have fewer valid replicates when a resample contains only one class. These small-sample intervals are descriptive research summaries, not evidence of clinical performance. This evaluator does not train a model or tune thresholds. Its report is explicitly research-only and forbids treatment recommendations. Keep prediction files and generated reports in the approved secure environment; never commit patient-level data or identifiers.
+
+
+## Expert polygon annotations for complication segmentation (research only)
+
+The earlier annotation workflow stores normalized evidence boxes. A box is useful for localization but is **not** a pixel-level segmentation target. For a future segmentation experiment, this PR adds a separate JSONL polygon-annotation contract. Each record describes one expert's annotation of one selected source frame. Keep the JSONL, source files, and any derived raster masks inside the institution-approved secure environment.
+
+Each line has exactly these fields:
+
+```json
+{
+  "schema": "coronary-ai.complication-polygon-annotations",
+  "version": 1,
+  "case_id": "pseudonymous-case-key",
+  "patient_group_id": "pseudonymous-patient-key",
+  "split": "train",
+  "complication_type": "dissection",
+  "source_id": "pseudonymous-source-key",
+  "source_sha256": "64-lowercase-hex-characters",
+  "source_mode": "still_image",
+  "frame_index": 3,
+  "reviewer_id": "pseudonymous-reviewer-key",
+  "reviewer_discipline": "interventional_cardiology",
+  "label": "present",
+  "polygons": [
+    {
+      "region": "intimal_flap",
+      "points": [[0.10, 0.10], [0.80, 0.10], [0.70, 0.60], [0.20, 0.80]]
+    }
+  ],
+  "reviewed_at_epoch_ms": 1760000000000,
+  "governance_reference": "IRB-APPROVAL-REFERENCE",
+  "deidentified": true
+}
+```
+
+Coordinates are normalized to the original source frame, with x and y in [0,1]. Polygons must have at least three unique finite vertices, positive area, and no self-intersections. Allowed region labels are complication-specific: dissection (`intimal_flap`, `false_lumen`, `dissection_extent`); perforation (`extravascular_contrast`); myocardial bridge (`bridged_segment`, `systolic_compression`, `diastolic_release`). Perforation and myocardial-bridge records require Cine mode.
+
+Validate locally:
+
+```bash
+python training/validate_complication_polygon_annotations.py \
+  --annotations /secure/data/complication-polygons.jsonl \
+  --report /secure/reports/complication-polygon-validation.json
+```
+
+A frame is eligible for a research target only when at least two distinct reviewers provide the same non-indeterminate case/frame label and provenance agrees. Disagreement and insufficient review remain unresolved; the validator never merges expert polygons into synthetic ground truth. The validator does not rasterize masks, infer disease, train models, or establish clinical validity. Pixel-mask generation must be a separate reviewed step that preserves each expert's original contour and source-frame provenance.
