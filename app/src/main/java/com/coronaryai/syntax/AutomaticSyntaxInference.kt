@@ -219,6 +219,13 @@ object AutomaticSyntaxReadinessGate {
             fun present(name: String) =
                 lesion.modifiers[name]?.state == AutomaticFeatureEvidence.State.PRESENT
 
+            fun checkInteger(name: String, prediction: AutomaticNumericPrediction?) {
+                val value = prediction?.value
+                if (value == null || prediction.confidence < minimumConfidence ||
+                    value < 0.0 || kotlin.math.abs(value - value.toInt().toDouble()) > 1e-6
+                ) reasons += "${prefix}_${name}_MUST_BE_CONFIDENT_INTEGER"
+            }
+
             if (present("chronic_total_occlusion")) {
                 val cto = lesion.cto
                 if (cto == null) reasons += "${prefix}_CTO_DETAILS_MISSING" else {
@@ -226,6 +233,7 @@ object AutomaticSyntaxReadinessGate {
                     checkAdvanced("CTO_BLUNT_STUMP", cto.bluntStump)
                     checkAdvanced("CTO_BRIDGING_COLLATERALS", cto.bridgingCollaterals)
                     checkAdvancedNumeric("CTO_NON_VISIBLE_DISTAL_SEGMENTS", cto.nonVisibleDistalSegments, 0.0, 20.0)
+                    checkInteger("CTO_NON_VISIBLE_DISTAL_SEGMENTS", cto.nonVisibleDistalSegments)
                     checkAdvanced("CTO_SIDE_BRANCH_AT_OCCLUSION", cto.sideBranchAtOcclusion)
                     checkAdvanced("CTO_SIDE_BRANCH_PATTERN", cto.sideBranchPattern)
                 }
@@ -247,6 +255,7 @@ object AutomaticSyntaxReadinessGate {
                 if (tri == null) reasons += "${prefix}_TRIFURCATION_DETAILS_MISSING" else {
                     checkAdvanced("TRIFURCATION_JUNCTION", tri.junction)
                     checkAdvancedNumeric("TRIFURCATION_DISEASED_COUNT", tri.diseasedSegmentCount, 1.0, 4.0)
+                    checkInteger("TRIFURCATION_DISEASED_COUNT", tri.diseasedSegmentCount)
                     if (tri.branchDiametersMm.size != 3 ||
                         tri.branchDiametersMm.any { it.value == null || it.confidence < minimumConfidence || it.value < 1.5 }
                     ) reasons += "${prefix}_TRIFURCATION_BRANCH_DIAMETERS_INVALID_OR_UNCERTAIN"
@@ -257,10 +266,18 @@ object AutomaticSyntaxReadinessGate {
             }
             if (present("severe_proximal_tortuosity")) {
                 checkAdvancedNumeric("TORTUOSITY_BENDS_GE_90", lesion.proximalBendsAtLeast90Degrees, 0.0, 20.0)
+                checkInteger("TORTUOSITY_BENDS_GE_90", lesion.proximalBendsAtLeast90Degrees)
                 checkAdvancedNumeric("TORTUOSITY_BENDS_45_TO_89", lesion.proximalBends45To89Degrees, 0.0, 20.0)
+                checkInteger("TORTUOSITY_BENDS_45_TO_89", lesion.proximalBends45To89Degrees)
             }
             if (present("double_ostium") && !present("aorto_ostial")) {
                 reasons += "${prefix}_DOUBLE_OSTIUM_REQUIRES_AORTO_OSTIAL"
+            }
+            if (present("bifurcation") && present("trifurcation")) {
+                reasons += "${prefix}_BIFURCATION_AND_TRIFURCATION_CONFLICT"
+            }
+            if ((stenosis.value == 100.0) != present("chronic_total_occlusion")) {
+                reasons += "${prefix}_CTO_AND_STENOSIS_CONFLICT"
             }
         }
 
