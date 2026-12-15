@@ -3,6 +3,7 @@
 import csv
 from collections import defaultdict
 from pathlib import Path
+from PIL import Image
 
 FINDINGS = ("dissection", "perforation", "myocardial_bridge")
 LABELS = {"PRESENT", "ABSENT", "INDETERMINATE", "NOT_ASSESSABLE"}
@@ -44,8 +45,16 @@ def validate_manifest(path):
             if split not in SPLITS: issue("split must be train, val or test")
             if not all((patient, case, source, protocol)): issue("patient/case/source/protocol IDs are required")
             if not frame.isdigit(): issue("frame_index must be a non-negative integer")
-            if not image.is_relative_to(root): issue("image_path must remain inside manifest directory")
-            elif not image.is_file(): issue(f"image file does not exist: {row['image_path']}")
+            if not image.is_relative_to(root):
+                issue("image_path must remain inside manifest directory")
+            elif not image.is_file():
+                issue(f"image file does not exist: {row['image_path']}")
+            else:
+                try:
+                    with Image.open(image) as frame_image:
+                        frame_image.verify()
+                except Exception:
+                    issue(f"image file is unreadable or corrupt: {row['image_path']}")
             if not view: issue("view_identifier is required")
             if phase not in {"SYSTOLE", "DIASTOLE", "UNKNOWN"}: issue("invalid cardiac_phase")
             if adequate not in {"true", "false"}: issue("adequate_visualization must be true or false")
@@ -66,12 +75,16 @@ def validate_manifest(path):
 
     split_patients = defaultdict(set)
     unique_frames = set()
+    unique_images = set()
     for row in rows:
         split_patients[row["split"]].add(row["patient_id"])
         key = (row["source_id"], row["frame_index"])
         if key in unique_frames:
             issues.append(f"duplicate source_id/frame_index: {key}")
         unique_frames.add(key)
+        if row["image"] in unique_images:
+            issues.append(f"duplicate image path: {row['image']}")
+        unique_images.add(row["image"])
     for split in SPLITS:
         if not split_patients[split]:
             issues.append(f"split '{split}' is empty")
