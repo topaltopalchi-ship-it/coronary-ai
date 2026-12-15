@@ -131,6 +131,7 @@ def _parse_adjudication(value, valid_frames, complication):
 
 def validate(manifest: Path):
     issues, warnings = [], []
+    invalid_case_ids = set()
     cases = defaultdict(list)
     patient_splits = defaultdict(set)
     case_splits = defaultdict(set)
@@ -142,6 +143,7 @@ def validate(manifest: Path):
             raise ValueError(f"CSV missing required columns: {missing}")
         for line, row in enumerate(reader, start=2):
             prefix = f"line {line}: "
+            case_id = None
             try:
                 case_id = row["case_id"].strip()
                 patient = row["patient_group_id"].strip()
@@ -194,6 +196,8 @@ def validate(manifest: Path):
                     patient_splits[patient].add(split)
             except (ValueError, TypeError, KeyError) as exc:
                 issues.append(prefix + str(exc))
+                if case_id:
+                    invalid_case_ids.add(case_id)
 
     for case_id, rows in cases.items():
         first = rows[0]
@@ -239,22 +243,75 @@ def validate(manifest: Path):
 
     eligible = 0
     consensus_outcomes = defaultdict(int)
-    for rows in cases.values():
-        labels = {r["label"] for r in rows}
-        adjudication = rows[0]["adjudication"]
-        independent_reviews = len(rows) >= 2 and len({r["reviewer_id"] for r in rows}) == len(rows)
-        if adjudication is not None and adjudication["adjudicator_id"] not in {r["reviewer_id"] for r in rows} and len(labels) > 1:
-            outcome = adjudication["final_label"]
-            consensus_outcomes[f"adjudicated_{outcome}"] += 1
-            if independent_reviews and outcome in {"present", "absent"}:
-                eligible += 1
-        elif independent_reviews and len(labels) == 1 and labels <= {"present", "absent"}:
+    eligible_by_type_split = {
+        complication: {split: 0 for split in ("train", "val", "test")}
+        for complication in sorted(TYPES)
+    }
+    eligible_labels_by_type_split = {
+        complication: {
+            split: {label: 0 for label in ("present", "absent")}
+            for split in ("train", "val", "test")
+        }
+        for complication in sorted(TYPES)
+    }
+
+    for case_id, rows in cases.items():
+        labels = {row["label"] for row in rows}
+        adjudications = [row["adjudication"] for row in rows]
+        adjudication = adjudications[0]
+        reviewers = [row["reviewer_id"] for row in rows]
+        independent_reviews = len(rows) >= 2 and len(set(reviewers)) == len(rows)
+        same_adjudication = all(item == adjudication for item in adjudications)
+        chronology_valid = (
+            adjudication is None
+            or adjudication["reviewed_at_epoch_ms"] > max(row["reviewed_at_epoch_ms"] for row in rows)
+        )
+        adjudicator_independent = (
+            adjudication is None or adjudication["adjudicator_id"] not in set(reviewers)
+        )
+        disagreement = len(labels) > 1
+        adjudication_valid = (
+            adjudication is not None
+            and independent_reviews
+            and same_adjudication
+            and chronology_valid
+            and adjudicator_independent
+            and disagreement
+            and case_id not in invalid_case_ids
+        )
+        case_structurally_valid = (
+            case_id not in invalid_case_ids
+            and independent_reviews
+            and same_adjudication
+            and chronology_valid
+            and adjudicator_independent
+        )
+
+        if adjudication is not None:
+            if adjudication_valid:
+                outcome = adjudication["final_label"]
+                consensus_outcomes[f"adjudicated_{outcome}"] += 1
+                if outcome in {"present", "absent"} and case_structurally_valid:
+                    eligible += 1
+                    complication = rows[0]["complication_type"]
+                    split = rows[0]["split"]
+                    if split in ("train", "val", "test"):
+                        eligible_by_type_split[complication][split] += 1
+                        eligible_labels_by_type_split[complication][split][outcome] += 1
+            else:
+                consensus_outcomes["invalid_or_unresolved_adjudication"] += 1
+        elif case_structurally_valid and not disagreement and labels <= {"present", "absent"}:
             outcome = next(iter(labels))
             consensus_outcomes[f"consensus_confirmed_{outcome}"] += 1
             eligible += 1
+            complication = rows[0]["complication_type"]
+            split = rows[0]["split"]
+            if split in ("train", "val", "test"):
+                eligible_by_type_split[complication][split] += 1
+                eligible_labels_by_type_split[complication][split][outcome] += 1
         elif len(rows) < 2:
             consensus_outcomes["needs_second_review"] += 1
-        elif len(labels) > 1:
+        elif disagreement:
             consensus_outcomes["adjudication_required"] += 1
         else:
             consensus_outcomes["indeterminate"] += 1
@@ -290,6 +347,8 @@ def validate(manifest: Path):
         "consensusOutcomeCounts": dict(sorted(consensus_outcomes.items())),
         "splitCaseCounts": split_counts,
         "complicationCaseCountsBySplit": complication_counts,
+        "consensusEligibleCaseCountsByComplicationAndSplit": eligible_by_type_split,
+        "consensusEligibleLabelCountsByComplicationAndSplit": eligible_labels_by_type_split,
         "assessmentLabelCounts": label_assessment_counts,
         "sourceModeCaseCounts": source_mode_case_counts,
         "issues": issues,
