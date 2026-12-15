@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 import tempfile
 import unittest
@@ -312,7 +313,7 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
             "manifestVersion": 1,
             "annotationSchemaVersion": 1,
             "csvFileName": csv_path.name,
-            "csvSha256": __import__("hashlib").sha256(payload).hexdigest(),
+            "csvSha256": hashlib.sha256(payload).hexdigest(),
             "csvByteLength": len(payload),
             "caseCount": 1,
             "assessmentCount": 1,
