@@ -45,7 +45,7 @@ data class SyntaxScoreIResult(
     }
 }
 
-/** Research-only calculator; all inputs and outputs require specialist confirmation. */
+/** Research-only calculator; input provenance is retained in the result and must be interpreted accordingly. */
 object SyntaxScoreICalculator {
     fun calculate(input: SyntaxScoreIInput): SyntaxScoreIResult {
         require(input.leftAndRightSystemsReviewed)
