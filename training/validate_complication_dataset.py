@@ -148,7 +148,8 @@ def validate(manifest: Path):
                     "source_mode": source_mode, "view_id": row["view_id"].strip(),
                     "vessel_segment_id": row["vessel_segment_id"].strip(),
                     "complication_type": complication, "frame_indices": tuple(frames),
-                    "reviewer_id": reviewer, "label": label, "evidence_boxes": boxes
+                    "reviewer_id": reviewer, "label": label, "evidence_boxes": boxes,
+                    "temporal_evidence": temporal_evidence
                 }
                 cases[case_id].append(record)
                 case_splits[case_id].add(split)
@@ -183,7 +184,8 @@ def validate(manifest: Path):
             issues.append(f"case {case_id}: appears in multiple dataset splits")
     for patient, splits in patient_splits.items():
         if len(splits) > 1:
-            issues.append(f"patient-level leakage for patient_group_id {patient}")
+            # Do not echo pseudonymous subject keys into CI logs or exported reports.
+            issues.append("patient-level split leakage detected for one or more pseudonymous subject groups")
 
     eligible = 0
     for rows in cases.values():
@@ -194,6 +196,22 @@ def validate(manifest: Path):
 
     split_counts = {split: sum(1 for rows in cases.values() if rows[0]["split"] == split)
                     for split in ("train", "val", "test", "excluded")}
+    complication_counts = {
+        complication: {
+            split: sum(1 for rows in cases.values()
+                       if rows[0]["complication_type"] == complication and rows[0]["split"] == split)
+            for split in ("train", "val", "test", "excluded")
+        }
+        for complication in sorted(TYPES)
+    }
+    label_assessment_counts = {
+        label: sum(1 for rows in cases.values() for row in rows if row["label"] == label)
+        for label in sorted(LABELS)
+    }
+    source_mode_case_counts = {
+        mode: sum(1 for rows in cases.values() if rows[0]["source_mode"] == mode)
+        for mode in sorted(MODES)
+    }
     for split in ("train", "val", "test"):
         if split_counts[split] == 0:
             issues.append(f"required split '{split}' has no cases")
@@ -205,6 +223,9 @@ def validate(manifest: Path):
         "assessmentCount": sum(len(rows) for rows in cases.values()),
         "consensusEligibleCaseCount": eligible,
         "splitCaseCounts": split_counts,
+        "complicationCaseCountsBySplit": complication_counts,
+        "assessmentLabelCounts": label_assessment_counts,
+        "sourceModeCaseCounts": source_mode_case_counts,
         "issues": issues,
         "warnings": warnings,
         "clinicalValidityEstablished": False
