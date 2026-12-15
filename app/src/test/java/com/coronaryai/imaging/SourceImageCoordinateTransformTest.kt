@@ -32,6 +32,18 @@ class SourceImageCoordinateTransformTest {
     }
 
     @Test
+    fun acceptsAspectRatioDifferenceCausedOnlyByIntegerResizeRounding() {
+        val transform = SourceImageCoordinateTransform(
+            sourceImageWidth = 4001,
+            sourceImageHeight = 3000,
+            decodedFrameWidth = 2048,
+            decodedFrameHeight = 1535
+        )
+        assertTrue(transform.preservesAspectRatio)
+        assertNotNull(transform.sourceToFramePixel(4000, 2999))
+    }
+
+    @Test
     fun supportsIdentityTransform() {
         val transform = SourceImageCoordinateTransform(640, 480, 640, 480)
         assertEquals(123 to 234, transform.sourceToFramePixel(123, 234))
