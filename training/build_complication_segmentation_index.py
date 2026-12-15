@@ -61,6 +61,8 @@ def build_dataset_index(manifest_path, inventory_path, dataset_root, mask_root,
     if validation.get("valid") is not True:
         raise ValueError("expert mask manifest validation did not pass")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    inventory_payload = json.loads(inventory_path.read_text(encoding="utf-8"))
+    assets_by_case = {asset["case_id"]: asset for asset in inventory_payload["assets"]}
     records, patients_by_split = [], defaultdict(set)
     counts = Counter()
     seen = set()
@@ -86,6 +88,10 @@ def build_dataset_index(manifest_path, inventory_path, dataset_root, mask_root,
 
         frame_path = _safe_relative(item["source_frame_path"], "source frame path")
         mask_path = _safe_relative(item["mask_file"], "mask path")
+        asset = assets_by_case.get(item["case_id"])
+        if asset is None:
+            raise ValueError("mask case is absent from frame asset inventory")
+        source_path = _safe_relative(asset["source_path"], "source path")
         records.append({
             "schema": "coronary-ai.complication-segmentation-sample",
             "version": 1,
@@ -97,6 +103,7 @@ def build_dataset_index(manifest_path, inventory_path, dataset_root, mask_root,
             "source_mode": item["source_mode"],
             "source_id": item["source_id"],
             "source_sha256": item["source_sha256"],
+            "source_path": source_path,
             "frame_index": item["frame_index"],
             "source_frame_path": frame_path,
             "source_frame_sha256": item["source_frame_sha256"],
