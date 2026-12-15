@@ -166,4 +166,64 @@ class AutomaticSyntaxScoringAdapterTest {
         assertTrue(result is AutomaticSyntaxScoringResult.Blocked)
     }
 
+    @Test
+    fun mapsAutomaticProximalTortuosityBendCounts() {
+        val base = inference(mapOf("severe_proximal_tortuosity" to AutomaticFeatureEvidence(
+            AutomaticFeatureEvidence.State.PRESENT, 0.99
+        )))
+        val lesion = base.lesions.single().copy(
+            proximalBendsAtLeast90Degrees = AutomaticNumericPrediction(1.0, 0.99),
+            proximalBends45To89Degrees = AutomaticNumericPrediction(0.0, 0.99)
+        )
+        val result = AutomaticSyntaxScoringAdapter.calculate(base.copy(lesions = listOf(lesion)))
+        assertTrue(result is AutomaticSyntaxScoringResult.Scored)
+        assertEquals(
+            2,
+            (result as AutomaticSyntaxScoringResult.Scored).score.lesionScores.single()
+                .modifierDetails["severe_proximal_tortuosity"]
+        )
+    }
+
+    @Test
+    fun mapsAutomaticAortoOstialEvidenceAndMeasuredDistance() {
+        val base = inference(mapOf("aorto_ostial" to AutomaticFeatureEvidence(
+            AutomaticFeatureEvidence.State.PRESENT, 0.99
+        )))
+        val lesion = base.lesions.single().copy(
+            segmentCodes = setOf("1"),
+            aortoOstialDistanceFromOriginMm = AutomaticNumericPrediction(2.0, 0.99)
+        )
+        val result = AutomaticSyntaxScoringAdapter.calculate(base.copy(lesions = listOf(lesion)))
+        assertTrue(result is AutomaticSyntaxScoringResult.Scored)
+        assertEquals(
+            1,
+            (result as AutomaticSyntaxScoringResult.Scored).score.lesionScores.single()
+                .modifierDetails["aorto_ostial"]
+        )
+    }
+
+    @Test
+    fun mapsAutomaticTrifurcationEvidenceAndBranchDiameters() {
+        val base = inference(mapOf("trifurcation" to AutomaticFeatureEvidence(
+            AutomaticFeatureEvidence.State.PRESENT, 0.99
+        )))
+        val lesion = base.lesions.single().copy(
+            segmentCodes = setOf("3", "4", "16"),
+            trifurcation = AutomaticTrifurcationEvidence(
+                junction = AutomaticPrediction(SyntaxTrifurcationJunction.RCA_PDA_PL, 0.99),
+                diseasedSegmentCount = AutomaticNumericPrediction(3.0, 0.99),
+                branchDiametersMm = listOf(2.6, 2.3, 2.0).map {
+                    AutomaticNumericPrediction(it, 0.99)
+                }
+            )
+        )
+        val result = AutomaticSyntaxScoringAdapter.calculate(base.copy(lesions = listOf(lesion)))
+        assertTrue(result is AutomaticSyntaxScoringResult.Scored)
+        assertEquals(
+            5,
+            (result as AutomaticSyntaxScoringResult.Scored).score.lesionScores.single()
+                .modifierDetails["trifurcation"]
+        )
+    }
+
 }
