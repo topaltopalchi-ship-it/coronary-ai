@@ -24,6 +24,6 @@ jobs:
       - name: Install dataset validation dependencies
         run: python -m pip install --disable-pip-version-check numpy pillow
       - name: Run annotation validator tests
-        run: python -m unittest tests.test_validate_complication_annotations -v
+        run: python -m unittest discover -s tests -p 'test_validate_complication_annotations.py' -v
       - name: Validate example manifest
         run: python training/validate_complication_annotations.py --manifest training/complication_annotations.example.csv
