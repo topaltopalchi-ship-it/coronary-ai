@@ -284,3 +284,25 @@ python training/validate_complication_polygon_annotations.py \
 ```
 
 A frame is eligible for a research target only when at least two distinct reviewers provide the same non-indeterminate case/frame label and provenance agrees. Disagreement and insufficient review remain unresolved; the validator never merges expert polygons into synthetic ground truth. The validator does not rasterize masks, infer disease, train models, or establish clinical validity. Pixel-mask generation must be a separate reviewed step that preserves each expert's original contour and source-frame provenance.
+
+
+## Independent expert polygon-to-mask rasterization (research only)
+
+The polygon validator checks expert contours but does not create pixel masks. This separate local utility rasterizes each eligible expert's polygons into independent grayscale PNG masks. It never averages contours, performs majority voting, merges reviewers' shapes, copies source images, infers pathology, or trains a model.
+
+The frame inventory uses the same local-only asset schema as the frame-index builder: `coronary-ai.complication-frame-assets` version 1. Each case entry contains `case_id`, `source_id`, `source_sha256`, `source_path`, and `frames`; each frame contains `frame_index`, `path`, and `sha256`. Paths are relative to the supplied dataset root. Source and frame hashes are checked before rasterization, and PNG/JPEG frame dimensions define the output mask dimensions.
+
+Only a case/frame with at least two distinct reviewers in agreement on a non-indeterminate label is rasterized. Each expert remains separate. For a positive label, a separate binary mask is created for each reviewer and polygon region; polygons of the same region from the same reviewer are filled into that reviewer's region mask. An agreed absent label creates a zero-valued negative mask for each reviewer. Disagreement and insufficient review are skipped, not resolved by the utility.
+
+Example (all paths are local and must remain in the approved secure environment):
+
+```bash
+python training/rasterize_complication_expert_masks.py \
+  --annotations /secure/data/complication-polygons.jsonl \
+  --frame-inventory /secure/data/complication-frame-assets.json \
+  --dataset-root /secure/data/source-assets \
+  --output-dir /secure/derived/expert-masks \
+  --manifest /secure/derived/expert-mask-manifest.json
+```
+
+The manifest records each pseudonymous case/reviewer, source-frame provenance, mask dimensions, and SHA-256. Output filenames are opaque hashes rather than patient or reviewer keys. Keep the manifest, masks, inventory, annotations, and original images out of GitHub. These masks are research targets only; a qualified reviewer must inspect overlays and verify coordinate conventions before any training. The utility does not establish clinical validity.
