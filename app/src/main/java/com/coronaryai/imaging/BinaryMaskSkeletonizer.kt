@@ -10,6 +10,21 @@ package com.coronaryai.imaging
  */
 data class SkeletonPixel(val x: Int, val y: Int, val neighborCount: Int)
 
+/** Pixel-grid path measurement only; it is not a physical length in millimetres. */
+data class SkeletonPixelPathMeasurement(
+    val start: SkeletonPixel,
+    val end: SkeletonPixel,
+    val pixelLength: Double,
+    val pixelCount: Int,
+    val researchOnly: Boolean = true
+) {
+    init {
+        require(pixelLength.isFinite() && pixelLength >= 0.0)
+        require(pixelCount >= 2)
+        require(researchOnly)
+    }
+}
+
 data class BinarySkeletonGraph(
     val width: Int,
     val height: Int,
@@ -27,6 +42,28 @@ data class BinarySkeletonGraph(
 
     val endpointCount: Int get() = skeletonPixels.count { it.neighborCount == 1 }
     val branchPointCount: Int get() = skeletonPixels.count { it.neighborCount >= 3 }
+
+    /**
+     * Measures a simple unbranched centerline in pixel units.
+     * Branched/cyclic/disconnected graphs return null. No mm conversion is performed.
+     */
+    fun simplePathMeasurementOrNull(): SkeletonPixelPathMeasurement? {
+        val path = orderedSimplePathOrNull() ?: return null
+        if (path.size < 2) return null
+        var length = 0.0
+        for (index in 1 until path.size) {
+            val dx = (path[index].x - path[index - 1].x).toDouble()
+            val dy = (path[index].y - path[index - 1].y).toDouble()
+            length += kotlin.math.sqrt(dx * dx + dy * dy)
+        }
+        if (!length.isFinite()) return null
+        return SkeletonPixelPathMeasurement(
+            start = path.first(),
+            end = path.last(),
+            pixelLength = length,
+            pixelCount = path.size
+        )
+    }
 
     /**
      * Returns an ordered path only for a simple, unbranched skeleton.

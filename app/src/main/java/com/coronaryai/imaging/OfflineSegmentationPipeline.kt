@@ -11,6 +11,8 @@ data class OfflineSegmentationAnalysis(
     val segmentation: SegmentationDecodeResult?,
     /** Segmentation mask mapped back to original source-frame pixel coordinates. */
     val sourceFrameMask: SpatialSegmentationMask? = null,
+    /** Segmentation mask mapped to the original imported image pixel grid when safe. */
+    val originalImageMask: SpatialSegmentationMask? = null,
     val skeletonization: SkeletonizationResult? = null
 ) {
     val researchOnly: Boolean = true
@@ -37,8 +39,9 @@ class OfflineSegmentationPipeline(
         } else {
             null
         }
-        val sourceFrameMask = (segmentation as? SegmentationDecodeResult.Decoded)
-            ?.mask?.projectToSourceFrame()
+        val decodedMask = (segmentation as? SegmentationDecodeResult.Decoded)?.mask
+        val sourceFrameMask = decodedMask?.projectToSourceFrame()
+        val originalImageMask = decodedMask?.projectToOriginalImage()
         val skeletonization = if (targetClassIndex != null && sourceFrameMask != null) {
             BinaryMaskSkeletonizer.extract(
                 sourceFrameMask, targetClassIndex, minimumForegroundPixels
@@ -50,6 +53,7 @@ class OfflineSegmentationPipeline(
             inference = inference,
             segmentation = segmentation,
             sourceFrameMask = sourceFrameMask,
+            originalImageMask = originalImageMask,
             skeletonization = skeletonization
         )
     }
@@ -80,8 +84,9 @@ class OfflineSegmentationPipeline(
 
         val segmentation = SpatialSegmentationDecoder.decode(inference)
         val vesselClassIndex = spec.classIndexFor(CoronarySegmentationRole.VESSEL_LUMEN)
-        val sourceFrameMask = (segmentation as? SegmentationDecodeResult.Decoded)
-            ?.mask?.projectToSourceFrame()
+        val decodedMask = (segmentation as? SegmentationDecodeResult.Decoded)?.mask
+        val sourceFrameMask = decodedMask?.projectToSourceFrame()
+        val originalImageMask = decodedMask?.projectToOriginalImage()
         val skeletonization = if (sourceFrameMask != null && vesselClassIndex != null) {
             BinaryMaskSkeletonizer.extract(
                 sourceFrameMask, vesselClassIndex, minimumForegroundPixels
@@ -93,6 +98,7 @@ class OfflineSegmentationPipeline(
             inference = inference,
             segmentation = segmentation,
             sourceFrameMask = sourceFrameMask,
+            originalImageMask = originalImageMask,
             skeletonization = skeletonization
         )
     }

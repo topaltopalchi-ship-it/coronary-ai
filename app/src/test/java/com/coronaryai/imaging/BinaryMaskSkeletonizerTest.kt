@@ -57,6 +57,21 @@ class BinaryMaskSkeletonizerTest {
         assertTrue(path.size >= 2)
     }
 
+    @Test fun simpleCenterlineLengthIsReportedOnlyInPixelUnits() {
+        val foreground = buildSet {
+            for (y in 8..14) for (x in 4..27) add(x to y)
+        }
+        val result = BinaryMaskSkeletonizer.extract(mask(32, 24, foreground), 1)
+        assertTrue(result is SkeletonizationResult.Extracted)
+        val graph = (result as SkeletonizationResult.Extracted).graph
+        val measurement = graph.simplePathMeasurementOrNull()
+        assertNotNull(measurement)
+        assertTrue(measurement!!.pixelLength > 0.0)
+        assertTrue(measurement.pixelCount >= 2)
+        assertTrue(measurement.researchOnly)
+        assertTrue(kotlin.math.abs(measurement.start.x - measurement.end.x) >= 12)
+    }
+
     @Test fun branchedSkeletonDoesNotProduceSingleOrderedPath() {
         val foreground = buildSet {
             for (y in 3..17) for (x in 13..17) add(x to y)
@@ -68,6 +83,19 @@ class BinaryMaskSkeletonizerTest {
         val result = BinaryMaskSkeletonizer.extract(mask(32, 24, foreground), 1)
         assertTrue(result is SkeletonizationResult.Extracted)
         assertNull((result as SkeletonizationResult.Extracted).graph.orderedSimplePathOrNull())
+    }
+
+    @Test fun branchedCenterlineDoesNotProduceSinglePathLength() {
+        val foreground = buildSet {
+            for (y in 3..17) for (x in 13..17) add(x to y)
+            for (step in 0..10) for (offset in -2..2) {
+                add((15 - step + offset) to (7 + step))
+                add((15 + step + offset) to (7 + step))
+            }
+        }.filter { it.first in 0..31 && it.second in 0..23 }.toSet()
+        val result = BinaryMaskSkeletonizer.extract(mask(32, 24, foreground), 1)
+        assertTrue(result is SkeletonizationResult.Extracted)
+        assertNull((result as SkeletonizationResult.Extracted).graph.simplePathMeasurementOrNull())
     }
 
     @Test fun rejectsMissingOrTooSmallTargetClass() {

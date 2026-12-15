@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -34,6 +35,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import com.coronaryai.camera.CapturedFrame
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,9 +49,13 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
     var status by remember(uri) { mutableStateOf("تصویر محلی به‌صورت خودکار در حال آماده‌سازی است...") }
     var metadata by remember(uri) { mutableStateOf<LocalImageMetadata?>(null) }
     var metadataStatus by remember(uri) { mutableStateOf<String?>(null) }
+    var preparedFrame by remember(uri) { mutableStateOf<CapturedFrame?>(null) }
     var zoom by remember(uri) { mutableFloatStateOf(1f) }
     var panX by remember(uri) { mutableFloatStateOf(0f) }
     var panY by remember(uri) { mutableFloatStateOf(0f) }
+    var primaryAngleText by remember(uri) { mutableStateOf("") }
+    var secondaryAngleText by remember(uri) { mutableStateOf("") }
+    var projectionLabelText by remember(uri) { mutableStateOf("") }
 
     LaunchedEffect(uri) {
         var decoded: Bitmap? = null
@@ -65,6 +72,8 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                 uri.lastPathSegment ?: "selected"
             )
 
+            var decodedSourceWidth: Int? = null
+            var decodedSourceHeight: Int? = null
             val loadedBitmap = withContext(Dispatchers.IO) {
                 require(Build.VERSION.SDK_INT >= 28) {
                     "خواندن تصویر به Android 9 یا بالاتر نیاز دارد."
@@ -74,6 +83,8 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                     val width = info.size.width
                     val height = info.size.height
+                    decodedSourceWidth = width
+                    decodedSourceHeight = height
                     val scale = minOf(2048.0 / width, 2048.0 / height, 1.0)
                     if (scale < 1.0) {
                         decoder.setTargetSize(
@@ -86,16 +97,16 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
             decoded = loadedBitmap
             val frameBitmap = loadedBitmap.copy(Bitmap.Config.ARGB_8888, false)
                 ?: error("کپی امن تصویر برای تحلیل ناموفق بود.")
-            onFrameSelected(
-                CapturedFrame(
-                    id = sourceImageId,
-                    width = loadedBitmap.width,
-                    height = loadedBitmap.height,
-                    rotationDegrees = 0,
-                    timestampNanos = null,
-                    bitmap = frameBitmap,
-                    quantitativeMeasurementAllowed = false
-                )
+            preparedFrame = CapturedFrame(
+                id = sourceImageId,
+                width = loadedBitmap.width,
+                height = loadedBitmap.height,
+                rotationDegrees = 0,
+                timestampNanos = null,
+                bitmap = frameBitmap,
+                quantitativeMeasurementAllowed = false,
+                originalSourceWidth = decodedSourceWidth,
+                originalSourceHeight = decodedSourceHeight
             )
             bitmap = loadedBitmap
             status = "تصویر به‌صورت خودکار بارگذاری و برای تحلیل فنی ارسال شد؛ اندازه‌گیری کمی از این ورودی فعال نیست."
@@ -115,6 +126,32 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
         }
     }
 
+    // The review panel owns this prepared bitmap. Each callback receives a fresh copy
+    // because the parent owns and recycles every delivered frame.
+    DisposableEffect(preparedFrame) {
+        val ownedFrameBitmap = preparedFrame?.bitmap
+        onDispose {
+            ownedFrameBitmap?.let { if (!it.isRecycled) it.recycle() }
+        }
+    }
+
+    LaunchedEffect(preparedFrame, primaryAngleText, secondaryAngleText, projectionLabelText) {
+        val frame = preparedFrame ?: return@LaunchedEffect
+        val callbackBitmap = frame.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            ?: run {
+                status = "کپی امن تصویر برای ثبت زاویه‌ها ناموفق بود."
+                return@LaunchedEffect
+            }
+        onFrameSelected(
+            frame.copy(
+                bitmap = callbackBitmap,
+                sourcePrimaryAngleDegrees = parseCArmAngleDegrees(primaryAngleText),
+                sourceSecondaryAngleDegrees = parseCArmAngleDegrees(secondaryAngleText),
+                sourceViewIdentifier = projectionLabelText.trim().takeIf { it.isNotEmpty() }
+            )
+        )
+    }
+
     ElevatedCard {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -132,6 +169,30 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                 Text("SHA-256: ${details.sha256}", style = MaterialTheme.typography.bodySmall)
                 Text("زمان ورود محلی (epoch ms): ${details.importedAtEpochMillis}", style = MaterialTheme.typography.bodySmall)
             }
+            Text("زاویه‌های دستگاه فقط در صورت اطلاع دقیق وارد شوند؛ نرم‌افزار آن‌ها را از تصویر حدس نمی‌زند.", style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(
+                value = primaryAngleText,
+                onValueChange = { primaryAngleText = it },
+                label = { Text("زاویه اصلی C-arm (درجه)؛ اختیاری") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = secondaryAngleText,
+                onValueChange = { secondaryAngleText = it },
+                label = { Text("زاویه ثانویه C-arm (درجه)؛ اختیاری") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = projectionLabelText,
+                onValueChange = { projectionLabelText = it },
+                label = { Text("برچسب نما (مثلاً RAO / LAO؛ اختیاری)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
             metadataStatus?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
@@ -191,3 +252,8 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
         }
     }
 }
+
+
+/** Parses explicitly entered C-arm angles; absent or invalid values remain unknown. */
+internal fun parseCArmAngleDegrees(value: String): Double? =
+    value.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it in -180.0..180.0 }

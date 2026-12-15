@@ -77,7 +77,10 @@ data class CapturedFrame(
     /** Stable identifier derived only from source DICOM view-angle metadata when available. */
     val sourceViewIdentifier: String? = null,
     /** Stable source category used to prevent DICOM metadata being mistaken for camera metadata. */
-    val sourceKind: String = "LOCAL_IMAGE"
+    val sourceKind: String = "LOCAL_IMAGE",
+    /** Source image dimensions reported by ImageDecoder before its target-size resize. */
+    val originalSourceWidth: Int? = null,
+    val originalSourceHeight: Int? = null
 ) {
     /** Preserves unknown source timing; DICOM time is never replaced with a synthetic zero. */
     val analysisTimestampMillis: Long?
