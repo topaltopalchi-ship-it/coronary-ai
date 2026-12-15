@@ -9,6 +9,13 @@ import com.coronaryai.imaging.OfflineSequenceAnalysisCoordinator
 import com.coronaryai.imaging.SequenceAnalysisResult
 import com.coronaryai.imaging.SequenceFrameInput
 
+enum class VideoInputSourceKind(val provenanceValue: String) {
+    IMPORTED_VIDEO("VIDEO_INPUT"),
+    PHONE_CAMERA_MONITOR("CAMERA_MONITOR")
+}
+
+const val MAX_VIDEO_SEQUENCE_FRAMES = 24
+
 data class EncryptedVideoSequenceResult(
     val extraction: VideoFrameExtractionResult,
     val analysis: SequenceAnalysisResult
@@ -34,10 +41,11 @@ class EncryptedVideoSequenceAnalyzer(
         coordinator: OfflineSequenceAnalysisCoordinator,
         intervalMs: Long = VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
         maxFrames: Int = 12,
+        sourceKind: VideoInputSourceKind = VideoInputSourceKind.IMPORTED_VIDEO,
         cancellationCheck: () -> Unit = {}
     ): EncryptedVideoSequenceResult {
         require(sourceId.isNotBlank()) { "A stable video source identifier is required." }
-        require(maxFrames in 1..12) { "Sequence analysis accepts at most 12 sampled frames." }
+        require(maxFrames in 1..MAX_VIDEO_SEQUENCE_FRAMES) { "Sequence analysis accepts at most $MAX_VIDEO_SEQUENCE_FRAMES sampled frames." }
         val inputs = ArrayList<SequenceFrameInput>(maxFrames)
         try {
             val extraction = extractor.extract(
@@ -55,7 +63,7 @@ class EncryptedVideoSequenceAnalyzer(
                         sourceId = sourceId,
                         frameIndex = inputs.size.toLong(),
                         timestampMillis = timestampMs,
-                        sourceKind = "VIDEO_INPUT",
+                        sourceKind = sourceKind.provenanceValue,
                         originalWidth = extractedBitmap.width,
                         originalHeight = extractedBitmap.height,
                         rotationDegrees = 0,
@@ -78,13 +86,14 @@ class EncryptedVideoSequenceAnalyzer(
         acquisitionAngleDegrees: Double? = null,
         intervalMs: Long = VideoFrameSamplingPlan.DEFAULT_INTERVAL_MS,
         maxFrames: Int = 12,
+        sourceKind: VideoInputSourceKind = VideoInputSourceKind.IMPORTED_VIDEO,
         cancellationCheck: () -> Unit = {}
     ): EncryptedVideoSequenceResult {
         require(encryptedFile.isFile && encryptedFile.length() > 0L) {
             "Encrypted video file is unavailable."
         }
         require(sourceId.isNotBlank()) { "A stable video source identifier is required." }
-        require(maxFrames in 1..12) { "Sequence analysis accepts at most 12 sampled frames." }
+        require(maxFrames in 1..MAX_VIDEO_SEQUENCE_FRAMES) { "Sequence analysis accepts at most $MAX_VIDEO_SEQUENCE_FRAMES sampled frames." }
         require(viewIdentifier.isNotBlank()) { "View identifier cannot be blank." }
         require(acquisitionAngleDegrees == null || acquisitionAngleDegrees.isFinite()) {
             "Acquisition angle must be finite."
@@ -107,7 +116,7 @@ class EncryptedVideoSequenceAnalyzer(
                         sourceId = sourceId,
                         frameIndex = index,
                         timestampMillis = timestampMs,
-                        sourceKind = "VIDEO_INPUT",
+                        sourceKind = sourceKind.provenanceValue,
                         originalWidth = extractedBitmap.width,
                         originalHeight = extractedBitmap.height,
                         rotationDegrees = 0,
