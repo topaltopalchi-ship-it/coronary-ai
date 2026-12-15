@@ -1,0 +1,106 @@
+package com.coronaryai.imaging
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Displays a generic class-index mask over the source image.
+ * Class IDs are not anatomical or diagnostic labels.
+ */
+@Composable
+fun ResearchSegmentationOverlayPanel(
+    image: Bitmap,
+    mask: SpatialSegmentationMask?,
+    backgroundClassIndex: Int?
+) {
+    if (mask == null) {
+        Text(
+            "ماسک قطعه‌بندی برای نمایش در دسترس نیست؛ ممکن است مدل بارگذاری نشده باشد یا هندسه تصویر قابل بازگردانی نباشد.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        return
+    }
+
+    val overlay = produceState<Bitmap?>(initialValue = null, mask, backgroundClassIndex) {
+        value = withContext(Dispatchers.Default) {
+            renderClassIndexOverlay(mask, backgroundClassIndex)
+        }
+    }.value
+
+    DisposableEffect(overlay) {
+        onDispose {
+            overlay?.let { if (!it.isRecycled) it.recycle() }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            "نمایش پژوهشی ماسک کلاس‌ها؛ این رنگ‌ها به معنی تشخیص رگ یا تنگی نیستند.",
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Box(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+            Image(
+                bitmap = image.asImageBitmap(),
+                contentDescription = "تصویر اصلی آنژیوگرافی",
+                modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                contentScale = ContentScale.Fit
+            )
+            overlay?.takeUnless { it.isRecycled }?.let { rendered ->
+                Image(
+                    bitmap = rendered.asImageBitmap(),
+                    contentDescription = "پوشش پژوهشی شناسه کلاس‌های قطعه‌بندی",
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
+        }
+        Text(
+            "شناسه کلاس‌های خروجی: " + (0 until mask.classCount).joinToString("، ") { "کلاس $it" } +
+                " | ابعاد ماسک: ${mask.width} × ${mask.height}",
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+private fun renderClassIndexOverlay(
+    mask: SpatialSegmentationMask,
+    backgroundClassIndex: Int?
+): Bitmap {
+    val colors = intArrayOf(
+        0x6600BCD4,
+        0x8066BB6A.toInt(),
+        0x80FFB300.toInt(),
+        0x80AB47BC.toInt(),
+        0x80EF5350.toInt(),
+        0x8029B6F6.toInt(),
+        0x80D4E157.toInt(),
+        0x807E57C2.toInt()
+    )
+    val pixels = IntArray(mask.classIndexByPixel.size)
+    for (index in mask.classIndexByPixel.indices) {
+        val classIndex = mask.classIndexByPixel[index]
+        pixels[index] = if (classIndex == backgroundClassIndex) {
+            android.graphics.Color.TRANSPARENT
+        } else {
+            colors[classIndex % colors.size]
+        }
+    }
+    return Bitmap.createBitmap(pixels, mask.width, mask.height, Bitmap.Config.ARGB_8888)
+}
