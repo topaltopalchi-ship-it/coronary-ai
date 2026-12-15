@@ -8,6 +8,7 @@ clinical correctness or train a model.
 """
 import argparse
 import csv
+import hashlib
 import json
 import re
 from collections import defaultdict
@@ -369,12 +370,83 @@ def validate(manifest: Path):
     }
 
 
+
+def validate_export_manifest(csv_path, sidecar_path):
+    """Verify a versioned Android export sidecar against the exact CSV bytes."""
+    issues = []
+    csv_path = Path(csv_path)
+    sidecar_path = Path(sidecar_path)
+    try:
+        sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        return {"passed": False, "issues": [f"export sidecar cannot be read: {exc}"]}
+
+    if not isinstance(sidecar, dict):
+        return {"passed": False, "issues": ["export sidecar must be a JSON object"]}
+
+    if sidecar.get("manifestSchema") != "coronary-ai.complication-dataset-export":
+        issues.append("unsupported export sidecar schema")
+    if type(sidecar.get("manifestVersion")) is not int or sidecar.get("manifestVersion") != 1:
+        issues.append("unsupported export sidecar manifestVersion")
+    if type(sidecar.get("annotationSchemaVersion")) is not int or sidecar.get("annotationSchemaVersion") != 1:
+        issues.append("unsupported annotationSchemaVersion")
+    if sidecar.get("csvFileName") != csv_path.name:
+        issues.append("export sidecar CSV filename does not match the supplied CSV")
+    if sidecar.get("metadataOnly") is not True:
+        issues.append("export sidecar must declare metadataOnly=true")
+    if sidecar.get("sourceImageBytesIncluded") is not False:
+        issues.append("export sidecar must declare sourceImageBytesIncluded=false")
+    if sidecar.get("deidentificationIndependentlyVerified") is not False:
+        issues.append("export sidecar must not claim independent de-identification verification")
+    if sidecar.get("clinicalValidityEstablished") is not False:
+        issues.append("export sidecar must not claim clinical validity")
+
+    try:
+        csv_bytes = csv_path.read_bytes()
+    except OSError as exc:
+        return {"passed": False, "issues": issues + [f"CSV file cannot be read: {exc}"]}
+
+    expected_hash = hashlib.sha256(csv_bytes).hexdigest()
+    declared_hash = sidecar.get("csvSha256")
+    if not isinstance(declared_hash, str) or not SHA256.fullmatch(declared_hash):
+        issues.append("export sidecar csvSha256 must be 64 lowercase hexadecimal characters")
+    elif declared_hash != expected_hash:
+        issues.append("CSV SHA-256 does not match export sidecar")
+
+    declared_length = sidecar.get("csvByteLength")
+    if type(declared_length) is not int or declared_length != len(csv_bytes):
+        issues.append("CSV byte length does not match export sidecar")
+
+    for field in ("caseCount", "assessmentCount", "eligibleConsensusCaseCount", "excludedCaseCount"):
+        value = sidecar.get(field)
+        if type(value) is not int or value < 0:
+            issues.append(f"export sidecar {field} must be a non-negative integer")
+
+    return {
+        "passed": not issues,
+        "schema": sidecar.get("manifestSchema"),
+        "manifestVersion": sidecar.get("manifestVersion"),
+        "csvByteLength": len(csv_bytes),
+        "csvSha256": expected_hash,
+        "issues": issues,
+        "clinicalValidityEstablished": False
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--export-manifest", type=Path,
+                        help="Optional versioned Android export sidecar JSON to verify against --manifest")
     args = parser.parse_args()
     result = validate(args.manifest)
+    if args.export_manifest:
+        sidecar_result = validate_export_manifest(args.manifest, args.export_manifest)
+        result["exportManifestValidation"] = sidecar_result
+        if not sidecar_result["passed"]:
+            result["passed"] = False
+            result["issues"].extend(sidecar_result["issues"])
     rendered = json.dumps(result, indent=2)
     print(rendered)
     if args.report:
