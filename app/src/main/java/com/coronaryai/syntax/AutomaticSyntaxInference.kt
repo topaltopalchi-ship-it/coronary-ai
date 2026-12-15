@@ -58,6 +58,13 @@ data class AutomaticSyntaxLesion(
     }
 }
 
+data class AutomaticDiffuseSmallVesselFinding(
+    val segmentCode: String,
+    val percentLengthBelow2mm: AutomaticNumericPrediction,
+    val associatedLesionId: String,
+    val distalToAssociatedLesion: AutomaticPrediction<Boolean>
+)
+
 data class AutomaticSyntaxInference(
     val schemaVersion: Int = 1,
     val modelId: String,
@@ -68,7 +75,9 @@ data class AutomaticSyntaxInference(
     val leftCoronarySystemCovered: AutomaticPrediction<Boolean>,
     val rightCoronarySystemCovered: AutomaticPrediction<Boolean>,
     val lesionGroupingResolved: AutomaticPrediction<Boolean>,
-    val lesions: List<AutomaticSyntaxLesion>
+    val lesions: List<AutomaticSyntaxLesion>,
+    val diffuseSmallVesselAssessmentComplete: AutomaticPrediction<Boolean>,
+    val diffuseSmallVesselSegments: List<AutomaticDiffuseSmallVesselFinding> = emptyList()
 )
 
 data class AutomaticPrediction<T>(
@@ -126,6 +135,7 @@ object AutomaticSyntaxReadinessGate {
         checkPrediction("LEFT_SYSTEM_COVERAGE", inference.leftCoronarySystemCovered, true)
         checkPrediction("RIGHT_SYSTEM_COVERAGE", inference.rightCoronarySystemCovered, true)
         checkPrediction("LESION_GROUPING", inference.lesionGroupingResolved, true)
+        checkPrediction("DIFFUSE_SMALL_VESSEL_ASSESSMENT", inference.diffuseSmallVesselAssessmentComplete, true)
 
         if (inference.lesions.isEmpty()) reasons += "NO_LESIONS_DETECTED"
         if (inference.lesions.size > 12) reasons += "MORE_THAN_12_LESIONS"
@@ -159,6 +169,22 @@ object AutomaticSyntaxReadinessGate {
                     evidence.confidence < minimumConfidence
                 ) reasons += "${prefix}_MODIFIER_${modifier.uppercase()}_UNCERTAIN"
             }
+        }
+
+        inference.diffuseSmallVesselSegments.forEachIndexed { index, finding ->
+            val prefix = "DIFFUSE_SEGMENT_${index + 1}"
+            if (finding.segmentCode.isBlank() ||
+                CoronarySegmentAnatomyRegistry.lookup(finding.segmentCode, inference.dominance.value ?: SyntaxCoronaryDominance.RIGHT)
+                    is CoronarySegmentLookup.Rejected
+            ) reasons += "${prefix}_SEGMENT_INVALID"
+            if (finding.associatedLesionId !in inference.lesions.map { it.lesionId }) {
+                reasons += "${prefix}_ASSOCIATED_LESION_UNKNOWN"
+            }
+            val percentage = finding.percentLengthBelow2mm
+            if (percentage.value == null || percentage.confidence < minimumConfidence ||
+                percentage.value !in 0.0..100.0
+            ) reasons += "${prefix}_PERCENTAGE_INVALID_OR_UNCERTAIN"
+            checkPrediction("${prefix}_DISTAL_RELATION", finding.distalToAssociatedLesion, true)
         }
 
         return if (reasons.isEmpty()) {
