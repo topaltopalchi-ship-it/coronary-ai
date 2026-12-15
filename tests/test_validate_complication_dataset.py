@@ -325,12 +325,34 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
             "clinicalValidityEstablished": False,
         }
         sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        complication_counts = {
+            kind: {"train": int(kind == "perforation"), "val": 0, "test": 0, "excluded": 0}
+            for kind in ("dissection", "perforation", "myocardial_bridge")
+        }
+        eligible_counts = {
+            kind: {
+                split: {"present": int(kind == "perforation" and split == "train"), "absent": 0}
+                for split in ("train", "val", "test")
+            }
+            for kind in ("dissection", "perforation", "myocardial_bridge")
+        }
+        sidecar["caseCountsByComplicationAndSplit"] = complication_counts
+        sidecar["eligibleLabelCountsByComplicationAndSplit"] = {
+            kind: {
+                **eligible_counts[kind],
+                "excluded": {"present": 0, "absent": 0},
+            }
+            for kind in eligible_counts
+        }
         structural_report = {
             "caseCount": 1,
             "assessmentCount": 1,
             "consensusEligibleCaseCount": 1,
             "splitCaseCounts": {"excluded": 0},
+            "complicationCaseCountsBySplit": complication_counts,
+            "consensusEligibleLabelCountsByComplicationAndSplit": eligible_counts,
         }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
         result = validate_export_manifest(csv_path, sidecar_path, structural_report)
         self.assertTrue(result["passed"], result["issues"])
         self.assertEqual(sidecar["csvSha256"], result["csvSha256"])
@@ -357,11 +379,32 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
             "clinicalValidityEstablished": False,
         }
         sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        complication_counts = {
+            kind: {"train": int(kind == "perforation"), "val": 0, "test": 0, "excluded": 0}
+            for kind in ("dissection", "perforation", "myocardial_bridge")
+        }
+        eligible_counts = {
+            kind: {
+                split: {"present": int(kind == "perforation" and split == "train"), "absent": 0}
+                for split in ("train", "val", "test")
+            }
+            for kind in ("dissection", "perforation", "myocardial_bridge")
+        }
+        sidecar["caseCountsByComplicationAndSplit"] = complication_counts
+        sidecar["eligibleLabelCountsByComplicationAndSplit"] = {
+            kind: {
+                **eligible_counts[kind],
+                "excluded": {"present": 0, "absent": 0},
+            }
+            for kind in eligible_counts
+        }
         structural_report = {
             "caseCount": 1,
             "assessmentCount": 1,
             "consensusEligibleCaseCount": 1,
             "splitCaseCounts": {"excluded": 0},
+            "complicationCaseCountsBySplit": complication_counts,
+            "consensusEligibleLabelCountsByComplicationAndSplit": eligible_counts,
         }
         result = validate_export_manifest(csv_path, sidecar_path, structural_report)
         self.assertFalse(result["passed"])
