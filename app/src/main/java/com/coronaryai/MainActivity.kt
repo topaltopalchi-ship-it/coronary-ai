@@ -808,16 +808,20 @@ private fun CoronaryAiApp() {
                                                         deIdentificationReviewed = remoteDeidReviewed
                                                     )
                                                 )
-                                                remoteTeacherStatus = when (result) {
+                                                if (latestCapturedFrame?.id == frame.id) {
+                                                    remoteTeacherStatus = when (result) {
                                                     is ZeroGpuTeacherClient.Result.Proposal -> {
                                                         val payload = result.payload
                                                         "پاسخ پژوهشی دریافت شد. مدل: ${payload.optString("model_id")}، نسخه: ${payload.optString("model_revision")}. این خروجی صرفاً برای بازبینی پژوهشی است و تشخیص یا توصیه درمانی نیست."
                                                     }
                                                     is ZeroGpuTeacherClient.Result.Rejected ->
                                                         "پاسخ معتبر دریافت نشد [${result.code}]: ${result.message}"
+                                                    }
                                                 }
                                             } catch (failure: Exception) {
-                                                remoteTeacherStatus = "ارسال انجام نشد: ${failure.message ?: "خطای نامشخص"}؛ نتیجه‌ای ساخته یا حدس زده نشد."
+                                                if (latestCapturedFrame?.id == frame.id) {
+                                                    remoteTeacherStatus = "ارسال انجام نشد: ${failure.message ?: "خطای نامشخص"}؛ نتیجه‌ای ساخته یا حدس زده نشد."
+                                                }
                                             } finally {
                                                 if (!safeCopy.isRecycled) safeCopy.recycle()
                                                 isRemoteSubmitting = false
