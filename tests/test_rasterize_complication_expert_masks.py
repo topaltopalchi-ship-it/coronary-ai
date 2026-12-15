@@ -115,7 +115,7 @@ class ExpertMaskRasterizerTests(unittest.TestCase):
         for item in result["masks"]:
             self.assertEqual("__negative__", item["region"])
             with Image.open(self.output / item["mask_file"]) as mask:
-                self.assertEqual(0, mask.getbbox() is not None)
+                self.assertIsNone(mask.getbbox())
 
 
 if __name__ == "__main__":
