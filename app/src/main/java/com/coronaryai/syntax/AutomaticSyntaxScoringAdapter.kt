@@ -22,12 +22,6 @@ sealed class AutomaticSyntaxScoringResult {
  * and validated mapping are implemented.
  */
 object AutomaticSyntaxScoringAdapter {
-    private val advancedModifierNames = setOf(
-        "chronic_total_occlusion", "bifurcation", "trifurcation",
-        "aorto_ostial", "severe_proximal_tortuosity", "heavy_calcification",
-        "thrombus", "double_ostium"
-    )
-
     fun calculate(
         inference: AutomaticSyntaxInference,
         minimumConfidence: Double = AutomaticSyntaxReadinessGate.DEFAULT_MIN_CONFIDENCE
@@ -38,6 +32,7 @@ object AutomaticSyntaxScoringAdapter {
             is AutomaticSyntaxReadiness.Ready -> Unit
         }
 
+        return try {
         val invalidStenosisPrecision = inference.lesions.filter { lesion ->
             val value = lesion.stenosisPercent.value ?: return@filter true
             abs(value - value.toInt().toDouble()) > 0.01
@@ -114,22 +109,21 @@ object AutomaticSyntaxScoringAdapter {
             )
         }
 
-        return try {
-            val input = SyntaxScoreIInput(
-                dominance = inference.dominance.value!!,
-                leftAndRightSystemsReviewed = true,
-                lesionGroupingConfirmed = true,
-                lesions = lesions,
-                diffuseSmallVesselSegments = diffuse,
-                assessmentSource = SyntaxAssessmentSource.AUTOMATIC_MODEL
-            )
-            val score = SyntaxScoreICalculator.calculate(input)
-            AutomaticSyntaxScoringResult.Scored(
-                score = score,
-                modelId = inference.modelId,
-                modelRevision = inference.modelRevision,
-                sourceImageSha256 = inference.sourceImageSha256
-            )
+        val input = SyntaxScoreIInput(
+            dominance = inference.dominance.value!!,
+            leftAndRightSystemsReviewed = true,
+            lesionGroupingConfirmed = true,
+            lesions = lesions,
+            diffuseSmallVesselSegments = diffuse,
+            assessmentSource = SyntaxAssessmentSource.AUTOMATIC_MODEL
+        )
+        val score = SyntaxScoreICalculator.calculate(input)
+        AutomaticSyntaxScoringResult.Scored(
+            score = score,
+            modelId = inference.modelId,
+            modelRevision = inference.modelRevision,
+            sourceImageSha256 = inference.sourceImageSha256
+        )
         } catch (error: IllegalArgumentException) {
             AutomaticSyntaxScoringResult.Blocked(
                 listOf("AUTOMATIC_SYNTAX_INPUT_REJECTED: ${error.message ?: "invalid input"}")
