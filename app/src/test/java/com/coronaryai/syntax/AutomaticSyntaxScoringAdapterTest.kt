@@ -145,4 +145,25 @@ class AutomaticSyntaxScoringAdapterTest {
         assertEquals(1, details["bifurcation_angle_below_70"])
     }
 
+    @Test
+    fun invalidAdvancedFeatureParametersReturnBlockedInsteadOfThrowing() {
+        val base = inference(mapOf("bifurcation" to AutomaticFeatureEvidence(
+            AutomaticFeatureEvidence.State.PRESENT, 0.99
+        )))
+        val lesion = base.lesions.single().copy(
+            segmentCodes = setOf("5", "6", "11"),
+            bifurcation = AutomaticBifurcationEvidence(
+                medina = AutomaticPrediction("not-a-medina-pattern", 0.99),
+                angleBelow70Degrees = AutomaticPrediction(true, 0.99),
+                junction = AutomaticPrediction(SyntaxBifurcationJunction.LM_LAD_LCX, 0.99),
+                distalMainVesselDiameterMm = AutomaticNumericPrediction(2.7, 0.99),
+                sideBranchDiameterMm = AutomaticNumericPrediction(2.1, 0.99),
+                distanceFromBifurcationPointMm = AutomaticNumericPrediction(2.0, 0.99),
+                medinaSegmentOrder = listOf("5", "6", "11")
+            )
+        )
+        val result = AutomaticSyntaxScoringAdapter.calculate(base.copy(lesions = listOf(lesion)))
+        assertTrue(result is AutomaticSyntaxScoringResult.Blocked)
+    }
+
 }
