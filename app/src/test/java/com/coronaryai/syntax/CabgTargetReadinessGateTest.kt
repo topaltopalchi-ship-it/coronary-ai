@@ -104,4 +104,39 @@ class CabgTargetReadinessGateTest {
             CabgTargetReadinessGate.evaluate(candidate(), 1.1)
         }.isFailure)
     }
+
+    @Test fun studyReportAggregatesTargetsWithoutAssigningGrafts() {
+        val first = candidate()
+        val second = first.copy(
+            candidateId = "CABG-TARGET-002",
+            vessel = CabgTargetVessel.RCA,
+            segmentCode = "4",
+            runoff = CabgRunoffAssessment.POOR
+        )
+        val report = CabgTargetPlanningEngine.evaluateStudy(listOf(first, second))
+        assertEquals(1, report.candidateCount)
+        assertEquals(1, report.notRecommendedCount)
+        assertEquals(0, report.insufficientEvidenceCount)
+        assertEquals("study-test-001", report.sourceStudyId)
+    }
+
+    @Test fun studyReportRejectsDuplicateCandidateIds() {
+        val source = candidate()
+        assertTrue(runCatching {
+            CabgTargetPlanningEngine.evaluateStudy(listOf(source, source))
+        }.exceptionOrNull()?.message?.contains("CABG_TARGET_DUPLICATE_CANDIDATE_IDS") == true)
+    }
+
+    @Test fun studyReportRejectsMixedSourceStudiesAndModelRevisions() {
+        val source = candidate()
+        val mixedStudy = source.copy(candidateId = "CABG-TARGET-002", sourceStudyId = "other-study")
+        val mixedRevision = source.copy(candidateId = "CABG-TARGET-003", modelRevision = "sha256:" + "c".repeat(64))
+        assertTrue(runCatching {
+            CabgTargetPlanningEngine.evaluateStudy(listOf(source, mixedStudy))
+        }.isFailure)
+        assertTrue(runCatching {
+            CabgTargetPlanningEngine.evaluateStudy(listOf(source, mixedRevision))
+        }.isFailure)
+    }
+
 }
