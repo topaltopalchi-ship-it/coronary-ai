@@ -48,9 +48,13 @@ fun ResearchSegmentationOverlayPanel(
         return
     }
 
-    val overlay = produceState<Bitmap?>(initialValue = null, mask, backgroundClassIndex, skeleton) {
+    val compatibleSkeleton = skeleton?.takeIf {
+        it.width == mask.width && it.height == mask.height
+    }
+    val skeletonGeometryMismatch = skeleton != null && compatibleSkeleton == null
+    val overlay = produceState<Bitmap?>(initialValue = null, mask, backgroundClassIndex, compatibleSkeleton) {
         value = withContext(Dispatchers.Default) {
-            renderClassIndexOverlay(mask, backgroundClassIndex, skeleton)
+            renderClassIndexOverlay(mask, backgroundClassIndex, compatibleSkeleton)
         }
     }.value
 
@@ -87,9 +91,16 @@ fun ResearchSegmentationOverlayPanel(
                 " | ابعاد ماسک: ${mask.width} × ${mask.height}",
             style = MaterialTheme.typography.bodySmall
         )
-        if (skeleton != null) {
+        if (compatibleSkeleton != null) {
             Text(
                 "خط مرکزی پژوهشی با رنگ قرمز نمایش داده شده است؛ این مسیر، محور تشخیصی یا اندازه‌گیری میلی‌متری نیست.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (skeletonGeometryMismatch) {
+            Text(
+                "خط مرکزی نمایش داده نشد: ابعاد آن با ماسک تصویر مطابقت ندارد.",
+                color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall
             )
         }
