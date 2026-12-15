@@ -99,6 +99,15 @@ class CabgTargetReadinessGateTest {
         assertEquals(source.sourceStudyId, result.sourceStudyId)
     }
 
+    @Test fun mutableModelRevisionIsRejected() {
+        assertTrue(runCatching {
+            candidate().copy(modelRevision = "latest")
+        }.isFailure)
+        assertTrue(runCatching {
+            candidate().copy(modelRevision = "v1.0")
+        }.isFailure)
+    }
+
     @Test fun invalidConfidenceThresholdIsRejected() {
         assertTrue(runCatching {
             CabgTargetReadinessGate.evaluate(candidate(), 1.1)
