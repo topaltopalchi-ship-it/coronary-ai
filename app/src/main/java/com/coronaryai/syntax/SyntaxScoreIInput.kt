@@ -2,6 +2,8 @@ package com.coronaryai.syntax
 
 enum class SyntaxCoronaryDominance { RIGHT, LEFT }
 
+enum class SyntaxAssessmentSource { SPECIALIST_REVIEW, AUTOMATIC_MODEL }
+
 enum class SyntaxCtoAge { MORE_THAN_THREE_MONTHS, THREE_MONTHS_OR_LESS, UNKNOWN }
 
 enum class SyntaxCtoSideBranchPattern {
@@ -142,8 +144,10 @@ data class SyntaxLesionInput(
     val heavyCalcification: Boolean = false,
     val thrombus: Boolean = false,
     val chronicTotalOcclusion: SyntaxCtoFeatures? = null,
-    /** True only after a specialist has explicitly assessed every SYNTAX lesion modifier, including absent findings. */
-    val modifierAssessmentConfirmed: Boolean = false
+    /** Legacy manual-workflow flag retained for source compatibility. */
+    val modifierAssessmentConfirmed: Boolean = false,
+    /** True when every scoring modifier has explicit evidence, whether model-derived or specialist-entered. */
+    val modifierAssessmentComplete: Boolean = modifierAssessmentConfirmed
 ) {
     /** Official severe proximal tortuosity threshold: >=1 bend >=90°, or >=3 bends from 45° to <90°. */
     val hasSevereProximalTortuosity: Boolean
@@ -241,11 +245,12 @@ data class SyntaxScoreIInput(
     /** Global, non-lesion-specific small-vessel observations across coronary territories. */
     val diffuseSmallVesselSegments: List<SyntaxDiffuseSmallVesselSegment> = emptyList(),
     /** Optional measured separation audit for candidate serial-lesion pairs. */
-    val lesionSeparationReviews: List<SyntaxLesionSeparationReview> = emptyList()
+    val lesionSeparationReviews: List<SyntaxLesionSeparationReview> = emptyList(),
+    val assessmentSource: SyntaxAssessmentSource = SyntaxAssessmentSource.SPECIALIST_REVIEW
 ) {
     init {
-        require(leftAndRightSystemsReviewed) { "Both left and right coronary systems must be reviewed" }
-        require(lesionGroupingConfirmed) { "Lesion grouping must be specialist-confirmed" }
+        require(leftAndRightSystemsReviewed) { "Both left and right coronary systems must have complete coverage" }
+        require(lesionGroupingConfirmed) { "Lesion grouping must be resolved before scoring" }
         require(lesions.isNotEmpty()) { "At least one eligible lesion is required" }
         require(lesions.size <= 12) { "SYNTAX I accepts no more than 12 lesions in one score" }
         val invalidLesionSegments = lesions.flatMap { lesion ->
