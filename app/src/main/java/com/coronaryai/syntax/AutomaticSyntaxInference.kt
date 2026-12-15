@@ -1,7 +1,7 @@
 package com.coronaryai.syntax
 
 /**
- * Versioned, image-derived inputs for a future fully automatic SYNTAX I pipeline.
+ * Schema-versioned, image-derived inputs for a future fully automatic SYNTAX I pipeline.
  *
  * This contract deliberately separates model predictions from the legacy
  * specialist-entered SyntaxScoreIInput. It does not silently convert an
@@ -34,7 +34,7 @@ data class AutomaticSyntaxLesion(
     val stenosisPercent: AutomaticNumericPrediction,
     val referenceVesselDiameterMm: AutomaticNumericPrediction,
     val lesionLengthMm: AutomaticNumericPrediction,
-    /** Every modifier must be explicitly PRESENT, ABSENT, or UNCERTAIN. */
+    /** Every declared modifier signal must be explicitly PRESENT, ABSENT, or UNCERTAIN. */
     val modifiers: Map<String, AutomaticFeatureEvidence>
 ) {
     init {
@@ -59,6 +59,7 @@ data class AutomaticSyntaxLesion(
 }
 
 data class AutomaticSyntaxInference(
+    val schemaVersion: Int = 1,
     val modelId: String,
     /** Immutable model revision or artifact digest, never a mutable tag such as latest. */
     val modelRevision: String,
@@ -107,9 +108,10 @@ object AutomaticSyntaxReadinessGate {
         val reasons = mutableListOf<String>()
 
         if (inference.modelId.isBlank()) reasons += "MODEL_ID_MISSING"
-        if (inference.modelRevision.isBlank() ||
-            inference.modelRevision.equals("latest", ignoreCase = true)
-        ) reasons += "IMMUTABLE_MODEL_REVISION_REQUIRED"
+        if (!inference.modelRevision.matches(Regex("(?:[a-fA-F0-9]{40}|sha256:[a-fA-F0-9]{64})"))) {
+            reasons += "IMMUTABLE_MODEL_REVISION_REQUIRED"
+        }
+        if (inference.schemaVersion != 1) reasons += "UNSUPPORTED_SCHEMA_VERSION"
         if (!inference.sourceImageSha256.matches(Regex("[a-fA-F0-9]{64}"))) {
             reasons += "SOURCE_IMAGE_SHA256_INVALID"
         }
