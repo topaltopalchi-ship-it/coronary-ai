@@ -28,6 +28,9 @@ import com.coronaryai.imaging.OfflineFrameAnalysisCoordinator
 import com.coronaryai.imaging.OfflineSegmentationPipeline
 import com.coronaryai.imaging.OfflineSequenceAnalysisCoordinator
 import com.coronaryai.imaging.SourceImageCoordinateTransform
+import com.coronaryai.imaging.SpatialSegmentationMask
+import com.coronaryai.imaging.CoronarySegmentationRole
+import com.coronaryai.imaging.ResearchSegmentationOverlayPanel
 import com.coronaryai.imaging.SequenceFrameInput
 import com.coronaryai.media.LocalMediaAsset
 import com.coronaryai.media.LocalImageReviewPanel
@@ -69,6 +72,8 @@ private fun CoronaryAiApp() {
         var sequenceCoordinator by remember { mutableStateOf<OfflineSequenceAnalysisCoordinator?>(null) }
         var frameAnalysisStatus by remember { mutableStateOf("پس از بارگذاری یک بسته مدل محلی، تحلیل فنی فریم فعال می‌شود.") }
         var isFrameAnalyzing by remember { mutableStateOf(false) }
+        var latestSegmentationMask by remember { mutableStateOf<SpatialSegmentationMask?>(null) }
+        var segmentationBackgroundClassIndex by remember { mutableStateOf<Int?>(null) }
         var isVideoSequenceAnalyzing by remember { mutableStateOf(false) }
         var videoSequenceStatus by remember { mutableStateOf("پس از بارگذاری مدل پژوهشی، تحلیل چندفریمی ویدئوی رمزگذاری‌شده فعال می‌شود.") }
         var researchReportDraft by remember { mutableStateOf<CaseReportDraft?>(null) }
@@ -132,6 +137,7 @@ private fun CoronaryAiApp() {
                 return@LaunchedEffect
             }
             isFrameAnalyzing = true
+            latestSegmentationMask = null
             frameAnalysisStatus = "فریم به‌صورت خودکار برای تحلیل فنی محلی ارسال شد..."
             try {
                 val result = withContext(Dispatchers.Default) {
@@ -169,7 +175,12 @@ private fun CoronaryAiApp() {
                     )
                 }
                 currentCoroutineContext().ensureActive()
-                val inference = result.analyzedFrames.firstOrNull()?.analysis?.inference
+                val analyzedFrame = result.analyzedFrames.firstOrNull()?.analysis
+                val inference = analyzedFrame?.inference
+                if (generation == analysisGeneration) {
+                    latestSegmentationMask = analyzedFrame?.originalImageMask
+                        ?: analyzedFrame?.sourceFrameMask
+                }
                 if (generation == analysisGeneration) researchReportDraft = ResearchReportDraftFactory.create(
                     caseCode = frame.id,
                     createdAt = System.currentTimeMillis().toString(),
@@ -574,6 +585,7 @@ private fun CoronaryAiApp() {
                             latestImportedMedia = null
                             latestRecordedVideo = null
                             researchReportDraft = null
+                            latestSegmentationMask = null
                             latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
                         },
                         onVideoRecorded = { videoFile ->
@@ -589,6 +601,7 @@ private fun CoronaryAiApp() {
                 }
                 if (activeDashboardSection == "import" || activeDashboardSection == "single-image") {
                     LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor, segmentationSpec ->
+                        segmentationBackgroundClassIndex = segmentationSpec.classIndexFor(CoronarySegmentationRole.BACKGROUND)
                         if (sequenceCoordinator == null) {
                             sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
                                 frameCoordinator = OfflineFrameAnalysisCoordinator(
@@ -618,6 +631,7 @@ private fun CoronaryAiApp() {
                         latestImportedDicomFrames = null
                         researchReportDraft = null
                         latestImportedMedia = asset
+                        latestSegmentationMask = null
                         latestRecordedVideo = null
                         latestCapturedFrame = null
                     }
@@ -717,6 +731,13 @@ private fun CoronaryAiApp() {
                         contentScale = ContentScale.Fit
                     )
                     ImageQualityReviewPanel(bitmap = frame.bitmap)
+                    latestSegmentationMask?.let { mask ->
+                        ResearchSegmentationOverlayPanel(
+                            image = frame.bitmap,
+                            mask = mask,
+                            backgroundClassIndex = segmentationBackgroundClassIndex
+                        )
+                    }
                     Text(
                         if (isFrameAnalyzing) "تحلیل خودکار در حال اجراست..." else frameAnalysisStatus,
                         style = MaterialTheme.typography.bodySmall
