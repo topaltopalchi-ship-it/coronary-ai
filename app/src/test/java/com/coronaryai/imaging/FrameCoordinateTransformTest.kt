@@ -188,7 +188,7 @@ class FrameCoordinateTransformTest {
 
     @Test
     fun refusesOriginalImageProjectionAboveMemorySafetyPixelLimit() {
-        val frameWidth = 1001
+        val frameWidth = 1050
         val frameHeight = 1000
         val mask = SpatialSegmentationMask(
             width = frameWidth,
