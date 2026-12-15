@@ -9,8 +9,9 @@ This document records the first engineering step toward that behavior: a machine
 ## Implemented in this stage
 
 - A versioned prediction envelope records model ID, immutable model revision, source-image SHA-256, coronary dominance, left/right system coverage, lesion grouping, lesion candidates, and feature-level evidence.
-- Every lesion requires predicted stenosis, reference vessel diameter, lesion length, and explicit evidence for every SYNTAX modifier.
-- A modifier must be explicitly PRESENT or ABSENT. UNCERTAIN or missing evidence blocks readiness; it is never silently interpreted as absent.
+- Every lesion requires predicted stenosis, reference vessel diameter, lesion length, and explicit evidence for each modifier signal currently enumerated in this first contract. This is not yet the complete official modifier schema.
+- Each currently enumerated modifier signal must be explicitly PRESENT or ABSENT. UNCERTAIN or missing evidence blocks readiness; it is never silently interpreted as absent.
+- Schema version is explicit; model revision must be a 40-character commit digest or a SHA-256 artifact digest.
 - The default minimum confidence is 0.85 and can be set by the caller.
 - The gate rejects missing provenance, mutable `latest` model tags, incomplete coronary-system coverage, unresolved lesion grouping, invalid measurements, duplicate lesion IDs, more than 12 lesions, and low-confidence features.
 - No specialist-approval object or manual lesion-entry step is part of this new contract.
@@ -18,7 +19,7 @@ This document records the first engineering step toward that behavior: a machine
 ## What this stage does not do
 
 - It does not run a coronary image model.
-- It does not infer coronary anatomy, lesion boundaries, QCA measurements, CTO age, Medina pattern, branch diameters, ostial distance, tortuosity, or diffuse disease from pixels.
+- The first contract does not yet carry all conditional SYNTAX feature details (for example CTO age/branch pattern, Medina pattern and branch diameters, ostial distance, and quantitative diffuse-disease observations). These must be added before the scoring adapter can be considered complete.
 - It does not convert the new envelope into `SyntaxScoreIInput` or invoke `SyntaxScoreICalculator`.
 - It does not produce a SYNTAX number.
 - The current Android UI and existing research calculator are not yet connected to this contract.
