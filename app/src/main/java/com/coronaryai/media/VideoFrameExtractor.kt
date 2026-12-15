@@ -85,9 +85,10 @@ class VideoFrameExtractor {
                 MediaMetadataRetriever.METADATA_KEY_DURATION
             )?.toLongOrNull() ?: throw IllegalArgumentException("Video duration is unavailable.")
 
-            val effectiveIntervalMs = maxOf(
-                intervalMs,
-                VideoFrameSamplingPlan.intervalForDuration(durationMs, maxFrames)
+            val effectiveIntervalMs = VideoFrameSamplingPlan.intervalForDuration(
+                durationMs = durationMs,
+                maxFrames = maxFrames,
+                minimumIntervalMs = intervalMs
             )
             val timestamps = VideoFrameSamplingPlan.timestamps(
                 durationMs = durationMs,

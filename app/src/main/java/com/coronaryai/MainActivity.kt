@@ -40,6 +40,7 @@ import com.coronaryai.media.DicomMetadataReviewPanel
 import com.coronaryai.media.DicomNativeFramePreviewPanel
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.EncryptedVideoSequenceAnalyzer
+import com.coronaryai.media.VideoInputSourceKind
 import com.coronaryai.learning.ApprovedTrainingDatasetExporter
 import com.coronaryai.domain.CaseReportDraft
 import com.coronaryai.domain.ResearchReportDraftFactory
@@ -297,7 +298,9 @@ private fun CoronaryAiApp() {
                                 encryptedFile = recorded,
                                 sourceId = recorded.name,
                                 coordinator = coordinator,
-                                maxFrames = 12,
+                                intervalMs = 100L,
+                                maxFrames = 24,
+                                sourceKind = VideoInputSourceKind.PHONE_CAMERA_MONITOR,
                                 cancellationCheck = cancellationCheck
                             )
                         } else {

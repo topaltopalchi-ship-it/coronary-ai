@@ -51,6 +51,30 @@ class VideoFrameSamplingPlanTest {
     }
 
     @Test
+    fun honorsFasterRequestedIntervalForShortCineClips() {
+        assertEquals(
+            100L,
+            VideoFrameSamplingPlan.intervalForDuration(
+                durationMs = 2_000L,
+                maxFrames = 24,
+                minimumIntervalMs = 100L
+            )
+        )
+    }
+
+    @Test
+    fun stillWidensFasterRequestedIntervalWhenClipExceedsFrameBudget() {
+        assertEquals(
+            500L,
+            VideoFrameSamplingPlan.intervalForDuration(
+                durationMs = 12_000L,
+                maxFrames = 24,
+                minimumIntervalMs = 100L
+            )
+        )
+    }
+
+    @Test
     fun rejectsInvalidDurationIntervalAndFrameLimit() {
         assertThrows(IllegalArgumentException::class.java) {
             VideoFrameSamplingPlan.timestamps(durationMs = 0L)
