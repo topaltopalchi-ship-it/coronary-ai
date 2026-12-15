@@ -44,6 +44,8 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
     var status by remember(uri) { mutableStateOf("تصویر محلی به‌صورت خودکار در حال آماده‌سازی است...") }
+    var metadata by remember(uri) { mutableStateOf<LocalImageMetadata?>(null) }
+    var metadataStatus by remember(uri) { mutableStateOf<String?>(null) }
     var zoom by remember(uri) { mutableFloatStateOf(1f) }
     var panX by remember(uri) { mutableFloatStateOf(0f) }
     var panY by remember(uri) { mutableFloatStateOf(0f) }
@@ -53,6 +55,16 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
         loading = true
         status = "در حال خواندن خودکار تصویر محلی..."
         try {
+            val metadataResult = withContext(Dispatchers.IO) {
+                runCatching { LocalImageMetadataReader.read(context.contentResolver, uri) }
+            }
+            metadata = metadataResult.getOrNull()
+            metadataStatus = metadataResult.exceptionOrNull()?.let { "مشخصات/هش تصویر قابل ثبت نبود: ${it.localizedMessage ?: "خطای خواندن"}" }
+            val sourceImageId = stableLocalImageSourceId(
+                metadataResult.getOrNull()?.sha256,
+                uri.lastPathSegment ?: "selected"
+            )
+
             val loadedBitmap = withContext(Dispatchers.IO) {
                 require(Build.VERSION.SDK_INT >= 28) {
                     "خواندن تصویر به Android 9 یا بالاتر نیاز دارد."
@@ -76,11 +88,11 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                 ?: error("کپی امن تصویر برای تحلیل ناموفق بود.")
             onFrameSelected(
                 CapturedFrame(
-                    id = "local-image-${uri.lastPathSegment ?: "selected"}",
+                    id = sourceImageId,
                     width = loadedBitmap.width,
                     height = loadedBitmap.height,
                     rotationDegrees = 0,
-                    timestampNanos = 0L,
+                    timestampNanos = null,
                     bitmap = frameBitmap,
                     quantitativeMeasurementAllowed = false
                 )
@@ -113,6 +125,16 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                 "تصویر بدون نیاز به دکمه یا انتخاب دستی خوانده می‌شود؛ ضلع بزرگ‌تر حداکثر ۲۰۴۸ پیکسل خواهد بود.",
                 style = MaterialTheme.typography.bodySmall
             )
+            metadata?.let { details ->
+                Text("نام فایل: ${details.displayName}", style = MaterialTheme.typography.bodySmall)
+                Text("نوع: ${details.mimeType} | ابعاد اصلی: ${details.originalWidth ?: "؟"} × ${details.originalHeight ?: "؟"}", style = MaterialTheme.typography.bodySmall)
+                Text("حجم: ${details.sizeBytes?.let { String.format(java.util.Locale.US, "%.2f MB", it / (1024.0 * 1024.0)) } ?: "نامشخص"}", style = MaterialTheme.typography.bodySmall)
+                Text("SHA-256: ${details.sha256}", style = MaterialTheme.typography.bodySmall)
+                Text("زمان ورود محلی (epoch ms): ${details.importedAtEpochMillis}", style = MaterialTheme.typography.bodySmall)
+            }
+            metadataStatus?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
             bitmap?.let { image ->
                 Text(
                     "برای بزرگ‌نمایی دو انگشت را باز کنید؛ با کشیدن تصویر، ناحیه موردنظر را جابه‌جا کنید.",

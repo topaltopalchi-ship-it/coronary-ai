@@ -576,21 +576,20 @@ private fun CoronaryAiApp() {
                     )
                 }
                 if (activeDashboardSection == "import" || activeDashboardSection == "single-image") {
-                    if (activeDashboardSection == "import") {
-                        LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor, segmentationSpec ->
-                            if (sequenceCoordinator == null) {
-                                sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
-                                    frameCoordinator = OfflineFrameAnalysisCoordinator(
-                                        pipeline = OfflineSegmentationPipeline(runtime),
-                                        inputWidth = descriptor.inputWidth,
-                                        inputHeight = descriptor.inputHeight,
-                                        segmentationSpec = segmentationSpec
-                                    )
+                    LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor, segmentationSpec ->
+                        if (sequenceCoordinator == null) {
+                            sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
+                                frameCoordinator = OfflineFrameAnalysisCoordinator(
+                                    pipeline = OfflineSegmentationPipeline(runtime),
+                                    inputWidth = descriptor.inputWidth,
+                                    inputHeight = descriptor.inputHeight,
+                                    segmentationSpec = segmentationSpec
                                 )
-                                frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
-                            }
-                        })
-                    } else {
+                            )
+                            frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
+                        }
+                    })
+                    if (activeDashboardSection == "single-image") {
                         ElevatedCard {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("ورود مستقل یک تصویر ثابت", style = MaterialTheme.typography.titleMedium)
