@@ -2,10 +2,19 @@
 
 Offline-first Android engineering prototype for coronary angiography media intake, technical image processing, and research-only workflow support.
 
+## Hybrid architecture status
+
+- The Android app remains offline-first and uses its local TensorFlow Lite runtime when a verified model package is installed.
+- A separate Hugging Face ZeroGPU Gradio teacher-service scaffold now exists under `teacher_service/`; it is deliberately fail-closed and returns `MODEL_NOT_CONFIGURED` until a reviewed coronary-specific model adapter and verified weights are configured.
+- The Android app is **not yet connected** to the online service. No images are uploaded and no cloud inference is currently performed by the Android app.
+- The planned online workflow is opt-in per case, de-identification-gated, and requires explicit user confirmation. Online predictions are untrusted proposals and cannot become training labels until qualified-clinician approval.
+- Only approved, de-identified, research-authorized samples may enter the encrypted training dataset and later offline-student training workflow.
+
+See [the hybrid architecture plan](docs/HYBRID_ONLINE_OFFLINE_PLAN.md) and [the ZeroGPU teacher scaffold](teacher_service/README.md).
+
 ## Current implementation
 
 - Kotlin, Jetpack Compose, CameraX, local TensorFlow Lite runtime, Room/SQLCipher foundation.
-- No cloud inference, model download, telemetry, or network-dependent analysis path.
 - Camera still frames, local still images, local videos, and supported DICOM cine frames converge on the shared offline sequence-analysis coordinator.
 - Imported files remain at their selected local URI; original files are not modified or uploaded.
 - Model packages are imported from local storage/USB, validated, installed in app-private storage, and loaded automatically into the research runtime.
@@ -68,7 +77,10 @@ Manual on-image ruler placement, catheter calibration, manual vessel-diameter en
 
 ## Remaining engineering work
 
-- Integrate a trained coronary-specific model and validate preprocessing, outputs, and class mapping.
+- Select, license-review, and validate a coronary-specific online teacher model; implement its adapter and immutable model version.
+- Implement explicit de-identification, consent, and per-case online transfer; validate response provenance and coordinate mapping.
+- Integrate the online review UI with the existing clinician approval store.
+- Train, evaluate, and package an actual offline student model; no trained coronary model weights are currently bundled.
 - Implement and validate LAD/LCX/RCA segmentation, lumen boundaries, lesion detection, and calibrated QCA.
 - Complete robust DICOM support, including clinically relevant transfer syntaxes and enhanced XA/Cine structures.
 - Validate temporal and multi-view association against independently annotated sequences.
