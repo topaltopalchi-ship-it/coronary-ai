@@ -24,6 +24,9 @@ This document records the first two engineering steps toward that behavior: a ma
 - The adapter now maps structured evidence for CTO, bifurcation/Medina, trifurcation, aorto-ostial distance, proximal tortuosity counts, heavy calcification, thrombus and double-ostium into the existing rule calculator. These advanced paths have initial unit coverage but still require exhaustive reference-case validation.
 - It does not yet calculate the complete official SYNTAX I modifier set or support automatic advanced-feature parameter mapping.
 - The adapter's numeric score is an engineering/research result, not a validated clinical score.
+- The study-level `CoronaryPlanningOrchestrator` now coordinates the SYNTAX result and CABG target report without deriving CABG-vs-PCI or graft instructions from the score.
+- The orchestrator rejects CABG target records whose study ID, model ID, or immutable model revision differs from the SYNTAX inference envelope; a blocked CABG section does not erase an independently computed SYNTAX result.
+- Model-derived SYNTAX results explicitly require specialist confirmation. Passing the machine completeness gate is not equivalent to clinical approval.
 - A first adapter now calculates a score for the restricted simple-lesion subset, preserving `AUTOMATIC_MODEL` provenance in the result.
 - The adapter blocks all currently enumerated advanced lesion modifiers when they are predicted present, instead of silently omitting their points.
 - It blocks fractional stenosis percentages instead of rounding them across scoring boundaries.
