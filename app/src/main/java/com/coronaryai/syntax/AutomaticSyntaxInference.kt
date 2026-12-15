@@ -28,6 +28,33 @@ data class AutomaticNumericPrediction(
     }
 }
 
+
+/** Structured machine evidence required when an advanced modifier is present. */
+data class AutomaticCtoEvidence(
+    val age: AutomaticPrediction<SyntaxCtoAge>,
+    val bluntStump: AutomaticPrediction<Boolean>,
+    val bridgingCollaterals: AutomaticPrediction<Boolean>,
+    val nonVisibleDistalSegments: AutomaticNumericPrediction,
+    val sideBranchAtOcclusion: AutomaticPrediction<Boolean>,
+    val sideBranchPattern: AutomaticPrediction<SyntaxCtoSideBranchPattern>
+)
+
+data class AutomaticBifurcationEvidence(
+    val medina: AutomaticPrediction<String>,
+    val angleBelow70Degrees: AutomaticPrediction<Boolean>,
+    val junction: AutomaticPrediction<SyntaxBifurcationJunction>,
+    val distalMainVesselDiameterMm: AutomaticNumericPrediction,
+    val sideBranchDiameterMm: AutomaticNumericPrediction,
+    val distanceFromBifurcationPointMm: AutomaticNumericPrediction,
+    val medinaSegmentOrder: List<String>
+)
+
+data class AutomaticTrifurcationEvidence(
+    val junction: AutomaticPrediction<SyntaxTrifurcationJunction>,
+    val diseasedSegmentCount: AutomaticNumericPrediction,
+    val branchDiametersMm: List<AutomaticNumericPrediction>
+)
+
 data class AutomaticSyntaxLesion(
     val lesionId: String,
     val segmentCodes: Set<String>,
@@ -35,7 +62,13 @@ data class AutomaticSyntaxLesion(
     val referenceVesselDiameterMm: AutomaticNumericPrediction,
     val lesionLengthMm: AutomaticNumericPrediction,
     /** Every declared modifier signal must be explicitly PRESENT, ABSENT, or UNCERTAIN. */
-    val modifiers: Map<String, AutomaticFeatureEvidence>
+    val modifiers: Map<String, AutomaticFeatureEvidence>,
+    val cto: AutomaticCtoEvidence? = null,
+    val bifurcation: AutomaticBifurcationEvidence? = null,
+    val trifurcation: AutomaticTrifurcationEvidence? = null,
+    val aortoOstialDistanceFromOriginMm: AutomaticNumericPrediction? = null,
+    val proximalBendsAtLeast90Degrees: AutomaticNumericPrediction? = null,
+    val proximalBends45To89Degrees: AutomaticNumericPrediction? = null
 ) {
     init {
         require(lesionId.isNotBlank())
