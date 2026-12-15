@@ -68,7 +68,7 @@ class ComplicationEvaluationTests(unittest.TestCase):
             self.assertEqual({"tp": 1, "fp": 0, "tn": 1, "fn": 0}, metrics["confusionMatrix"])
             self.assertEqual(1.0, metrics["sensitivity"])
             self.assertEqual(1.0, metrics["specificity"])
-            self.assertEqual(1.0, metrics["auroc"])
+            self.assertEqual(1.0, metrics["auroc"])\n            self.assertEqual(1.0, metrics["auprc"])
             self.assertEqual(1.0, metrics["coverage"])
             self.assertFalse(report["clinicalValidityEstablished"])
 
