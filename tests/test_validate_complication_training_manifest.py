@@ -45,11 +45,15 @@ class ComplicationTrainingManifestTests(unittest.TestCase):
 
     def test_accepts_patient_separated_adjudicated_multilabel_rows(self):
         self.write([
-            self.row("train", "p1", "s1", 1),
+            self.row("train", "p1", "s1", 1, myocardial_bridge_label="PRESENT"),
             self.row("train", "p4", "s4", 2, dissection_label="ABSENT",
                      perforation_label="PRESENT", myocardial_bridge_label="ABSENT"),
-            self.row("val", "p2", "s2", 1),
-            self.row("test", "p3", "s3", 1),
+            self.row("val", "p2", "s2", 1, myocardial_bridge_label="PRESENT"),
+            self.row("val", "p5", "s5", 2, dissection_label="ABSENT",
+                     perforation_label="PRESENT", myocardial_bridge_label="ABSENT"),
+            self.row("test", "p3", "s3", 1, myocardial_bridge_label="PRESENT"),
+            self.row("test", "p6", "s6", 2, dissection_label="ABSENT",
+                     perforation_label="PRESENT", myocardial_bridge_label="ABSENT"),
         ])
         result = validate_manifest(self.manifest)
         self.assertTrue(result["passed"], result["issues"])
