@@ -204,7 +204,7 @@ class FrameCoordinateTransformTest {
                 originalHeight = frameHeight,
                 rotationDegrees = 0,
                 sourceImageTransform = SourceImageCoordinateTransform(
-                    sourceImageWidth = 2001,
+                    sourceImageWidth = 2100,
                     sourceImageHeight = 2000,
                     decodedFrameWidth = frameWidth,
                     decodedFrameHeight = frameHeight
