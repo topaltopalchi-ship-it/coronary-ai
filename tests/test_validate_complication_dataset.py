@@ -176,6 +176,11 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         self.assertEqual(1, result["complicationCaseCountsBySplit"]["perforation"]["test"])
         self.assertEqual(6, result["assessmentLabelCounts"]["present"])
         self.assertEqual(3, result["sourceModeCaseCounts"]["cine_sequence"])
+        self.assertEqual(1, result["consensusEligibleCaseCountsByComplicationAndSplit"]["perforation"]["train"])
+        self.assertEqual(
+            {"present": 1, "absent": 0},
+            result["consensusEligibleLabelCountsByComplicationAndSplit"]["perforation"]["train"]
+        )
 
     def test_patient_leakage_report_does_not_expose_pseudonymous_key(self):
         self.rows.extend(self._case_rows("case-extra", "secret-pseudonymous-key", "train"))
@@ -256,6 +261,19 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("must occur after all initial expert assessments" in issue for issue in result["issues"]))
+        self.assertEqual(2, result["consensusEligibleCaseCount"])
+        self.assertEqual(1, result["consensusOutcomeCounts"]["invalid_or_unresolved_adjudication"])
+
+    def test_invalid_adjudicator_is_not_counted_as_training_eligible(self):
+        self.rows[0]["label"] = "absent"
+        self.rows[0]["evidence_boxes_json"] = "[]"
+        for row in self.rows[:2]:
+            row["adjudication_json"] = self._adjudication(adjudicator="expert-a")
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertEqual(2, result["consensusEligibleCaseCount"])
+        self.assertEqual(1, result["consensusOutcomeCounts"]["invalid_or_unresolved_adjudication"])
 
     def test_rejects_boolean_adjudication_timestamp(self):
         item = json.loads(self._adjudication())
