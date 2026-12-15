@@ -2,10 +2,8 @@ package com.coronaryai.imaging
 
 /**
  * Research-only comparison contract for reviewed pre- and post-PCI observations.
- *
- * A passing result means only that a possible new post-procedure finding is
- * sufficiently matched for specialist review. It does not establish causation,
- * procedural complication, or clinical diagnosis.
+ * A possible new finding is routed to specialist review only; causation and
+ * clinical diagnosis are never inferred by this comparator.
  */
 enum class ProcedureImagePhase { PRE_PROCEDURE, POST_PROCEDURE }
 
@@ -19,7 +17,9 @@ data class ProcedurePhaseObservation(
     val qualityUsable: Boolean,
     val findingPresent: Boolean,
     val positiveVisualEvidence: Boolean,
-    val reviewerReference: String
+    val reviewerReference: String,
+    /** Required when findingPresent is true; labels the reviewed finding category. */
+    val findingType: CoronaryComplicationType? = null
 )
 
 enum class PrePostComparisonGate {
@@ -40,12 +40,14 @@ enum class PrePostComparisonIssue {
     BASELINE_NOT_REVIEWED,
     POST_IMAGE_NOT_REVIEWED,
     BASELINE_FINDING_PRESENT,
-    POST_FINDING_LACKS_VISUAL_EVIDENCE
+    POST_FINDING_LACKS_VISUAL_EVIDENCE,
+    POST_FINDING_TYPE_MISSING
 }
 
 data class PrePostComplicationComparison(
     val gate: PrePostComparisonGate,
     val issues: List<PrePostComparisonIssue>,
+    val findingType: CoronaryComplicationType? = null,
     val researchOnly: Boolean = true,
     val causationEstablished: Boolean = false,
     val clinicalDiagnosisEstablished: Boolean = false
@@ -56,29 +58,25 @@ object PrePostPciComplicationComparator {
         pre: ProcedurePhaseObservation?,
         post: ProcedurePhaseObservation?
     ): PrePostComplicationComparison {
-        val issues = mutableListOf<PrePostComparisonIssue>()
         if (pre == null || post == null) {
             return result(PrePostComparisonGate.INVALID_COMPARISON,
                 listOf(PrePostComparisonIssue.MISSING_OBSERVATION))
         }
-
+        val issues = mutableListOf<PrePostComparisonIssue>()
         if (pre.phase != ProcedureImagePhase.PRE_PROCEDURE ||
             post.phase != ProcedureImagePhase.POST_PROCEDURE ||
             pre.procedureId.isBlank() || post.procedureId.isBlank() ||
             pre.sourceId.isBlank() || post.sourceId.isBlank() ||
             pre.viewIdentifier.isBlank() || post.viewIdentifier.isBlank() ||
             pre.vesselSegmentId.isBlank() || post.vesselSegmentId.isBlank() ||
-            pre.acquisitionTimeEpochMillis <= 0L ||
-            post.acquisitionTimeEpochMillis <= 0L
+            pre.acquisitionTimeEpochMillis <= 0L || post.acquisitionTimeEpochMillis <= 0L
         ) issues += PrePostComparisonIssue.INVALID_PROVENANCE
 
-        if (pre.procedureId != post.procedureId) {
-            issues += PrePostComparisonIssue.DIFFERENT_PROCEDURE
-        }
-        if (pre.viewIdentifier != post.viewIdentifier) {
+        if (pre.procedureId != post.procedureId) issues += PrePostComparisonIssue.DIFFERENT_PROCEDURE
+        if (!pre.viewIdentifier.trim().equals(post.viewIdentifier.trim(), ignoreCase = true)) {
             issues += PrePostComparisonIssue.DIFFERENT_VIEW
         }
-        if (!pre.vesselSegmentId.equals(post.vesselSegmentId, ignoreCase = true)) {
+        if (!pre.vesselSegmentId.trim().equals(post.vesselSegmentId.trim(), ignoreCase = true)) {
             issues += PrePostComparisonIssue.DIFFERENT_VESSEL_SEGMENT
         }
         if (post.acquisitionTimeEpochMillis <= pre.acquisitionTimeEpochMillis) {
@@ -87,41 +85,33 @@ object PrePostPciComplicationComparator {
         if (!pre.qualityUsable || !post.qualityUsable) {
             issues += PrePostComparisonIssue.UNUSABLE_IMAGE_QUALITY
         }
-        if (pre.reviewerReference.isBlank()) {
-            issues += PrePostComparisonIssue.BASELINE_NOT_REVIEWED
-        }
-        if (post.reviewerReference.isBlank()) {
-            issues += PrePostComparisonIssue.POST_IMAGE_NOT_REVIEWED
-        }
+        if (pre.reviewerReference.isBlank()) issues += PrePostComparisonIssue.BASELINE_NOT_REVIEWED
+        if (post.reviewerReference.isBlank()) issues += PrePostComparisonIssue.POST_IMAGE_NOT_REVIEWED
+        if (issues.isNotEmpty()) return result(PrePostComparisonGate.INDETERMINATE, issues)
 
-        if (issues.isNotEmpty()) {
-            return result(PrePostComparisonGate.INDETERMINATE, issues)
-        }
         if (pre.findingPresent) {
-            return result(
-                PrePostComparisonGate.INDETERMINATE,
-                listOf(PrePostComparisonIssue.BASELINE_FINDING_PRESENT)
-            )
+            return result(PrePostComparisonGate.INDETERMINATE,
+                listOf(PrePostComparisonIssue.BASELINE_FINDING_PRESENT))
         }
         if (post.findingPresent && !post.positiveVisualEvidence) {
-            return result(
-                PrePostComparisonGate.INDETERMINATE,
-                listOf(PrePostComparisonIssue.POST_FINDING_LACKS_VISUAL_EVIDENCE)
-            )
+            return result(PrePostComparisonGate.INDETERMINATE,
+                listOf(PrePostComparisonIssue.POST_FINDING_LACKS_VISUAL_EVIDENCE))
         }
-        return result(
-            if (post.findingPresent)
+        if (post.findingPresent && post.findingType == null) {
+            return result(PrePostComparisonGate.INDETERMINATE,
+                listOf(PrePostComparisonIssue.POST_FINDING_TYPE_MISSING))
+        }
+        return PrePostComplicationComparison(
+            gate = if (post.findingPresent)
                 PrePostComparisonGate.POSSIBLE_NEW_POST_PROCEDURE_FINDING_FOR_SPECIALIST_REVIEW
             else PrePostComparisonGate.NO_NEW_FINDING_IDENTIFIED_IN_REVIEWED_PAIR,
-            emptyList()
+            issues = emptyList(),
+            findingType = post.findingType
         )
     }
 
     private fun result(
         gate: PrePostComparisonGate,
         issues: List<PrePostComparisonIssue>
-    ) = PrePostComplicationComparison(
-        gate = gate,
-        issues = issues
-    )
+    ) = PrePostComplicationComparison(gate = gate, issues = issues)
 }
