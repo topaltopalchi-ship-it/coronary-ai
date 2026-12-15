@@ -99,6 +99,14 @@ class ComplicationRegionTrainerInputTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "patient-level split leakage"):
             self.load()
 
+    def test_rejects_changed_original_source_hash(self):
+        rows = [dict(row) for row in self.rows]
+        source_path = self.dataset / rows[0]["source_path"]
+        source_path.write_bytes(b"changed-source-bytes")
+        self.write_rows(rows)
+        with self.assertRaisesRegex(ValueError, "source checksum mismatch"):
+            self.load()
+
     def test_rejects_tampered_mask_hash(self):
         rows = [dict(row) for row in self.rows]
         rows[0]["mask_sha256"] = "0" * 64
