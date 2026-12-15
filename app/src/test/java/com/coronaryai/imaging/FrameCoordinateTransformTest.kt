@@ -122,6 +122,71 @@ class FrameCoordinateTransformTest {
     }
 
     @Test
+    fun projectsMaskThroughResizeBackToOriginalDecodedImageGrid() {
+        val frameTransform = FrameCoordinateTransform(
+            sourceWidth = 4,
+            sourceHeight = 3,
+            modelInputWidth = 8,
+            modelInputHeight = 8,
+            scaledContentWidth = 8,
+            scaledContentHeight = 6,
+            paddingLeft = 0,
+            paddingTop = 1
+        )
+        val provenance = FrameProvenance(
+            sourceId = "synthetic-original-image",
+            frameIndex = 0,
+            timestampMillis = null,
+            sourceKind = "LOCAL_TEST",
+            originalWidth = 4,
+            originalHeight = 3,
+            rotationDegrees = 0,
+            preprocessingTransform = frameTransform,
+            sourceImageTransform = SourceImageCoordinateTransform(8, 6, 4, 3)
+        )
+        val modelClasses = IntArray(8 * 8)
+        for (y in 1..6) for (x in 0..7) modelClasses[y * 8 + x] = 1
+        val mask = SpatialSegmentationMask(
+            width = 8,
+            height = 8,
+            classCount = 2,
+            classIndexByPixel = modelClasses,
+            provenance = provenance
+        )
+
+        val originalMask = mask.projectToOriginalImage()
+        assertNotNull(originalMask)
+        assertEquals(8, originalMask!!.width)
+        assertEquals(6, originalMask.height)
+        assertTrue(originalMask.classIndexByPixel.all { it == 1 })
+        assertNull(originalMask.provenance.preprocessingTransform)
+        assertNull(originalMask.provenance.sourceImageTransform)
+    }
+
+    @Test
+    fun refusesOriginalImageProjectionWhenResizeGeometryIsIncompatible() {
+        val provenance = FrameProvenance(
+            sourceId = "synthetic-rotated-source",
+            frameIndex = 0,
+            timestampMillis = null,
+            sourceKind = "LOCAL_TEST",
+            originalWidth = 4,
+            originalHeight = 3,
+            rotationDegrees = 0,
+            preprocessingTransform = null,
+            sourceImageTransform = SourceImageCoordinateTransform(3, 4, 4, 3)
+        )
+        val mask = SpatialSegmentationMask(
+            width = 4,
+            height = 3,
+            classCount = 2,
+            classIndexByPixel = IntArray(12),
+            provenance = provenance
+        )
+        assertNull(mask.projectToOriginalImage())
+    }
+
+    @Test
     fun rejectsTransformThatDisagreesWithSourceProvenance() {
         val transform = FrameCoordinateTransform(
             sourceWidth = 5,
