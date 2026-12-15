@@ -7,7 +7,6 @@ from __future__ import annotations
 import hashlib
 import os
 import uuid
-from pathlib import Path
 from typing import Any
 
 import gradio as gr
@@ -44,30 +43,66 @@ def _error(code: str, request_id: str, message: str) -> dict[str, Any]:
 
 
 def _load_adapter():
-    """Load only an explicitly configured, reviewed adapter.
+    """Load only an explicitly configured, reviewed adapter at Space startup.
 
     Adapter contract:
       adapter.MODEL_ID: stable model repository/name
       adapter.MODEL_REVISION: immutable commit/hash
       adapter.predict(rgb_uint8: np.ndarray) -> list[dict]
-    Each returned region must use normalized x/y coordinates in [0, 1].
+
+    The adapter is responsible for loading its verified weights at module
+    import/startup and following the ZeroGPU model-placement requirements.
     """
     module_name = os.environ.get("CORONARY_MODEL_ADAPTER", "").strip()
     if not module_name:
         return None
-    try:
-        from importlib import import_module
-        adapter = import_module(module_name)
-        if not getattr(adapter, "MODEL_ID", None) or not getattr(adapter, "MODEL_REVISION", None):
-            raise RuntimeError("Adapter must declare MODEL_ID and immutable MODEL_REVISION.")
-        if not callable(getattr(adapter, "predict", None)):
-            raise RuntimeError("Adapter must implement predict(rgb_uint8).")
-        return adapter
-    except Exception as exc:
-        raise RuntimeError(f"Configured model adapter could not be loaded: {exc}") from exc
+    from importlib import import_module
+    adapter = import_module(module_name)
+    if not getattr(adapter, "MODEL_ID", None) or not getattr(adapter, "MODEL_REVISION", None):
+        raise RuntimeError("Adapter must declare MODEL_ID and immutable MODEL_REVISION.")
+    if not callable(getattr(adapter, "predict", None)):
+        raise RuntimeError("Adapter must implement predict(rgb_uint8).")
+    return adapter
+
+
+try:
+    MODEL_ADAPTER = _load_adapter()
+    MODEL_ADAPTER_ERROR = None
+except Exception as exc:
+    MODEL_ADAPTER = None
+    MODEL_ADAPTER_ERROR = str(exc)
+
+
+def _validate_regions(regions: Any) -> bool:
+    if not isinstance(regions, list) or not regions:
+        return False
+    for region in regions:
+        if not isinstance(region, dict) or region.get("label") not in {"VESSEL_LUMEN", "LESION_REGION"}:
+            return False
+        if region.get("geometry") != "POLYGON":
+            return False
+        points = region.get("points")
+        if not isinstance(points, list) or len(points) < 3:
+            return False
+        for point in points:
+            if not isinstance(point, dict):
+                return False
+            x, y = point.get("x"), point.get("y")
+            if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+                return False
+            if not (np.isfinite(x) and np.isfinite(y) and 0 <= x <= 1 and 0 <= y <= 1):
+                return False
+    return True
 
 
 @spaces.GPU(duration=60)
+def _run_model(rgb: np.ndarray) -> list[dict[str, Any]]:
+    """Only this function requests a ZeroGPU allocation."""
+    if MODEL_ADAPTER is None:
+        raise RuntimeError("MODEL_NOT_CONFIGURED")
+    return MODEL_ADAPTER.predict(rgb)
+
+
 def predict(image: Image.Image | np.ndarray | None) -> dict[str, Any]:
     request_id = str(uuid.uuid4())
     if image is None:
@@ -84,41 +119,23 @@ def predict(image: Image.Image | np.ndarray | None) -> dict[str, Any]:
 
         rgb = np.asarray(pil, dtype=np.uint8)
         digest = hashlib.sha256(rgb.tobytes()).hexdigest()
-        adapter = _load_adapter()
-        if adapter is None:
-            return _error(
-                "MODEL_NOT_CONFIGURED",
-                request_id,
-                "No reviewed coronary-specific model adapter is configured. No analysis was performed.",
-            )
 
-        regions = adapter.predict(rgb)
-        if not isinstance(regions, list) or not regions:
-            return _error("INFERENCE_FAILED", request_id, "The model returned no valid proposal regions.")
+        # Fail before requesting GPU time when no approved model is configured.
+        if MODEL_ADAPTER is None:
+            message = "No reviewed coronary-specific model adapter is configured. No analysis was performed."
+            if MODEL_ADAPTER_ERROR:
+                message = "The configured model adapter failed startup validation. No analysis was performed."
+            return _error("MODEL_NOT_CONFIGURED", request_id, message)
 
-        # Strictly validate the adapter output; do not infer or repair malformed geometry.
-        for region in regions:
-            if not isinstance(region, dict) or region.get("label") not in {"VESSEL_LUMEN", "LESION_REGION"}:
-                return _error("INFERENCE_FAILED", request_id, "The model returned an unsupported region label.")
-            if region.get("geometry") != "POLYGON":
-                return _error("INFERENCE_FAILED", request_id, "Only polygon regions are supported by schema 1.0.")
-            points = region.get("points")
-            if not isinstance(points, list) or len(points) < 3:
-                return _error("INFERENCE_FAILED", request_id, "A region has insufficient polygon points.")
-            for point in points:
-                if not isinstance(point, dict):
-                    return _error("INFERENCE_FAILED", request_id, "Malformed polygon coordinate.")
-                x, y = point.get("x"), point.get("y")
-                if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
-                    return _error("INFERENCE_FAILED", request_id, "Malformed polygon coordinate.")
-                if not (np.isfinite(x) and np.isfinite(y) and 0 <= x <= 1 and 0 <= y <= 1):
-                    return _error("INFERENCE_FAILED", request_id, "Polygon coordinate is outside [0,1].")
+        regions = _run_model(rgb)
+        if not _validate_regions(regions):
+            return _error("INFERENCE_FAILED", request_id, "The model returned an invalid proposal envelope.")
 
         return {
             "schema_version": SCHEMA_VERSION,
             "request_id": request_id,
             "task": TASK,
-            "model": {"id": adapter.MODEL_ID, "version": adapter.MODEL_REVISION},
+            "model": {"id": MODEL_ADAPTER.MODEL_ID, "version": MODEL_ADAPTER.MODEL_REVISION},
             "source": {"sha256": digest, "width": width, "height": height},
             "status": "PROPOSAL",
             "confidence": None,
