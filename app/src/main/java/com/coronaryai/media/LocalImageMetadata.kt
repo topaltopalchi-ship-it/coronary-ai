@@ -50,9 +50,11 @@ object LocalImageMetadataReader {
             .ifBlank { "application/octet-stream" }
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(uri)?.use { input ->
+        val boundsStream = contentResolver.openInputStream(uri)
+            ?: error("امکان بازکردن فایل تصویر وجود ندارد.")
+        boundsStream.use { input ->
             BitmapFactory.decodeStream(input, null, bounds)
-        } ?: error("امکان بازکردن فایل تصویر وجود ندارد.")
+        }
 
         val digest = MessageDigest.getInstance("SHA-256")
         contentResolver.openInputStream(uri)?.use { input ->
@@ -65,7 +67,7 @@ object LocalImageMetadataReader {
         } ?: error("خواندن جریان تصویر برای محاسبه شناسه امن ناموفق بود.")
 
         val sha256 = digest.digest().joinToString("") { byte ->
-            "%02x".format(Locale.ROOT, byte)
+            "%02x".format(Locale.ROOT, byte.toInt() and 0xff)
         }
 
         return LocalImageMetadata(
