@@ -28,7 +28,8 @@ fun ResearchSegmentationOverlayPanel(
     image: Bitmap,
     mask: SpatialSegmentationMask?,
     backgroundClassIndex: Int?,
-    skeleton: BinarySkeletonGraph? = null
+    skeleton: BinarySkeletonGraph? = null,
+    skeletonStatus: String? = null
 ) {
     if (mask == null) {
         Text(
@@ -91,6 +92,9 @@ fun ResearchSegmentationOverlayPanel(
                 "خط مرکزی پژوهشی با رنگ قرمز نمایش داده شده است؛ این مسیر، محور تشخیصی یا اندازه‌گیری میلی‌متری نیست.",
                 style = MaterialTheme.typography.bodySmall
             )
+        }
+        skeletonStatus?.let { status ->
+            Text(status, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
