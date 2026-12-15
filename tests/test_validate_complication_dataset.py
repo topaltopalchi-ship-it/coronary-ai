@@ -245,6 +245,18 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertTrue(any("differs between reviewer rows" in issue for issue in result["issues"]))
 
+    def test_adjudication_must_follow_all_initial_reviews(self):
+        item = json.loads(self._adjudication())
+        item["reviewed_at_epoch_ms"] = 1700000000000
+        for row in self.rows[:2]:
+            row["label"] = "absent"
+            row["evidence_boxes_json"] = "[]"
+            row["adjudication_json"] = json.dumps(item)
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("must occur after all initial expert assessments" in issue for issue in result["issues"]))
+
     def test_rejects_boolean_adjudication_timestamp(self):
         item = json.loads(self._adjudication())
         item["reviewed_at_epoch_ms"] = True
