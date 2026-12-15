@@ -78,19 +78,23 @@ def _case_consensus(rows):
             raise ValueError(f"case contains inconsistent {field}")
     reviewers = [row["reviewer_id"] for row in rows]
     if len(rows) < 2 or len(set(reviewers)) != len(rows):
-        raise ValueError("eligible case requires at least two distinct expert reviewers")
+        return None
+    labels = {row["label"] for row in rows}
     adjudication_text = (first.get("adjudication_json") or "").strip()
     if adjudication_text:
+        # A third-reviewer adjudication is meaningful only for a genuine
+        # disagreement; the structural validator checks identity and chronology.
+        if len(labels) < 2:
+            return None
         adjudication = json.loads(adjudication_text)
         label = adjudication["final_label"]
     else:
-        labels = {row["label"] for row in rows}
         if len(labels) != 1 or next(iter(labels)) not in {"present", "absent"}:
-            raise ValueError("case has no confirmed consensus or valid adjudication")
+            return None
         label = next(iter(labels))
         adjudication = None
     if label not in {"present", "absent"}:
-        raise ValueError("only confirmed present/absent cases are indexable")
+        return None
     frames = [int(value.strip()) for value in first["frame_indices"].split(";") if value.strip()]
     if not frames or len(frames) != len(set(frames)) or any(value < 0 for value in frames):
         raise ValueError("case frame_indices are invalid")
@@ -181,7 +185,7 @@ def build_frame_index(csv_path, export_manifest_path, inventory_path, dataset_ro
     eligible = []
     for rows in grouped.values():
         case = _case_consensus(rows)
-        if case["split"] != "excluded":
+        if case is not None and case["split"] != "excluded":
             eligible.append(case)
 
     assets = _load_asset_inventory(inventory_path)
