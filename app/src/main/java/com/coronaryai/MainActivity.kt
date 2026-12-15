@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import com.coronaryai.camera.CameraCapturePanel
 import com.coronaryai.camera.CapturedFrame
@@ -41,6 +42,7 @@ import com.coronaryai.media.DicomNativeFramePreviewPanel
 import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.EncryptedVideoSequenceAnalyzer
 import com.coronaryai.learning.ApprovedTrainingDatasetExporter
+import com.coronaryai.online.ZeroGpuTeacherClient
 import com.coronaryai.domain.CaseReportDraft
 import com.coronaryai.domain.ResearchReportDraftFactory
 import java.io.File
@@ -73,6 +75,12 @@ private fun CoronaryAiApp() {
         var latestRecordedVideo by remember { mutableStateOf<File?>(null) }
         var sequenceCoordinator by remember { mutableStateOf<OfflineSequenceAnalysisCoordinator?>(null) }
         var frameAnalysisStatus by remember { mutableStateOf("پس از بارگذاری یک بسته مدل محلی، تحلیل فنی فریم فعال می‌شود.") }
+        var remoteOptIn by remember { mutableStateOf(false) }
+        var remoteResearchAuthorized by remember { mutableStateOf(false) }
+        var remoteDeidReviewed by remember { mutableStateOf(false) }
+        var remoteAccessToken by remember { mutableStateOf("") }
+        var isRemoteSubmitting by remember { mutableStateOf(false) }
+        var remoteTeacherStatus by remember { mutableStateOf("ارسال آنلاین خاموش است؛ هیچ تصویری ارسال نمی‌شود.") }
         var isFrameAnalyzing by remember { mutableStateOf(false) }
         var latestSegmentationMask by remember { mutableStateOf<SpatialSegmentationMask?>(null) }
         var latestSkeletonGraph by remember { mutableStateOf<BinarySkeletonGraph?>(null) }
@@ -734,6 +742,13 @@ private fun CoronaryAiApp() {
                 }
 
                 latestCapturedFrame?.let { frame ->
+                    LaunchedEffect(frame.id) {
+                        // Consent is per frame/case; never carry approval to a newly selected image.
+                        remoteOptIn = false
+                        remoteResearchAuthorized = false
+                        remoteDeidReviewed = false
+                        remoteTeacherStatus = "فریم جدید انتخاب شد؛ برای این فریم تأییدهای جداگانه لازم است."
+                    }
                     DisposableEffect(frame.bitmap) {
                         onDispose {
                             if (!frame.bitmap.isRecycled) frame.bitmap.recycle()
@@ -755,6 +770,82 @@ private fun CoronaryAiApp() {
                         contentScale = ContentScale.Fit
                     )
                     ImageQualityReviewPanel(bitmap = frame.bitmap)
+
+                    ElevatedCard {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("تحلیل پژوهشی آنلاین (ZeroGPU)", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "با فعال‌کردن گزینه‌ها و فشردن دکمه، فقط همین فریم PNG به سرور پژوهشی ارسال می‌شود. اطلاعات DICOM، نام فایل و یادداشت بیمار ارسال نمی‌شود. تا زمان راه‌اندازی سرور و مدل معتبر، نتیجه تشخیصی در دسترس نیست. کلید دسترسی را فقط پس از تنظیم Secret در Space وارد کنید؛ در APK ذخیره نمی‌شود.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            OutlinedTextField(
+                                value = remoteAccessToken,
+                                onValueChange = { remoteAccessToken = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("کلید دسترسی سرویس پژوهشی") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation()
+                            )
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(checked = remoteOptIn, onCheckedChange = { remoteOptIn = it })
+                                Text("درخواست آگاهانه من برای ارسال همین فریم به سرویس آنلاین")
+                            }
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(checked = remoteResearchAuthorized, onCheckedChange = { remoteResearchAuthorized = it })
+                                Text("مجوز پژوهشی/سازمانی لازم را دارم")
+                            }
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(checked = remoteDeidReviewed, onCheckedChange = { remoteDeidReviewed = it })
+                                Text("تأیید می‌کنم هیچ نام، شماره پرونده، تاریخ تولد یا شناسه‌ای داخل خود تصویر دیده نمی‌شود")
+                            }
+                            Button(
+                                enabled = remoteOptIn && remoteResearchAuthorized && remoteDeidReviewed && remoteAccessToken.isNotBlank() && !isRemoteSubmitting,
+                                onClick = {
+                                    val safeCopy = frame.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                    if (safeCopy == null) {
+                                        remoteTeacherStatus = "کپی امن تصویر ناموفق بود؛ چیزی ارسال نشد."
+                                    } else {
+                                        isRemoteSubmitting = true
+                                        remoteTeacherStatus = "در حال تلاش برای اتصال امن؛ این سرویس فعلاً ممکن است پیکربندی نشده باشد."
+                                        scope.launch {
+                                            try {
+                                                val result = ZeroGpuTeacherClient(accessToken = remoteAccessToken).submitFrame(
+                                                    safeCopy,
+                                                    ZeroGpuTeacherClient.Consent(
+                                                        userOptIn = remoteOptIn,
+                                                        researchAuthorizationConfirmed = remoteResearchAuthorized,
+                                                        deIdentificationReviewed = remoteDeidReviewed
+                                                    )
+                                                )
+                                                if (latestCapturedFrame?.id == frame.id) {
+                                                    remoteTeacherStatus = when (result) {
+                                                    is ZeroGpuTeacherClient.Result.Proposal -> {
+                                                        val payload = result.payload
+                                                        "پاسخ پژوهشی دریافت شد. مدل: ${payload.optString("model_id")}، نسخه: ${payload.optString("model_revision")}. این خروجی صرفاً برای بازبینی پژوهشی است و تشخیص یا توصیه درمانی نیست."
+                                                    }
+                                                    is ZeroGpuTeacherClient.Result.Rejected ->
+                                                        "پاسخ معتبر دریافت نشد [${result.code}]: ${result.message}"
+                                                    }
+                                                }
+                                            } catch (failure: Exception) {
+                                                if (latestCapturedFrame?.id == frame.id) {
+                                                    remoteTeacherStatus = "ارسال انجام نشد: ${failure.message ?: "خطای نامشخص"}؛ نتیجه‌ای ساخته یا حدس زده نشد."
+                                                }
+                                            } finally {
+                                                if (!safeCopy.isRecycled) safeCopy.recycle()
+                                                isRemoteSubmitting = false
+                                            }
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(if (isRemoteSubmitting) "در حال ارسال..." else "ارسال همین فریم برای تحلیل پژوهشی")
+                            }
+                            Text(remoteTeacherStatus, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+
                     latestSegmentationMask?.let { mask ->
                         ResearchSegmentationOverlayPanel(
                             image = frame.bitmap,
