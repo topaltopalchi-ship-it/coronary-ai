@@ -21,7 +21,8 @@ import kotlinx.coroutines.withContext
  * identifiers, filenames, or clinical notes.
  */
 class ZeroGpuTeacherClient(
-    private val endpoint: String = BuildConfig.CORONARY_TEACHER_BASE_URL
+    private val endpoint: String = BuildConfig.CORONARY_TEACHER_BASE_URL,
+    private val accessToken: String
 ) {
     data class Consent(
         val userOptIn: Boolean,
@@ -39,6 +40,7 @@ class ZeroGpuTeacherClient(
             "REMOTE_UPLOAD_NOT_AUTHORIZED"
         }
         require(endpoint.startsWith("https://")) { "SECURE_ENDPOINT_NOT_CONFIGURED" }
+        require(accessToken.isNotBlank()) { "REMOTE_AUTH_NOT_CONFIGURED" }
         require(!bitmap.isRecycled && bitmap.width > 0 && bitmap.height > 0) { "INVALID_FRAME" }
         require(bitmap.width <= MAX_EDGE && bitmap.height <= MAX_EDGE &&
             bitmap.width.toLong() * bitmap.height.toLong() <= MAX_PIXELS) { "FRAME_LIMIT_EXCEEDED" }
@@ -65,6 +67,7 @@ class ZeroGpuTeacherClient(
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("Authorization", "Bearer $accessToken")
             connection.setRequestProperty("X-Request-Source", "coronary-ai-android")
             connection.outputStream.use { stream ->
                 OutputStreamWriter(stream, Charsets.UTF_8).use { it.write(body.toString()) }
