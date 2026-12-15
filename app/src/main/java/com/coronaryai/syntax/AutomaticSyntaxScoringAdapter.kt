@@ -22,15 +22,10 @@ sealed class AutomaticSyntaxScoringResult {
  * and validated mapping are implemented.
  */
 object AutomaticSyntaxScoringAdapter {
-    private val notYetMappedModifiers = setOf(
-        "chronic_total_occlusion",
-        "bifurcation",
-        "trifurcation",
-        "aorto_ostial",
-        "severe_proximal_tortuosity",
-        "heavy_calcification",
-        "thrombus",
-        "double_ostium"
+    private val advancedModifierNames = setOf(
+        "chronic_total_occlusion", "bifurcation", "trifurcation",
+        "aorto_ostial", "severe_proximal_tortuosity", "heavy_calcification",
+        "thrombus", "double_ostium"
     )
 
     fun calculate(
@@ -42,13 +37,6 @@ object AutomaticSyntaxScoringAdapter {
                 return AutomaticSyntaxScoringResult.Blocked(readiness.reasons)
             is AutomaticSyntaxReadiness.Ready -> Unit
         }
-
-        val unsupported = inference.lesions.flatMap { lesion ->
-            lesion.modifiers.filter { (name, evidence) ->
-                name in notYetMappedModifiers && evidence.state == AutomaticFeatureEvidence.State.PRESENT
-            }.keys.map { "${lesion.lesionId}_${it.uppercase()}_MAPPING_NOT_IMPLEMENTED" }
-        }
-        if (unsupported.isNotEmpty()) return AutomaticSyntaxScoringResult.Blocked(unsupported)
 
         val invalidStenosisPrecision = inference.lesions.filter { lesion ->
             val value = lesion.stenosisPercent.value ?: return@filter true
@@ -62,28 +50,57 @@ object AutomaticSyntaxScoringAdapter {
 
         val lesions = inference.lesions.map { lesion ->
             val stenosis = lesion.stenosisPercent.value!!
-            val ctoState = lesion.modifiers.getValue("chronic_total_occlusion").state
-            if ((stenosis == 100.0) != (ctoState == AutomaticFeatureEvidence.State.PRESENT)) {
+            val state = { name: String ->
+                lesion.modifiers.getValue(name).state
+            }
+            val cto = lesion.cto?.let { feature ->
+                SyntaxCtoFeatures(
+                    age = feature.age.value!!,
+                    bluntStump = feature.bluntStump.value!!,
+                    bridgingCollaterals = feature.bridgingCollaterals.value!!,
+                    nonVisibleDistalSegments = feature.nonVisibleDistalSegments.value!!.toInt(),
+                    sideBranchPattern = feature.sideBranchPattern.value!!,
+                    sideBranchAtOcclusion = feature.sideBranchAtOcclusion.value!!
+                )
+            }
+            if ((stenosis == 100.0) != (state("chronic_total_occlusion") == AutomaticFeatureEvidence.State.PRESENT)) {
                 return AutomaticSyntaxScoringResult.Blocked(
                     listOf("${lesion.lesionId}_CTO_AND_100_PERCENT_STENOSIS_CONFLICT")
                 )
             }
+            val bifurcation = lesion.bifurcation?.let { feature ->
+                SyntaxBifurcationFeatures(
+                    medina = feature.medina.value!!,
+                    angleBelow70Degrees = feature.angleBelow70Degrees.value!!,
+                    junction = feature.junction.value!!,
+                    distalMainVesselDiameterMm = feature.distalMainVesselDiameterMm.value!!,
+                    sideBranchDiameterMm = feature.sideBranchDiameterMm.value!!,
+                    distanceFromBifurcationPointMm = feature.distanceFromBifurcationPointMm.value!!,
+                    medinaSegmentOrder = feature.medinaSegmentOrder
+                )
+            }
+            val trifurcation = lesion.trifurcation?.let { feature ->
+                feature.diseasedSegmentCount.value!!.toInt()
+            }
+            val trifurcationJunction = lesion.trifurcation?.junction?.value
             SyntaxLesionInput(
                 lesionId = lesion.lesionId,
                 segmentCodes = lesion.segmentCodes,
                 stenosisPercent = stenosis.toInt(),
                 referenceVesselDiameterMm = lesion.referenceVesselDiameterMm.value!!,
                 lesionLengthMm = lesion.lesionLengthMm.value!!,
-                bifurcation = null,
-                trifurcationDiseasedSegmentCount = null,
-                trifurcationJunction = null,
-                aortoOstial = false,
-                doubleOstium = false,
-                proximalBendsAtLeast90Degrees = 0,
-                proximalBends45To89Degrees = 0,
-                heavyCalcification = false,
-                thrombus = false,
-                chronicTotalOcclusion = null,
+                bifurcation = bifurcation,
+                trifurcationDiseasedSegmentCount = trifurcation,
+                trifurcationJunction = trifurcationJunction,
+                trifurcationBranchDiametersMm = lesion.trifurcation?.branchDiametersMm?.map { it.value!! } ?: emptyList(),
+                aortoOstial = state("aorto_ostial") == AutomaticFeatureEvidence.State.PRESENT,
+                doubleOstium = state("double_ostium") == AutomaticFeatureEvidence.State.PRESENT,
+                aortoOstialDistanceFromOriginMm = lesion.aortoOstialDistanceFromOriginMm?.value,
+                proximalBendsAtLeast90Degrees = lesion.proximalBendsAtLeast90Degrees?.value?.toInt() ?: 0,
+                proximalBends45To89Degrees = lesion.proximalBends45To89Degrees?.value?.toInt() ?: 0,
+                heavyCalcification = state("heavy_calcification") == AutomaticFeatureEvidence.State.PRESENT,
+                thrombus = state("thrombus") == AutomaticFeatureEvidence.State.PRESENT,
+                chronicTotalOcclusion = cto,
                 modifierAssessmentComplete = true
             )
         }
