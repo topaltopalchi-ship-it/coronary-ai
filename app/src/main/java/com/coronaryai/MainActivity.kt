@@ -740,6 +740,13 @@ private fun CoronaryAiApp() {
                 }
 
                 latestCapturedFrame?.let { frame ->
+                    LaunchedEffect(frame.id) {
+                        // Consent is per frame/case; never carry approval to a newly selected image.
+                        remoteOptIn = false
+                        remoteResearchAuthorized = false
+                        remoteDeidReviewed = false
+                        remoteTeacherStatus = "فریم جدید انتخاب شد؛ برای این فریم تأییدهای جداگانه لازم است."
+                    }
                     DisposableEffect(frame.bitmap) {
                         onDispose {
                             if (!frame.bitmap.isRecycled) frame.bitmap.recycle()
@@ -780,7 +787,7 @@ private fun CoronaryAiApp() {
                             }
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Checkbox(checked = remoteDeidReviewed, onCheckedChange = { remoteDeidReviewed = it })
-                                Text("تصویر را از نظر حذف شناسه‌های قابل‌شناسایی بازبینی کرده‌ام")
+                                Text("تأیید می‌کنم هیچ نام، شماره پرونده، تاریخ تولد یا شناسه‌ای داخل خود تصویر دیده نمی‌شود")
                             }
                             Button(
                                 enabled = remoteOptIn && remoteResearchAuthorized && remoteDeidReviewed && !isRemoteSubmitting,
