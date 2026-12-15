@@ -45,7 +45,10 @@ data class LocalMediaAsset(
 }
 
 @Composable
-fun MediaImportPanel(onMediaSelected: (LocalMediaAsset) -> Unit) {
+fun MediaImportPanel(
+    imagesOnly: Boolean = false,
+    onMediaSelected: (LocalMediaAsset) -> Unit
+) {
     val context = LocalContext.current
     var selectedAsset by remember { mutableStateOf<LocalMediaAsset?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
@@ -80,13 +83,18 @@ fun MediaImportPanel(onMediaSelected: (LocalMediaAsset) -> Unit) {
 
             val isDicomByName = displayName.endsWith(".dcm", ignoreCase = true) ||
                 displayName.endsWith(".dicom", ignoreCase = true)
-            val supported = mimeType.startsWith("image/") ||
-                mimeType.startsWith("video/") ||
-                mimeType == LocalMediaAsset.DICOM_MIME ||
-                (mimeType == "application/octet-stream" && isDicomByName)
+            val supported = if (imagesOnly) {
+                mimeType.startsWith("image/")
+            } else {
+                mimeType.startsWith("image/") ||
+                    mimeType.startsWith("video/") ||
+                    mimeType == LocalMediaAsset.DICOM_MIME ||
+                    (mimeType == "application/octet-stream" && isDicomByName)
+            }
 
             if (!supported) {
-                importError = "این فایل از نوع عکس، ویدئو یا DICOM شناسایی نشد."
+                importError = if (imagesOnly) "فقط فایل تصویری ثابت مانند JPG، PNG یا WebP انتخاب کنید." else
+                    "این فایل از نوع عکس، ویدئو یا DICOM شناسایی نشد."
                 return@rememberLauncherForActivityResult
             }
 
@@ -135,18 +143,25 @@ fun MediaImportPanel(onMediaSelected: (LocalMediaAsset) -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("ورود آنژیو از حافظه دستگاه", style = MaterialTheme.typography.titleLarge)
             Text(
-                "عکس، ویدئو و فایل DICOM را از حافظه گوشی یا فضای ذخیره‌سازی متصل انتخاب کنید.",
+                if (imagesOnly) "تحلیل تک‌تصویر آنژیوگرافی" else "ورود آنژیو از حافظه دستگاه",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                if (imagesOnly) "یک تصویر ثابت از عروق کرونر را از گوشی یا حافظه USB انتخاب کنید."
+                else "عکس، ویدئو و فایل DICOM را از حافظه گوشی یا فضای ذخیره‌سازی متصل انتخاب کنید.",
                 style = MaterialTheme.typography.bodyMedium
             )
             Button(
                 onClick = {
                     importError = null
-                    documentPicker.launch(arrayOf("image/*", "video/*", LocalMediaAsset.DICOM_MIME, "application/octet-stream"))
+                    documentPicker.launch(
+                        if (imagesOnly) arrayOf("image/*")
+                        else arrayOf("image/*", "video/*", LocalMediaAsset.DICOM_MIME, "application/octet-stream")
+                    )
                 }
             ) {
-                Text("انتخاب عکس، فیلم یا DICOM")
+                Text(if (imagesOnly) "انتخاب یک تصویر" else "انتخاب عکس، فیلم یا DICOM")
             }
             selectedAsset?.let { asset ->
                 Text("فایل انتخاب‌شده: ${asset.displayName}")
