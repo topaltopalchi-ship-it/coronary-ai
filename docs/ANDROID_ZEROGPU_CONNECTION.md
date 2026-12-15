@@ -18,3 +18,7 @@ This branch adds the Android-side HTTPS transport boundary. It is not a live ser
 5. Run contract, network, privacy, and end-to-end tests against the deployed Space.
 
 The existing Gradio `/predict` scaffold is not this REST endpoint. Until the matching endpoint and model are deployed, requests will fail closed and no medical inference is available. Research use only; not for diagnosis or treatment.
+
+
+## Access control
+The Android REST endpoint requires an `Authorization: Bearer ...` header. Configure `CORONARY_TEACHER_API_KEY` as a Hugging Face Space Secret; never commit it to GitHub or bake it into the APK. The Android research panel accepts the matching token at runtime in memory only. If the Space secret is absent or the token is invalid, the service rejects the request before reading the image body. The token must be distributed to authorized testers through a separate secure channel.
