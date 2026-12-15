@@ -14,6 +14,8 @@ android {
   versionCode = 1
   versionName = "0.1.0"
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  val teacherBaseUrl = providers.gradleProperty("CORONARY_TEACHER_BASE_URL").orElse("").get()
+  buildConfigField("String", "CORONARY_TEACHER_BASE_URL", "\"$teacherBaseUrl\"")
  }
  buildFeatures {
   compose = true
