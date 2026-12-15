@@ -122,3 +122,52 @@ object CabgTargetReadinessGate {
         )
     }
 }
+
+
+/** Batch report for one study and one immutable model build. */
+data class CabgTargetPlanningReport(
+    val sourceStudyId: String,
+    val modelId: String,
+    val modelRevision: String,
+    val assessments: List<CabgTargetAssessment>
+) {
+    val candidateCount: Int get() = assessments.count { it.status == CabgTargetStatus.CANDIDATE }
+    val insufficientEvidenceCount: Int get() = assessments.count {
+        it.status == CabgTargetStatus.INSUFFICIENT_EVIDENCE
+    }
+    val notRecommendedCount: Int get() = assessments.count {
+        it.status == CabgTargetStatus.NOT_RECOMMENDED_BY_MODEL
+    }
+}
+
+/**
+ * Evaluates all detected distal targets without ranking or assigning grafts.
+ * Inputs must belong to the same study and exact model revision so evidence
+ * from unrelated studies/builds cannot be silently mixed in one report.
+ */
+object CabgTargetPlanningEngine {
+    fun evaluateStudy(
+        candidates: List<CabgTargetCandidate>,
+        minimumConfidence: Double = CabgTargetReadinessGate.DEFAULT_MIN_CONFIDENCE
+    ): CabgTargetPlanningReport {
+        require(candidates.isNotEmpty()) { "CABG_TARGET_CANDIDATES_EMPTY" }
+        require(candidates.map { it.candidateId }.distinct().size == candidates.size) {
+            "CABG_TARGET_DUPLICATE_CANDIDATE_IDS"
+        }
+        val studyIds = candidates.map { it.sourceStudyId }.distinct()
+        require(studyIds.size == 1) { "CABG_TARGET_MIXED_SOURCE_STUDIES" }
+        val modelIds = candidates.map { it.modelId }.distinct()
+        require(modelIds.size == 1) { "CABG_TARGET_MIXED_MODELS" }
+        val revisions = candidates.map { it.modelRevision }.distinct()
+        require(revisions.size == 1) { "CABG_TARGET_MIXED_MODEL_REVISIONS" }
+
+        return CabgTargetPlanningReport(
+            sourceStudyId = studyIds.single(),
+            modelId = modelIds.single(),
+            modelRevision = revisions.single(),
+            assessments = candidates.map {
+                CabgTargetReadinessGate.evaluate(it, minimumConfidence)
+            }
+        )
+    }
+}
