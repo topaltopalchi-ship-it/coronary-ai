@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import java.security.MessageDigest
 import java.util.Locale
+import java.io.InputStream
 
 /**
  * Local-only provenance for an imported still image.
@@ -56,19 +57,9 @@ object LocalImageMetadataReader {
             BitmapFactory.decodeStream(input, null, bounds)
         }
 
-        val digest = MessageDigest.getInstance("SHA-256")
-        contentResolver.openInputStream(uri)?.use { input ->
-            val buffer = ByteArray(BUFFER_SIZE)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                if (count > 0) digest.update(buffer, 0, count)
-            }
-        } ?: error("خواندن جریان تصویر برای محاسبه شناسه امن ناموفق بود.")
-
-        val sha256 = digest.digest().joinToString("") { byte ->
-            "%02x".format(Locale.ROOT, byte.toInt() and 0xff)
-        }
+        val hashStream = contentResolver.openInputStream(uri)
+            ?: error("خواندن جریان تصویر برای محاسبه شناسه امن ناموفق بود.")
+        val sha256 = hashStream.use { sha256Hex(it) }
 
         return LocalImageMetadata(
             displayName = displayName,
@@ -82,4 +73,17 @@ object LocalImageMetadataReader {
     }
 
     private const val BUFFER_SIZE = 64 * 1024
+}
+
+internal fun sha256Hex(input: InputStream): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        if (count > 0) digest.update(buffer, 0, count)
+    }
+    return digest.digest().joinToString("") { byte ->
+        "%02x".format(Locale.ROOT, byte.toInt() and 0xff)
+    }
 }
