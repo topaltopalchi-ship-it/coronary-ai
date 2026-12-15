@@ -177,6 +177,10 @@ object ComplicationDatasetAnnotationValidator {
             if (adjudication.reviewedAtEpochMillis <= 0L) {
                 issues += "Adjudication requires a valid review timestamp."
             }
+            val latestInitialReview = case.assessments.maxOfOrNull { it.reviewedAtEpochMillis }
+            if (latestInitialReview != null && adjudication.reviewedAtEpochMillis <= latestInitialReview) {
+                issues += "Adjudication must occur after all initial expert assessments."
+            }
             if (!rationalePattern.matches(adjudication.rationaleCode)) {
                 issues += "Adjudication rationale must use a controlled code."
             }
