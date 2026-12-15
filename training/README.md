@@ -324,3 +324,21 @@ python training/validate_complication_expert_mask_manifest.py \\
 ```
 
 A successful report establishes structural and checksum consistency only. It does not prove that the experts' contours are clinically correct, that source data are authorized or fully de-identified, or that a model trained on the masks will perform safely. Inspect overlays independently with qualified reviewers. Keep all real images, inventories, manifests, masks, and reports outside GitHub.
+
+
+## Independent expert-mask overlay review (research only)
+
+After the mask manifest passes independent integrity validation, render one overlay per expert mask for visual review. The renderer re-runs the complete manifest/source/frame/mask validation before producing any output, then overlays only that single mask on its exact source frame. It never combines reviewers, changes labels, adjudicates disagreement, or modifies source images or masks. Output filenames are opaque hashes; the sidecar records checksum and dimension provenance without echoing pseudonymous patient or reviewer keys.
+
+Run locally in the approved secure environment:
+
+```bash
+python training/render_complication_mask_overlays.py \\
+  --manifest /secure/derived/expert-mask-manifest.json \\
+  --frame-inventory /secure/data/complication-frame-assets.json \\
+  --dataset-root /secure/data/source-assets \\
+  --mask-root /secure/derived/expert-masks \\
+  --output-dir /secure/derived/expert-mask-overlays
+```
+
+Open each PNG separately and have qualified reviewers verify the contour against the original frame and coordinate convention. The overlay is a visualization aid, not a diagnosis or a consensus contour. Source pixels and overlays may contain sensitive information; keep all outputs inside the approved secure environment and never commit them to GitHub.
