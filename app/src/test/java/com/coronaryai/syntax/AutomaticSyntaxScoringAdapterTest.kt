@@ -46,20 +46,18 @@ class AutomaticSyntaxScoringAdapterTest {
     }
 
     @Test
-    fun advancedModifierDoesNotGetSilentlyIgnored() {
+    fun advancedModifierIsMappedRatherThanSilentlyIgnored() {
         val result = AutomaticSyntaxScoringAdapter.calculate(
-            inference(
-                mapOf(
-                    "heavy_calcification" to AutomaticFeatureEvidence(
-                        AutomaticFeatureEvidence.State.PRESENT, 0.99
-                    )
-                )
-            )
+            inference(mapOf("heavy_calcification" to AutomaticFeatureEvidence(
+                AutomaticFeatureEvidence.State.PRESENT, 0.99
+            )))
         )
-        assertTrue(result is AutomaticSyntaxScoringResult.Blocked)
-        assertTrue((result as AutomaticSyntaxScoringResult.Blocked).reasons.any {
-            it.contains("HEAVY_CALCIFICATION_MAPPING_NOT_IMPLEMENTED")
-        })
+        assertTrue(result is AutomaticSyntaxScoringResult.Scored)
+        assertEquals(
+            2,
+            (result as AutomaticSyntaxScoringResult.Scored).score.lesionScores.single()
+                .modifierDetails["heavy_calcification"]
+        )
     }
 
     @Test
