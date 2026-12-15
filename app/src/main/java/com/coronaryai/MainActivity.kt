@@ -31,6 +31,8 @@ import com.coronaryai.imaging.SourceImageCoordinateTransform
 import com.coronaryai.imaging.SpatialSegmentationMask
 import com.coronaryai.imaging.CoronarySegmentationRole
 import com.coronaryai.imaging.ResearchSegmentationOverlayPanel
+import com.coronaryai.imaging.BinarySkeletonGraph
+import com.coronaryai.imaging.SkeletonizationResult
 import com.coronaryai.imaging.SequenceFrameInput
 import com.coronaryai.media.LocalMediaAsset
 import com.coronaryai.media.LocalImageReviewPanel
@@ -73,6 +75,7 @@ private fun CoronaryAiApp() {
         var frameAnalysisStatus by remember { mutableStateOf("پس از بارگذاری یک بسته مدل محلی، تحلیل فنی فریم فعال می‌شود.") }
         var isFrameAnalyzing by remember { mutableStateOf(false) }
         var latestSegmentationMask by remember { mutableStateOf<SpatialSegmentationMask?>(null) }
+        var latestSkeletonGraph by remember { mutableStateOf<BinarySkeletonGraph?>(null) }
         var segmentationBackgroundClassIndex by remember { mutableStateOf<Int?>(null) }
         var isVideoSequenceAnalyzing by remember { mutableStateOf(false) }
         var videoSequenceStatus by remember { mutableStateOf("پس از بارگذاری مدل پژوهشی، تحلیل چندفریمی ویدئوی رمزگذاری‌شده فعال می‌شود.") }
@@ -138,6 +141,7 @@ private fun CoronaryAiApp() {
             }
             isFrameAnalyzing = true
             latestSegmentationMask = null
+            latestSkeletonGraph = null
             frameAnalysisStatus = "فریم به‌صورت خودکار برای تحلیل فنی محلی ارسال شد..."
             try {
                 val result = withContext(Dispatchers.Default) {
@@ -179,6 +183,7 @@ private fun CoronaryAiApp() {
                 val inference = analyzedFrame?.inference
                 if (generation == analysisGeneration) {
                     latestSegmentationMask = analyzedFrame?.sourceFrameMask
+                    latestSkeletonGraph = (analyzedFrame?.skeletonization as? SkeletonizationResult.Extracted)?.graph
                 }
                 if (generation == analysisGeneration) researchReportDraft = ResearchReportDraftFactory.create(
                     caseCode = frame.id,
@@ -585,6 +590,7 @@ private fun CoronaryAiApp() {
                             latestRecordedVideo = null
                             researchReportDraft = null
                             latestSegmentationMask = null
+                            latestSkeletonGraph = null
                             latestCapturedFrame = frame.copy(quantitativeMeasurementAllowed = false)
                         },
                         onVideoRecorded = { videoFile ->
@@ -631,6 +637,7 @@ private fun CoronaryAiApp() {
                         researchReportDraft = null
                         latestImportedMedia = asset
                         latestSegmentationMask = null
+                        latestSkeletonGraph = null
                         latestRecordedVideo = null
                         latestCapturedFrame = null
                     }
@@ -734,7 +741,8 @@ private fun CoronaryAiApp() {
                         ResearchSegmentationOverlayPanel(
                             image = frame.bitmap,
                             mask = mask,
-                            backgroundClassIndex = segmentationBackgroundClassIndex
+                            backgroundClassIndex = segmentationBackgroundClassIndex,
+                            skeleton = latestSkeletonGraph
                         )
                     }
                     Text(
