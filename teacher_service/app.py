@@ -160,7 +160,8 @@ def predict(image: Image.Image | np.ndarray | None) -> dict[str, Any]:
 
 # Android REST contract. Hashes refer to the exact uploaded PNG bytes, not
 # decoded pixels, so the Android client can verify the response byte-for-byte.
-MAX_REQUEST_BYTES = 8 * 1024 * 1024
+MAX_REQUEST_BYTES = 24 * 1024 * 1024
+MAX_IMAGE_BYTES = 18 * 1024 * 1024
 api = FastAPI()
 
 
@@ -184,9 +185,14 @@ async def android_predict(request: Request):
                     return JSONResponse(_error("REQUEST_TOO_LARGE", request_id, "Request exceeds the upload limit."), status_code=413)
             except ValueError:
                 return JSONResponse(_error("INVALID_CONTENT_LENGTH", request_id, "Content-Length must be an integer."), status_code=400)
-        raw_body = await request.body()
-        if len(raw_body) > MAX_REQUEST_BYTES:
-            return JSONResponse(_error("REQUEST_TOO_LARGE", request_id, "Request exceeds the upload limit."), status_code=413)
+        body_buffer = bytearray()
+        async for chunk in request.stream():
+            body_buffer.extend(chunk)
+            if len(body_buffer) > MAX_REQUEST_BYTES:
+                body_buffer.clear()
+                return JSONResponse(_error("REQUEST_TOO_LARGE", request_id, "Request exceeds the upload limit."), status_code=413)
+        raw_body = bytes(body_buffer)
+        body_buffer.clear()
         import json
         payload = json.loads(raw_body)
         if not isinstance(payload, dict) or payload.get("schema_version") != SCHEMA_VERSION:
@@ -200,7 +206,7 @@ async def android_predict(request: Request):
             image_bytes = base64.b64decode(encoded, validate=True)
         except (binascii.Error, ValueError):
             return JSONResponse(_error("INVALID_IMAGE", request_id, "PNG payload is not valid base64."), status_code=400)
-        if not image_bytes or len(image_bytes) > MAX_REQUEST_BYTES:
+        if not image_bytes or len(image_bytes) > MAX_IMAGE_BYTES:
             return JSONResponse(_error("INVALID_IMAGE", request_id, "PNG payload is empty or too large."), status_code=413)
         digest = hashlib.sha256(image_bytes).hexdigest()
         if payload.get("source_sha256") != digest:
