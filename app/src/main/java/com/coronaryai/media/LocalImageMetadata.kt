@@ -86,3 +86,13 @@ internal fun sha256Hex(input: InputStream): String {
         "%02x".format(Locale.ROOT, byte.toInt() and 0xff)
     }
 }
+
+/** Creates a stable local source identifier without retaining the content URI. */
+internal fun stableLocalImageSourceId(sha256: String?, fallbackName: String): String {
+    val normalizedHash = sha256?.lowercase(Locale.ROOT)
+    return if (normalizedHash != null && normalizedHash.matches(Regex("[0-9a-f]{64}"))) {
+        "local-image-sha256-$normalizedHash"
+    } else {
+        "local-image-${fallbackName.ifBlank { "selected" }}"
+    }
+}
