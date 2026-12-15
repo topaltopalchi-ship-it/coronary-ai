@@ -194,6 +194,8 @@ def build_frame_index(csv_path, export_manifest_path, inventory_path, dataset_ro
     root = Path(dataset_root).resolve()
     if not root.is_dir():
         raise ValueError("dataset root must be an existing directory")
+    if output_jsonl.resolve().is_relative_to(root) or output_manifest.resolve().is_relative_to(root):
+        raise ValueError("index outputs must be outside the source dataset root")
     records = []
     counts = Counter()
     for case in sorted(eligible, key=lambda item: item["case_id"]):
