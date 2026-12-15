@@ -17,6 +17,15 @@ class LocalImageMetadataTest {
     }
 
     @Test
+    fun parsesExplicitCArmAnglesAndKeepsUnknownValuesNull() {
+        assertEquals(30.5, parseCArmAngleDegrees("30.5")!!, 0.0001)
+        assertEquals(-45.0, parseCArmAngleDegrees(" -45 ")!!, 0.0001)
+        org.junit.Assert.assertNull(parseCArmAngleDegrees(""))
+        org.junit.Assert.assertNull(parseCArmAngleDegrees("not-an-angle"))
+        org.junit.Assert.assertNull(parseCArmAngleDegrees("181"))
+    }
+
+    @Test
     fun sha256MatchesKnownDigestForAsciiInput() {
         val digest = sha256Hex(ByteArrayInputStream("abc".toByteArray(Charsets.UTF_8)))
         assertEquals(
