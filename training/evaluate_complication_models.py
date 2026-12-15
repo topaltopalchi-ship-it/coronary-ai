@@ -18,7 +18,6 @@ INDEX_SCHEMA = "coronary-ai.complication-frame-index"
 
 def _read_index(path):
     cases = {}
-    patients = {}
     with Path(path).open("r", encoding="utf-8") as handle:
         for line_no, line in enumerate(handle, 1):
             if not line.strip():
@@ -31,21 +30,26 @@ def _read_index(path):
                         "complication_type", "label", "researchOnly", "clinicalValidityEstablished"}
             if not isinstance(item, dict) or not required.issubset(item):
                 raise ValueError(f"index line {line_no} is missing required fields")
-            if item["schema"] != INDEX_SCHEMA or item["version"] != 1:
+            if (item["schema"] != INDEX_SCHEMA or type(item["version"]) is not int
+                    or item["version"] != 1):
                 raise ValueError(f"index line {line_no} has unsupported schema/version")
             if item["researchOnly"] is not True or item["clinicalValidityEstablished"] is not False:
                 raise ValueError(f"index line {line_no} has unsafe research/clinical flags")
             case_id = item["case_id"]
             patient = item["patient_group_id"]
             complication = item["complication_type"]
+            split = item["split"]
+            label = item["label"]
             if not all(isinstance(v, str) and v.strip() for v in (case_id, patient)):
                 raise ValueError(f"index line {line_no} has empty case or patient key")
-            if complication not in COMPLICATIONS or item["label"] not in {"present", "absent"}:
+            if not isinstance(split, str) or split not in {"train", "val", "test", "excluded"}:
+                raise ValueError(f"index line {line_no} has invalid split; expected train, val, test, or excluded")
+            if (not isinstance(complication, str) or complication not in COMPLICATIONS
+                    or not isinstance(label, str) or label not in {"present", "absent"}):
                 raise ValueError(f"index line {line_no} has invalid target label/type")
             if case_id in cases:
                 raise ValueError(f"duplicate case_id in frame index: {case_id}")
             cases[case_id] = item
-            patients[case_id] = patient
     if not cases:
         raise ValueError("frame index is empty")
     split_by_patient = defaultdict(set)
