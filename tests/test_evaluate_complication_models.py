@@ -85,6 +85,17 @@ class ComplicationEvaluationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported schema/version"):
             evaluate(self.index, self.predictions, self.output, self._thresholds(), 0.35, 0.65)
 
+    def test_reports_deterministic_patient_cluster_bootstrap_intervals(self):
+        first = evaluate(self.index, self.predictions, self.output, self._thresholds(), 0.35, 0.65)
+        first_ci = first["resultsByComplication"]["dissection"]["patientClusterBootstrap95CI"]
+        second = evaluate(self.index, self.predictions, self.output, self._thresholds(), 0.35, 0.65)
+        second_ci = second["resultsByComplication"]["dissection"]["patientClusterBootstrap95CI"]
+        self.assertEqual("patient_cluster_percentile", first_ci["method"])
+        self.assertEqual(20261215, first_ci["seed"])
+        self.assertEqual(2, first_ci["patientCount"])
+        self.assertEqual(first_ci, second_ci)
+        self.assertEqual(1000, first_ci["replicates"])
+
     def test_rejects_non_test_case(self):
         self.items[0]["split"] = "val"
         self._write()
