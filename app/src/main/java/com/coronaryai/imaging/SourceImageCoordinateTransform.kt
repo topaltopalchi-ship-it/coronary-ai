@@ -35,7 +35,7 @@ data class SourceImageCoordinateTransform(
             val crossProductError = kotlin.math.abs(
                 sourceScaledFrameHeight - sourceHeightScaledFrameWidth
             )
-            return crossProductError <= sourceImageWidth.toLong() + sourceImageHeight.toLong()
+            return crossProductError <= maxOf(sourceImageWidth, sourceImageHeight).toLong()
         }
 
     fun sourceToFramePixel(sourceX: Int, sourceY: Int): Pair<Int, Int>? {
