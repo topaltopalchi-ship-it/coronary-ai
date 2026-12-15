@@ -33,6 +33,9 @@ class ComplicationRegionTrainerInputTests(unittest.TestCase):
             for label, patient_suffix in (("present", "positive"), ("absent", "negative")):
                 patient = f"{split}-{patient_suffix}"
                 case = f"case-{split}-{patient_suffix}"
+                source_path = self.dataset / f"{case}.dcm"
+                source_path.write_bytes(f"synthetic-source-{case}".encode())
+                source_hash = digest(source_path)
                 image_path = self.dataset / f"{case}.png"
                 Image.new("RGB", (16, 16), (90, 90, 90)).save(image_path)
                 for reviewer in ("reviewer-1", "reviewer-2"):
@@ -53,7 +56,8 @@ class ComplicationRegionTrainerInputTests(unittest.TestCase):
                         "region": "intimal_flap",
                         "source_mode": "still_image",
                         "source_id": f"source-{case}",
-                        "source_sha256": "a" * 64,
+                        "source_sha256": source_hash,
+                        "source_path": source_path.name,
                         "frame_index": 0,
                         "source_frame_path": image_path.name,
                         "source_frame_sha256": digest(image_path),
