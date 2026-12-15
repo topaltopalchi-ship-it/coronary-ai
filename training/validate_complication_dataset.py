@@ -185,7 +185,7 @@ def validate(manifest: Path):
     for patient, splits in patient_splits.items():
         if len(splits) > 1:
             # Do not echo pseudonymous subject keys into CI logs or exported reports.
-            issues.append("patient-level split leakage detected for one or more pseudonymous subject groups")
+            issues.append("patient-level leakage across dataset splits detected for one or more pseudonymous subject groups")
 
     eligible = 0
     for rows in cases.values():
