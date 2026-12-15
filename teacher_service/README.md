@@ -45,3 +45,7 @@ The Python contract suite includes synthetic Android REST tests for byte-hash mi
 
 ## Access control
 The Android REST endpoint requires an `Authorization: Bearer ...` header. Configure `CORONARY_TEACHER_API_KEY` as a Hugging Face Space Secret; never commit it to GitHub or bake it into the APK. The Android research panel accepts the matching token at runtime in memory only. If the Space secret is absent or the token is invalid, the service rejects the request before reading the image body. The token must be distributed to authorized testers through a separate secure channel.
+
+
+### Upload limits
+The REST route streams the request body with a 24 MiB total JSON limit and an 18 MiB decoded PNG limit. The Android client applies the same 18 MiB PNG ceiling before opening the network connection. Oversized/chunked requests are rejected while streaming rather than buffered without a bound.
