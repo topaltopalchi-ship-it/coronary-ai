@@ -59,6 +59,23 @@ class ComplicationTrainingManifestTests(unittest.TestCase):
         result = validate_manifest(self.manifest)
         self.assertTrue(result["passed"], result["issues"])
 
+    def test_rejects_corrupt_image_file(self):
+        (self.root / "frame.png").write_bytes(b"not-a-real-image")
+        self.write([
+            self.row("train", "p1", "s1", 1, myocardial_bridge_label="PRESENT"),
+            self.row("train", "p4", "s4", 2, dissection_label="ABSENT",
+                     perforation_label="PRESENT", myocardial_bridge_label="ABSENT"),
+            self.row("val", "p2", "s2", 1, myocardial_bridge_label="PRESENT"),
+            self.row("val", "p5", "s5", 2, dissection_label="ABSENT",
+                     perforation_label="PRESENT", myocardial_bridge_label="ABSENT"),
+            self.row("test", "p3", "s3", 1, myocardial_bridge_label="PRESENT"),
+            self.row("test", "p6", "s6", 2, dissection_label="ABSENT",
+                     perforation_label="PRESENT", myocardial_bridge_label="ABSENT"),
+        ])
+        result = validate_manifest(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("unreadable or corrupt" in x for x in result["issues"]))
+
     def test_rejects_patient_leakage(self):
         self.write([
             self.row("train", "p1", "s1", 1),
