@@ -208,24 +208,31 @@ def validate(manifest: Path):
         for row in rows[1:]:
             if any(row[key] != first[key] for key in invariant_fields):
                 issues.append(f"case {case_id}: case-level source/provenance fields differ between reviewer rows")
+                invalid_case_ids.add(case_id)
                 break
         reviewers = [row["reviewer_id"] for row in rows]
         if len(reviewers) != len(set(reviewers)):
             issues.append(f"case {case_id}: duplicate reviewer identity")
+            invalid_case_ids.add(case_id)
         labels = {row["label"] for row in rows}
         adjudications = [row["adjudication"] for row in rows]
         if any(item != adjudications[0] for item in adjudications[1:]):
             issues.append(f"case {case_id}: adjudication record differs between reviewer rows")
+            invalid_case_ids.add(case_id)
         adjudication = adjudications[0]
         if adjudication is not None:
             if len(rows) < 2:
                 issues.append(f"case {case_id}: adjudication requires at least two independent initial reviews")
+                invalid_case_ids.add(case_id)
             if adjudication["adjudicator_id"] in reviewers:
                 issues.append(f"case {case_id}: adjudicator must be independent of initial reviewers")
+                invalid_case_ids.add(case_id)
             if adjudication["reviewed_at_epoch_ms"] <= max(row["reviewed_at_epoch_ms"] for row in rows):
                 issues.append(f"case {case_id}: adjudication must occur after all initial expert assessments")
+                invalid_case_ids.add(case_id)
             if len(labels) < 2:
                 issues.append(f"case {case_id}: adjudication is only valid when initial reviewers disagree")
+                invalid_case_ids.add(case_id)
         if len(rows) < 2:
             warnings.append(f"case {case_id}: second independent review required")
         elif len(labels) > 1 and adjudication is None:
@@ -236,10 +243,15 @@ def validate(manifest: Path):
     for case_id, splits in case_splits.items():
         if len(splits) > 1:
             issues.append(f"case {case_id}: appears in multiple dataset splits")
-    for patient, splits in patient_splits.items():
-        if len(splits) > 1:
-            # Do not echo pseudonymous subject keys into CI logs or exported reports.
-            issues.append("patient-level leakage across dataset splits detected for one or more pseudonymous subject groups")
+            invalid_case_ids.add(case_id)
+
+    leaked_patients = {patient for patient, splits in patient_splits.items() if len(splits) > 1}
+    if leaked_patients:
+        # Do not echo pseudonymous subject keys into CI logs or exported reports.
+        issues.append("patient-level leakage across dataset splits detected for one or more pseudonymous subject groups")
+        for case_id, rows in cases.items():
+            if rows[0]["patient_group_id"] in leaked_patients:
+                invalid_case_ids.add(case_id)
 
     eligible = 0
     consensus_outcomes = defaultdict(int)
