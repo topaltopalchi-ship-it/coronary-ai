@@ -2,7 +2,12 @@ name: Teacher Service CI
 
 on:
   push:
-    branches: ["feature/**"]
+    branches: ["main", "foundation/**", "feature/**"]
+    paths:
+      - "teacher_service/**"
+      - ".github/workflows/teacher-service-ci.yml"
+  pull_request:
+    branches: ["main", "feature/**"]
     paths:
       - "teacher_service/**"
       - ".github/workflows/teacher-service-ci.yml"
@@ -34,5 +39,7 @@ jobs:
           cache-dependency-path: teacher_service/requirements*.txt
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Compile teacher service
+        run: python -m compileall -q .
       - name: Run contract tests
         run: python -m pytest -q
