@@ -217,3 +217,24 @@ For a GPU, install the TensorFlow build appropriate for that machine. CPU traini
 7. Do not claim clinical validity without a prospective, appropriately designed validation study and applicable regulatory review.
 
 The Android app's semantic roles are explicit: `background`, `vessel_lumen`, `lesion_region`. Pixel spacing or a phone-camera image alone does not establish millimetre calibration. Millimetre measurements require an independently verified, same-plane calibration.
+
+
+## Complication model evaluation harness (research only)
+
+After a real model has been trained and frozen, evaluate exactly one probability per consensus-eligible test case using the provenance-checked frame-index JSONL. Do not tune thresholds on the test set. Thresholds must be selected and recorded using the validation split before opening test results. Predictions CSV columns are exactly: `case_id,complication_type,model_version,probability`. The evaluator requires complete one-to-one coverage of test cases, one model version, probabilities in [0,1], matching complication types, and patient-level split isolation. It rejects validation/train predictions and duplicate or missing case predictions.
+
+Example (replace threshold values with values selected on the validation split and recorded before test evaluation):
+
+```bash
+python training/evaluate_complication_models.py \
+  --frame-index /secure/data/complication-frame-index.jsonl \
+  --predictions /secure/evaluation/frozen-model-test-predictions.csv \
+  --output /secure/evaluation/test-report.json \
+  --dissection-threshold 0.50 \
+  --perforation-threshold 0.50 \
+  --myocardial-bridge-threshold 0.50 \
+  --abstain-low 0.35 \
+  --abstain-high 0.65
+```
+
+The report includes per-complication confusion matrix, sensitivity, specificity, PPV, NPV, accuracy, balanced accuracy, F1, AUROC, AUPRC, Brier score, reliability-bin summaries, abstention count, coverage, and selective accuracy. The abstention band is fixed before evaluation; cases inside the inclusive band are abstained, not silently classified. Metrics are descriptive and may be undefined when the test set lacks positive or negative examples. This evaluator does not train a model, tune thresholds, provide confidence intervals, or establish clinical performance. Its report is explicitly research-only and forbids treatment recommendations. Keep prediction files and generated reports in the approved secure environment; never commit patient-level data or identifiers.
