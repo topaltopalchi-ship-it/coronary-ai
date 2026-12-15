@@ -184,8 +184,8 @@ def validate(manifest: Path):
                     "source_mode": source_mode, "view_id": row["view_id"].strip(),
                     "vessel_segment_id": row["vessel_segment_id"].strip(),
                     "complication_type": complication, "frame_indices": tuple(frames),
-                    "reviewer_id": reviewer, "label": label, "evidence_boxes": boxes,
-                    "temporal_evidence": temporal_evidence,
+                    "reviewer_id": reviewer, "label": label, "reviewed_at_epoch_ms": reviewed_at,
+                    "evidence_boxes": boxes, "temporal_evidence": temporal_evidence,
                     "adjudication": adjudication
                 }
                 cases[case_id].append(record)
@@ -218,6 +218,8 @@ def validate(manifest: Path):
                 issues.append(f"case {case_id}: adjudication requires at least two independent initial reviews")
             if adjudication["adjudicator_id"] in reviewers:
                 issues.append(f"case {case_id}: adjudicator must be independent of initial reviewers")
+            if adjudication["reviewed_at_epoch_ms"] <= max(row["reviewed_at_epoch_ms"] for row in rows):
+                issues.append(f"case {case_id}: adjudication must occur after all initial expert assessments")
             if len(labels) < 2:
                 issues.append(f"case {case_id}: adjudication is only valid when initial reviewers disagree")
         if len(rows) < 2:
