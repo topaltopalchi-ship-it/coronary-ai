@@ -33,7 +33,8 @@ class PrePostPciComplicationComparatorTest {
         finding: Boolean = true,
         visual: Boolean = true,
         reviewer: String = "reviewer-b",
-        usable: Boolean = true
+        usable: Boolean = true,
+        findingType: CoronaryComplicationType? = if (finding) CoronaryComplicationType.PERFORATION else null
     ) = ProcedurePhaseObservation(
         phase = ProcedureImagePhase.POST_PROCEDURE,
         procedureId = "pci-123",
@@ -44,7 +45,8 @@ class PrePostPciComplicationComparatorTest {
         qualityUsable = usable,
         findingPresent = finding,
         positiveVisualEvidence = visual,
-        reviewerReference = reviewer
+        reviewerReference = reviewer,
+        findingType = findingType
     )
 
     @Test
@@ -118,6 +120,23 @@ class PrePostPciComplicationComparatorTest {
             PrePostPciComplicationComparator.compare(pre(), post(visual = false))
                 .issues.contains(PrePostComparisonIssue.POST_FINDING_LACKS_VISUAL_EVIDENCE)
         )
+    }
+
+    @Test
+    fun requiresTypedFindingCategoryForPostProcedureCandidate() {
+        val result = PrePostPciComplicationComparator.compare(
+            pre(), post(findingType = null)
+        )
+        assertEquals(PrePostComparisonGate.INDETERMINATE, result.gate)
+        assertTrue(result.issues.contains(PrePostComparisonIssue.POST_FINDING_TYPE_MISSING))
+    }
+
+    @Test
+    fun returnsTheReviewedFindingCategory() {
+        val result = PrePostPciComplicationComparator.compare(
+            pre(), post(findingType = CoronaryComplicationType.DISSECTION)
+        )
+        assertEquals(CoronaryComplicationType.DISSECTION, result.findingType)
     }
 
     @Test
