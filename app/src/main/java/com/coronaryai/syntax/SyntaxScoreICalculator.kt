@@ -90,7 +90,8 @@ object SyntaxScoreICalculator {
             lesionScores = lesionScores,
             diffuseSmallVesselPoints = diffusePoints,
             totalScore = lesionScores.sumOf { it.totalPoints } + diffusePoints,
-            requiresSpecialistConfirmation = input.assessmentSource == SyntaxAssessmentSource.AUTOMATIC_MODEL,
+            // Every research-stage score remains pending explicit specialist confirmation.
+            requiresSpecialistConfirmation = true,
             assessmentSource = input.assessmentSource
         )
     }
