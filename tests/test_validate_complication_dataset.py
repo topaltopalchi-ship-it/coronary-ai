@@ -245,6 +245,30 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertTrue(any("differs between reviewer rows" in issue for issue in result["issues"]))
 
+    def test_rejects_boolean_adjudication_timestamp(self):
+        item = json.loads(self._adjudication())
+        item["reviewed_at_epoch_ms"] = True
+        for row in self.rows[:2]:
+            row["label"] = "absent"
+            row["evidence_boxes_json"] = "[]"
+            row["adjudication_json"] = json.dumps(item)
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("reviewed_at_epoch_ms must be a positive integer" in issue for issue in result["issues"]))
+
+    def test_rejects_non_string_cardiac_phase_without_crashing(self):
+        item = json.loads(self._adjudication())
+        item["temporal_evidence"]["phase_by_frame"]["10"] = ["systole"]
+        for row in self.rows[:2]:
+            row["label"] = "absent"
+            row["evidence_boxes_json"] = "[]"
+            row["adjudication_json"] = json.dumps(item)
+        self._write()
+        result = validate(self.manifest)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("controlled phase value" in issue for issue in result["issues"]))
+
     def test_requires_nonempty_train_validation_and_test_splits(self):
         self.rows = [row for row in self.rows if row["split"] != "test"]
         self._write()
