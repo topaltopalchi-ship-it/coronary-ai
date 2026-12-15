@@ -41,7 +41,7 @@ class AutomaticSyntaxScoringAdapterTest {
         assertTrue(result is AutomaticSyntaxScoringResult.Scored)
         val scored = (result as AutomaticSyntaxScoringResult.Scored).score
         assertEquals(7.0, scored.totalScore, 0.000001)
-        assertFalse(scored.requiresSpecialistConfirmation)
+        assertTrue(scored.requiresSpecialistConfirmation)
         assertEquals(SyntaxAssessmentSource.AUTOMATIC_MODEL, scored.assessmentSource)
     }
 
