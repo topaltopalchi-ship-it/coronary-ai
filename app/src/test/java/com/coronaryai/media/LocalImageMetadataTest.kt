@@ -6,6 +6,17 @@ import org.junit.Test
 
 class LocalImageMetadataTest {
     @Test
+    fun stableSourceIdUsesValidatedSha256() {
+        val hash = "A".repeat(64)
+        assertEquals("local-image-sha256-${"a".repeat(64)}", stableLocalImageSourceId(hash, "ignored.jpg"))
+    }
+
+    @Test
+    fun stableSourceIdFallsBackWhenHashIsInvalid() {
+        assertEquals("local-image-study-frame.jpg", stableLocalImageSourceId("not-a-hash", "study-frame.jpg"))
+    }
+
+    @Test
     fun sha256MatchesKnownDigestForAsciiInput() {
         val digest = sha256Hex(ByteArrayInputStream("abc".toByteArray(Charsets.UTF_8)))
         assertEquals(
