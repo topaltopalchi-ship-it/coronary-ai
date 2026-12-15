@@ -433,6 +433,37 @@ def validate_export_manifest(csv_path, sidecar_path, structural_report=None):
             if expected is not None and sidecar.get(field) != expected:
                 issues.append(f"export sidecar {field} does not match the structural CSV report")
 
+        split_token_map = {"train": "train", "val": "val", "test": "test", "excluded": "excluded"}
+        case_counts = sidecar.get("caseCountsByComplicationAndSplit")
+        eligible_counts = sidecar.get("eligibleLabelCountsByComplicationAndSplit")
+        report_case_counts = structural_report.get("complicationCaseCountsBySplit", {})
+        report_eligible_counts = structural_report.get("consensusEligibleLabelCountsByComplicationAndSplit", {})
+        for complication in sorted(TYPES):
+            sidecar_case_row = case_counts.get(complication) if isinstance(case_counts, dict) else None
+            sidecar_eligible_row = eligible_counts.get(complication) if isinstance(eligible_counts, dict) else None
+            report_case_row = report_case_counts.get(complication, {})
+            report_eligible_row = report_eligible_counts.get(complication, {})
+            if not isinstance(sidecar_case_row, dict) or not isinstance(sidecar_eligible_row, dict):
+                issues.append(f"export sidecar aggregate rows are missing for {complication}")
+                continue
+            for split in ("train", "val", "test", "excluded"):
+                declared_case_count = sidecar_case_row.get(split)
+                if type(declared_case_count) is not int or declared_case_count < 0:
+                    issues.append(f"export sidecar case count is invalid for {complication}/{split}")
+                elif report_case_row.get(split) is not None and declared_case_count != report_case_row[split]:
+                    issues.append(f"export sidecar case count does not match CSV report for {complication}/{split}")
+                declared_labels = sidecar_eligible_row.get(split)
+                if not isinstance(declared_labels, dict):
+                    issues.append(f"export sidecar eligible-label counts are missing for {complication}/{split}")
+                    continue
+                report_labels = report_eligible_row.get(split, {})
+                for label in ("present", "absent"):
+                    declared_label_count = declared_labels.get(label)
+                    if type(declared_label_count) is not int or declared_label_count < 0:
+                        issues.append(f"export sidecar eligible-label count is invalid for {complication}/{split}/{label}")
+                    elif report_labels.get(label) is not None and declared_label_count != report_labels[label]:
+                        issues.append(f"export sidecar eligible-label count does not match CSV report for {complication}/{split}/{label}")
+
     return {
         "passed": not issues,
         "schema": sidecar.get("manifestSchema"),
