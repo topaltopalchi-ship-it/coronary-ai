@@ -97,7 +97,7 @@ data class ComplicationDatasetExportBundle(\n    val csvContent: String,\n    va
         val csvBytes = csv.toByteArray(StandardCharsets.UTF_8)
         val sha256 = MessageDigest.getInstance("SHA-256")
             .digest(csvBytes)
-            .joinToString("") { byte -> "%02x".format(byte) }
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
         val complications = CoronaryComplicationType.values().sortedBy { it.name }
         val splits = listOf(
