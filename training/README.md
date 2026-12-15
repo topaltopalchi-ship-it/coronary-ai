@@ -342,3 +342,31 @@ python training/render_complication_mask_overlays.py \\
 ```
 
 Open each PNG separately and have qualified reviewers verify the contour against the original frame and coordinate convention. The overlay is a visualization aid, not a diagnosis or a consensus contour. Source pixels and overlays may contain sensitive information; keep all outputs inside the approved secure environment and never commit them to GitHub.
+
+
+## Region-specific complication segmentation index (research only)
+
+The expert-mask manifest stores each reviewer independently. Before a model-training run, create a region-specific JSONL index with the script training/build_complication_segmentation_index.py. It first re-runs the independent mask/source/frame integrity validator. It selects only positive masks for the exact requested region and agreed-absent (__negative__) masks for the same complication, mapping the latter to an all-zero target for that region. A present complication case that lacks the requested region is omitted; it is never silently converted into a negative example. Reviewer masks remain separate rows and are never averaged or merged.
+
+Supported region targets:
+
+- Dissection: intimal_flap, false_lumen, dissection_extent
+- Perforation: extravascular_contrast
+- Myocardial bridge: bridged_segment, systolic_compression, diastolic_release
+
+Example, executed only in the approved secure local environment:
+
+```bash
+python training/build_complication_segmentation_index.py \
+  --mask-manifest /secure/derived/expert-mask-manifest.json \
+  --frame-inventory /secure/data/complication-frame-assets.json \
+  --dataset-root /secure/data/source-assets \
+  --mask-root /secure/derived/expert-masks \
+  --complication-type dissection \
+  --region intimal_flap \
+  --output-jsonl /secure/derived/dissection-intimal-flap-index.jsonl \
+  --report /secure/reports/dissection-intimal-flap-index-report.json
+```
+
+
+The training split must contain both exact-region positive masks and agreed-absent masks. Validation and test counts are reported independently; they must remain patient-disjoint from training. The JSONL contains pseudonymous case/patient/reviewer keys and local relative paths, so it is sensitive research metadata and must not be committed to GitHub. This builder prepares a data index only; it does not train a model, infer a complication, estimate diagnostic performance, or establish clinical validity. Each region is a separate task; a region model must not be presented as a complete complication detector.
