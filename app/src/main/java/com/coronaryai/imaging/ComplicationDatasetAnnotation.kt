@@ -131,6 +131,7 @@ object ComplicationDatasetAnnotationValidator {
         case.assessments.forEach { assessment ->
             if (assessment.evidenceBoxes.any { box ->
                     box.frameIndex !in validFrameSet ||
+                        box.coordinateSpace != AnnotationCoordinateSpace.NORMALIZED_SOURCE_FRAME ||
                         !box.xMin.isFinite() || !box.yMin.isFinite() ||
                         !box.xMax.isFinite() || !box.yMax.isFinite() ||
                         box.xMin < 0.0 || box.yMin < 0.0 ||
@@ -192,6 +193,7 @@ object ComplicationDatasetAnnotationValidator {
             ) issues += "An absent adjudication must not contain positive-finding evidence boxes."
             if (adjudication.evidenceBoxes.any { box ->
                     box.frameIndex !in validFrameSet ||
+                        box.coordinateSpace != AnnotationCoordinateSpace.NORMALIZED_SOURCE_FRAME ||
                         !box.xMin.isFinite() || !box.yMin.isFinite() ||
                         !box.xMax.isFinite() || !box.yMax.isFinite() ||
                         box.xMin < 0.0 || box.yMin < 0.0 ||
