@@ -32,7 +32,7 @@ class SequenceComplicationCandidateAssemblerTest {
         )
         assertTrue(result is ComplicationCandidateAssemblyResult.Accepted)
         val accepted = result as ComplicationCandidateAssemblyResult.Accepted
-        assertEquals(ComplicationComplicationType.DISSECTION, accepted.candidate.type)
+        assertEquals(CoronaryComplicationType.DISSECTION, accepted.candidate.type)
         assertTrue(accepted.validation.researchOnly)
         assertFalse(accepted.validation.clinicalDiagnosisEstablished)
     }
