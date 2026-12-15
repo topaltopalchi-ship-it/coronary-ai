@@ -747,6 +747,7 @@ private fun CoronaryAiApp() {
                         remoteOptIn = false
                         remoteResearchAuthorized = false
                         remoteDeidReviewed = false
+                        remoteAccessToken = ""
                         remoteTeacherStatus = "فریم جدید انتخاب شد؛ برای این فریم تأییدهای جداگانه لازم است."
                     }
                     DisposableEffect(frame.bitmap) {
@@ -878,7 +879,7 @@ private fun CoronaryAiApp() {
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
                 }
-                Text("ورود و پردازش فایل‌ها به‌صورت محلی؛ بدون ارسال تصاویر بیمار به سرویس ابری", style = MaterialTheme.typography.bodySmall)
+                Text("پردازش محلی به‌صورت پیش‌فرض است؛ ارسال هر فریم به سرویس ابری فقط با سه تأیید مستقل و کلید دسترسی انجام می‌شود.", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
