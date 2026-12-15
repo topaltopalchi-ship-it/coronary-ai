@@ -411,6 +411,33 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertTrue(any("caseCount does not match" in issue for issue in result["issues"]))
 
+    def test_rejects_unexpected_export_sidecar_fields(self):
+        csv_path = self.root / "complication-annotations.csv"
+        sidecar_path = self.root / "export-manifest.json"
+        payload = b"case_id\\r\\ncase-1\\r\\n"
+        csv_path.write_bytes(payload)
+        sidecar = {
+            "manifestSchema": "coronary-ai.complication-dataset-export",
+            "manifestVersion": 1,
+            "annotationSchemaVersion": 1,
+            "csvFileName": csv_path.name,
+            "csvSha256": hashlib.sha256(payload).hexdigest(),
+            "csvByteLength": len(payload),
+            "caseCount": 1,
+            "assessmentCount": 1,
+            "eligibleConsensusCaseCount": 1,
+            "excludedCaseCount": 0,
+            "metadataOnly": True,
+            "sourceImageBytesIncluded": False,
+            "deidentificationIndependentlyVerified": False,
+            "clinicalValidityEstablished": False,
+            "patient_id": "must-not-be-exported",
+        }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        result = validate_export_manifest(csv_path, sidecar_path)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("unsupported fields" in issue for issue in result["issues"]))
+
     def test_rejects_modified_csv_against_android_export_sidecar(self):
         csv_path = self.root / "complication-annotations.csv"
         sidecar_path = self.root / "export-manifest.json"
