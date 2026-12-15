@@ -1,7 +1,6 @@
 package com.coronaryai.imaging
 
 import kotlin.math.floor
-import kotlin.math.abs
 
 /**
  * Maps the decoded/resized frame coordinate grid to the source image grid.
@@ -22,11 +21,21 @@ data class SourceImageCoordinateTransform(
         require(decodedFrameWidth > 0 && decodedFrameHeight > 0)
     }
 
+    /**
+     * Accepts only resize rounding error: each decoded dimension may differ by less
+     * than one pixel from the ideal common-scale result. Crop/rotation/stretch remain
+     * rejected. Cross-products avoid floating-point ratio comparisons.
+     */
     val preservesAspectRatio: Boolean
         get() {
-            val sourceRatio = sourceImageWidth.toDouble() / sourceImageHeight
-            val frameRatio = decodedFrameWidth.toDouble() / decodedFrameHeight
-            return abs(sourceRatio - frameRatio) <= 1e-6 * maxOf(1.0, sourceRatio, frameRatio)
+            val sourceScaledFrameHeight =
+                sourceImageWidth.toLong() * decodedFrameHeight.toLong()
+            val sourceHeightScaledFrameWidth =
+                sourceImageHeight.toLong() * decodedFrameWidth.toLong()
+            val crossProductError = kotlin.math.abs(
+                sourceScaledFrameHeight - sourceHeightScaledFrameWidth
+            )
+            return crossProductError <= sourceImageWidth.toLong() + sourceImageHeight.toLong()
         }
 
     fun sourceToFramePixel(sourceX: Int, sourceY: Int): Pair<Int, Int>? {
