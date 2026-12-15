@@ -65,6 +65,8 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                 uri.lastPathSegment ?: "selected"
             )
 
+            var decodedSourceWidth: Int? = null
+            var decodedSourceHeight: Int? = null
             val loadedBitmap = withContext(Dispatchers.IO) {
                 require(Build.VERSION.SDK_INT >= 28) {
                     "خواندن تصویر به Android 9 یا بالاتر نیاز دارد."
@@ -74,6 +76,8 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                     val width = info.size.width
                     val height = info.size.height
+                    decodedSourceWidth = width
+                    decodedSourceHeight = height
                     val scale = minOf(2048.0 / width, 2048.0 / height, 1.0)
                     if (scale < 1.0) {
                         decoder.setTargetSize(
@@ -94,7 +98,9 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                     rotationDegrees = 0,
                     timestampNanos = null,
                     bitmap = frameBitmap,
-                    quantitativeMeasurementAllowed = false
+                    quantitativeMeasurementAllowed = false,
+                    originalSourceWidth = decodedSourceWidth,
+                    originalSourceHeight = decodedSourceHeight
                 )
             )
             bitmap = loadedBitmap
