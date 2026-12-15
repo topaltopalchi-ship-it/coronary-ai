@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Structural validator for expert-reviewed coronary complication datasets.
+
+CSV contains one row per independent expert assessment. This validates schema,
+provenance, governance flags, annotation geometry, reviewer independence,
+consensus eligibility, and patient-level split isolation. It does NOT validate
+clinical correctness or train a model.
+"""
+import argparse
+import csv
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+
+SPLITS = {"train", "val", "test", "excluded"}
+MODES = {"still_image", "cine_sequence"}
+TYPES = {"dissection", "perforation", "myocardial_bridge"}
+LABELS = {"present", "absent", "indeterminate"}
+DISCIPLINES = {"interventional_cardiology", "cardiac_imaging", "other_qualified_reviewer"}
+SHA256 = re.compile(r"^[a-f0-9]{64}$")
+CONTROLLED_CODE = re.compile(r"^[A-Z0-9_]{2,48}$")
+REQUIRED = {
+    "case_id", "patient_group_id", "split", "source_id", "source_sha256",
+    "source_mode", "view_id", "vessel_segment_id", "complication_type",
+    "frame_indices", "reviewer_id", "reviewer_discipline", "label",
+    "reviewed_at_epoch_ms", "evidence_boxes_json", "rationale_code",
+    "deidentified", "governance_reference"
+}
+
+
+def _parse_frames(value):
+    frames = [int(item.strip()) for item in value.split(";") if item.strip()]
+    if not frames or any(frame < 0 for frame in frames) or len(frames) != len(set(frames)):
+        raise ValueError("frame_indices must be unique non-negative integers")
+    return frames
+
+
+def _parse_boxes(value, valid_frames, label):
+    try:
+        boxes = json.loads(value or "[]")
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"evidence_boxes_json is invalid JSON: {exc}") from exc
+    if not isinstance(boxes, list):
+        raise ValueError("evidence_boxes_json must be a JSON array")
+    if label == "present" and not boxes:
+        raise ValueError("positive labels require at least one localized evidence box")
+    if label == "absent" and boxes:
+        raise ValueError("absent labels must not contain positive evidence boxes")
+    for box in boxes:
+        if not isinstance(box, dict) or set(box) != {"frame_index", "x_min", "y_min", "x_max", "y_max"}:
+            raise ValueError("each evidence box must contain frame_index and normalized x/y bounds")
+        frame = box["frame_index"]
+        coords = [box["x_min"], box["y_min"], box["x_max"], box["y_max"]]
+        if not isinstance(frame, int) or frame not in valid_frames:
+            raise ValueError("evidence box references a frame outside this case")
+        if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in coords):
+            raise ValueError("evidence box coordinates must be numeric")
+        x1, y1, x2, y2 = coords
+        if not (0 <= x1 < x2 <= 1 and 0 <= y1 < y2 <= 1):
+            raise ValueError("evidence box coordinates must be normalized and have positive area")
+    return boxes
+
+
+def validate(manifest: Path):
+    issues, warnings = [], []
+    cases = defaultdict(list)
+    patient_splits = defaultdict(set)
+    case_splits = defaultdict(set)
+
+    with manifest.open("r", newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        if not reader.fieldnames or not REQUIRED.issubset(reader.fieldnames):
+            missing = sorted(REQUIRED - set(reader.fieldnames or []))
+            raise ValueError(f"CSV missing required columns: {missing}")
+        for line, row in enumerate(reader, start=2):
+            prefix = f"line {line}: "
+            try:
+                case_id = row["case_id"].strip()
+                patient = row["patient_group_id"].strip()
+                split = row["split"].strip().lower()
+                source_mode = row["source_mode"].strip().lower()
+                complication = row["complication_type"].strip().lower()
+                label = row["label"].strip().lower()
+                reviewer = row["reviewer_id"].strip()
+                if not all([case_id, patient, row["source_id"].strip(), row["view_id"].strip(),
+                            row["vessel_segment_id"].strip(), reviewer]):
+                    raise ValueError("case, patient-group, source, view, segment, and reviewer keys are required")
+                if split not in SPLITS or source_mode not in MODES or complication not in TYPES or label not in LABELS:
+                    raise ValueError("invalid split, source_mode, complication_type, or label")
+                if not SHA256.fullmatch(row["source_sha256"].strip()):
+                    raise ValueError("source_sha256 must be 64 lowercase hexadecimal characters")
+                if row["reviewer_discipline"].strip().lower() not in DISCIPLINES:
+                    raise ValueError("reviewer_discipline is not an allowed qualified reviewer category")
+                if not CONTROLLED_CODE.fullmatch(row["rationale_code"].strip()):
+                    raise ValueError("rationale_code must be a controlled uppercase code, not free text")
+                if row["deidentified"].strip().lower() != "true":
+                    raise ValueError("only de-identified source assets are eligible")
+                if not row["governance_reference"].strip():
+                    raise ValueError("ethics approval, consent, or documented waiver reference is required")
+                reviewed_at = int(row["reviewed_at_epoch_ms"])
+                if reviewed_at <= 0:
+                    raise ValueError("reviewed_at_epoch_ms must be positive")
+                frames = _parse_frames(row["frame_indices"])
+                if source_mode == "cine_sequence" and len(frames) < 2:
+                    raise ValueError("Cine cases require at least two source frames")
+                if complication in {"perforation", "myocardial_bridge"} and source_mode != "cine_sequence":
+                    raise ValueError("perforation and myocardial_bridge cases require Cine sequences")
+                boxes = _parse_boxes(row["evidence_boxes_json"], set(frames), label)
+                record = {
+                    "case_id": case_id, "patient_group_id": patient, "split": split,
+                    "source_id": row["source_id"].strip(), "source_sha256": row["source_sha256"].strip(),
+                    "source_mode": source_mode, "view_id": row["view_id"].strip(),
+                    "vessel_segment_id": row["vessel_segment_id"].strip(),
+                    "complication_type": complication, "frame_indices": tuple(frames),
+                    "reviewer_id": reviewer, "label": label, "evidence_boxes": boxes
+                }
+                cases[case_id].append(record)
+                case_splits[case_id].add(split)
+                if split != "excluded":
+                    patient_splits[patient].add(split)
+            except (ValueError, TypeError, KeyError) as exc:
+                issues.append(prefix + str(exc))
+
+    for case_id, rows in cases.items():
+        first = rows[0]
+        invariant_fields = (
+            "patient_group_id", "split", "source_id", "source_sha256", "source_mode",
+            "view_id", "vessel_segment_id", "complication_type", "frame_indices"
+        )
+        for row in rows[1:]:
+            if any(row[key] != first[key] for key in invariant_fields):
+                issues.append(f"case {case_id}: case-level source/provenance fields differ between reviewer rows")
+                break
+        reviewers = [row["reviewer_id"] for row in rows]
+        if len(reviewers) != len(set(reviewers)):
+            issues.append(f"case {case_id}: duplicate reviewer identity")
+        labels = {row["label"] for row in rows}
+        if len(rows) < 2:
+            warnings.append(f"case {case_id}: second independent review required")
+        elif len(labels) > 1:
+            warnings.append(f"case {case_id}: reviewer disagreement requires adjudication")
+        elif labels == {"indeterminate"}:
+            warnings.append(f"case {case_id}: unanimous indeterminate label is not a training target")
+
+    for case_id, splits in case_splits.items():
+        if len(splits) > 1:
+            issues.append(f"case {case_id}: appears in multiple dataset splits")
+    for patient, splits in patient_splits.items():
+        if len(splits) > 1:
+            issues.append(f"patient-level leakage for patient_group_id {patient}")
+
+    eligible = 0
+    for rows in cases.values():
+        if len(rows) >= 2 and len({r["reviewer_id"] for r in rows}) == len(rows):
+            labels = {r["label"] for r in rows}
+            if len(labels) == 1 and labels <= {"present", "absent"}:
+                eligible += 1
+
+    split_counts = {split: sum(1 for rows in cases.values() if rows[0]["split"] == split)
+                    for split in ("train", "val", "test", "excluded")}
+    for split in ("train", "val", "test"):
+        if split_counts[split] == 0:
+            issues.append(f"required split '{split}' has no cases")
+
+    return {
+        "researchOnly": True,
+        "passed": not issues,
+        "caseCount": len(cases),
+        "assessmentCount": sum(len(rows) for rows in cases.values()),
+        "consensusEligibleCaseCount": eligible,
+        "splitCaseCounts": split_counts,
+        "issues": issues,
+        "warnings": warnings,
+        "clinicalValidityEstablished": False
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    result = validate(args.manifest)
+    rendered = json.dumps(result, indent=2)
+    print(rendered)
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(rendered + "\n", encoding="utf-8")
+    if not result["passed"]:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
