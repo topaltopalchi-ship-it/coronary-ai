@@ -52,7 +52,7 @@ def _parse_temporal_evidence(value, valid_frames, complication, label):
             frame = int(frame_key)
         except (TypeError, ValueError) as exc:
             raise ValueError("phase_by_frame keys must be source frame indices") from exc
-        if frame not in valid_frames or phase not in allowed_phases:
+        if frame not in valid_frames or not isinstance(phase, str) or phase not in allowed_phases:
             raise ValueError("cardiac phase must reference a selected frame and use a controlled phase value")
     boolean_fields = ("extravascular_contrast_evidence", "systolic_compression_evidence", "diastolic_release_evidence")
     if any(field in evidence and not isinstance(evidence[field], bool) for field in boolean_fields):
@@ -84,7 +84,7 @@ def _parse_boxes(value, valid_frames, label):
             raise ValueError("each evidence box must contain frame_index and normalized x/y bounds")
         frame = box["frame_index"]
         coords = [box["x_min"], box["y_min"], box["x_max"], box["y_max"]]
-        if not isinstance(frame, int) or frame not in valid_frames:
+        if not isinstance(frame, int) or isinstance(frame, bool) or frame not in valid_frames:
             raise ValueError("evidence box references a frame outside this case")
         if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in coords):
             raise ValueError("evidence box coordinates must be numeric")
@@ -92,6 +92,41 @@ def _parse_boxes(value, valid_frames, label):
         if not (0 <= x1 < x2 <= 1 and 0 <= y1 < y2 <= 1):
             raise ValueError("evidence box coordinates must be normalized and have positive area")
     return boxes
+
+
+def _parse_adjudication(value, valid_frames, complication):
+    if not (value or "").strip():
+        return None
+    try:
+        item = json.loads(value)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"adjudication_json is invalid JSON: {exc}") from exc
+    required = {"adjudicator_id", "final_label", "reviewed_at_epoch_ms", "rationale_code", "evidence_boxes", "temporal_evidence"}
+    if not isinstance(item, dict) or set(item) != required:
+        raise ValueError("adjudication_json must contain exactly the documented adjudication fields")
+    adjudicator = item["adjudicator_id"]
+    label = item["final_label"]
+    if not isinstance(adjudicator, str) or not adjudicator.strip():
+        raise ValueError("adjudication requires a non-empty pseudonymous adjudicator_id")
+    if not isinstance(label, str) or label not in LABELS:
+        raise ValueError("adjudication final_label must be present, absent, or indeterminate")
+    reviewed_at_value = item["reviewed_at_epoch_ms"]
+    if not isinstance(reviewed_at_value, int) or isinstance(reviewed_at_value, bool) or reviewed_at_value <= 0:
+        raise ValueError("adjudication reviewed_at_epoch_ms must be a positive integer")
+    reviewed_at = reviewed_at_value
+    rationale = item["rationale_code"]
+    if not isinstance(rationale, str) or not CONTROLLED_CODE.fullmatch(rationale):
+        raise ValueError("adjudication rationale_code must be a controlled uppercase code")
+    boxes = _parse_boxes(json.dumps(item["evidence_boxes"]), valid_frames, label)
+    temporal = _parse_temporal_evidence(json.dumps(item["temporal_evidence"]), valid_frames, complication, label)
+    return {
+        "adjudicator_id": adjudicator.strip(),
+        "final_label": label,
+        "reviewed_at_epoch_ms": reviewed_at,
+        "rationale_code": rationale,
+        "evidence_boxes": boxes,
+        "temporal_evidence": temporal,
+    }
 
 
 def validate(manifest: Path):
@@ -142,14 +177,16 @@ def validate(manifest: Path):
                     row["temporal_evidence_json"], set(frames), complication, label
                 )
                 boxes = _parse_boxes(row["evidence_boxes_json"], set(frames), label)
+                adjudication = _parse_adjudication(row.get("adjudication_json", ""), set(frames), complication)
                 record = {
                     "case_id": case_id, "patient_group_id": patient, "split": split,
                     "source_id": row["source_id"].strip(), "source_sha256": row["source_sha256"].strip(),
                     "source_mode": source_mode, "view_id": row["view_id"].strip(),
                     "vessel_segment_id": row["vessel_segment_id"].strip(),
                     "complication_type": complication, "frame_indices": tuple(frames),
-                    "reviewer_id": reviewer, "label": label, "evidence_boxes": boxes,
-                    "temporal_evidence": temporal_evidence
+                    "reviewer_id": reviewer, "label": label, "reviewed_at_epoch_ms": reviewed_at,
+                    "evidence_boxes": boxes, "temporal_evidence": temporal_evidence,
+                    "adjudication": adjudication
                 }
                 cases[case_id].append(record)
                 case_splits[case_id].add(split)
@@ -172,11 +209,24 @@ def validate(manifest: Path):
         if len(reviewers) != len(set(reviewers)):
             issues.append(f"case {case_id}: duplicate reviewer identity")
         labels = {row["label"] for row in rows}
+        adjudications = [row["adjudication"] for row in rows]
+        if any(item != adjudications[0] for item in adjudications[1:]):
+            issues.append(f"case {case_id}: adjudication record differs between reviewer rows")
+        adjudication = adjudications[0]
+        if adjudication is not None:
+            if len(rows) < 2:
+                issues.append(f"case {case_id}: adjudication requires at least two independent initial reviews")
+            if adjudication["adjudicator_id"] in reviewers:
+                issues.append(f"case {case_id}: adjudicator must be independent of initial reviewers")
+            if adjudication["reviewed_at_epoch_ms"] <= max(row["reviewed_at_epoch_ms"] for row in rows):
+                issues.append(f"case {case_id}: adjudication must occur after all initial expert assessments")
+            if len(labels) < 2:
+                issues.append(f"case {case_id}: adjudication is only valid when initial reviewers disagree")
         if len(rows) < 2:
             warnings.append(f"case {case_id}: second independent review required")
-        elif len(labels) > 1:
+        elif len(labels) > 1 and adjudication is None:
             warnings.append(f"case {case_id}: reviewer disagreement requires adjudication")
-        elif labels == {"indeterminate"}:
+        elif labels == {"indeterminate"} and adjudication is None:
             warnings.append(f"case {case_id}: unanimous indeterminate label is not a training target")
 
     for case_id, splits in case_splits.items():
@@ -188,11 +238,26 @@ def validate(manifest: Path):
             issues.append("patient-level leakage across dataset splits detected for one or more pseudonymous subject groups")
 
     eligible = 0
+    consensus_outcomes = defaultdict(int)
     for rows in cases.values():
-        if len(rows) >= 2 and len({r["reviewer_id"] for r in rows}) == len(rows):
-            labels = {r["label"] for r in rows}
-            if len(labels) == 1 and labels <= {"present", "absent"}:
+        labels = {r["label"] for r in rows}
+        adjudication = rows[0]["adjudication"]
+        independent_reviews = len(rows) >= 2 and len({r["reviewer_id"] for r in rows}) == len(rows)
+        if adjudication is not None and adjudication["adjudicator_id"] not in {r["reviewer_id"] for r in rows} and len(labels) > 1:
+            outcome = adjudication["final_label"]
+            consensus_outcomes[f"adjudicated_{outcome}"] += 1
+            if independent_reviews and outcome in {"present", "absent"}:
                 eligible += 1
+        elif independent_reviews and len(labels) == 1 and labels <= {"present", "absent"}:
+            outcome = next(iter(labels))
+            consensus_outcomes[f"consensus_confirmed_{outcome}"] += 1
+            eligible += 1
+        elif len(rows) < 2:
+            consensus_outcomes["needs_second_review"] += 1
+        elif len(labels) > 1:
+            consensus_outcomes["adjudication_required"] += 1
+        else:
+            consensus_outcomes["indeterminate"] += 1
 
     split_counts = {split: sum(1 for rows in cases.values() if rows[0]["split"] == split)
                     for split in ("train", "val", "test", "excluded")}
@@ -222,6 +287,7 @@ def validate(manifest: Path):
         "caseCount": len(cases),
         "assessmentCount": sum(len(rows) for rows in cases.values()),
         "consensusEligibleCaseCount": eligible,
+        "consensusOutcomeCounts": dict(sorted(consensus_outcomes.items())),
         "splitCaseCounts": split_counts,
         "complicationCaseCountsBySplit": complication_counts,
         "assessmentLabelCounts": label_assessment_counts,
