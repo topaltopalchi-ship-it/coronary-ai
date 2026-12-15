@@ -152,7 +152,13 @@ def rasterize(annotations_path, inventory_path, dataset_root, output_dir, manife
                 file_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
                 plans.append({
                     "file_key": file_key, "case_id": case_id, "frame_index": frame_index,
-                    "reviewer_id": row["reviewer_id"], "region": region, "label": label,
+                    "patient_group_id": first["patient_group_id"],
+                    "split": first["split"], "complication_type": first["complication_type"],
+                    "source_mode": first["source_mode"], "source_id": first["source_id"],
+                    "source_sha256": first["source_sha256"],
+                    "reviewer_id": row["reviewer_id"],
+                    "reviewer_discipline": row["reviewer_discipline"],
+                    "region": region, "label": label,
                     "polygons": polygons, "width": width, "height": height,
                     "frame_path": frame["path"], "frame_sha256": frame["sha256"],
                 })
@@ -174,9 +180,13 @@ def rasterize(annotations_path, inventory_path, dataset_root, output_dir, manife
         target = output_dir / filename
         mask.save(target, format="PNG", optimize=False)
         records.append({
-            "case_id": plan["case_id"], "frame_index": plan["frame_index"],
-            "reviewer_id": plan["reviewer_id"], "region": plan["region"],
-            "label": plan["label"], "mask_file": filename,
+            "case_id": plan["case_id"], "patient_group_id": plan["patient_group_id"],
+            "split": plan["split"], "complication_type": plan["complication_type"],
+            "source_mode": plan["source_mode"], "source_id": plan["source_id"],
+            "source_sha256": plan["source_sha256"],
+            "frame_index": plan["frame_index"], "reviewer_id": plan["reviewer_id"],
+            "reviewer_discipline": plan["reviewer_discipline"],
+            "region": plan["region"], "label": plan["label"], "mask_file": filename,
             "mask_sha256": _sha256(target), "mask_width": plan["width"],
             "mask_height": plan["height"], "mask_pixel_values": [0, 255],
             "source_frame_path": plan["frame_path"],
