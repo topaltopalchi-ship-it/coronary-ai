@@ -4,7 +4,7 @@
 
 The intended product flow is automatic image analysis and automatic SYNTAX calculation. Routine use must not require the operator to manually enter lesions or approve each lesion before a score is computed.
 
-This document records the first engineering step toward that behavior: a machine-output contract and a machine-only completeness/confidence gate. It does **not** claim that image inference or automatic scoring is already connected.
+This document records the first two engineering steps toward that behavior: a machine-output contract, a machine-only completeness/confidence gate, and a restricted adapter into the existing SYNTAX I research calculator. It does **not** claim that image inference is connected.
 
 ## Implemented in this stage
 
@@ -20,16 +20,21 @@ This document records the first engineering step toward that behavior: a machine
 
 - It does not run a coronary image model.
 - The first contract does not yet carry all conditional SYNTAX feature details (for example CTO age/branch pattern, Medina pattern and branch diameters, ostial distance, and quantitative diffuse-disease observations). These must be added before the scoring adapter can be considered complete.
-- It does not convert the new envelope into `SyntaxScoreIInput` or invoke `SyntaxScoreICalculator`.
-- It does not produce a SYNTAX number.
-- The current Android UI and existing research calculator are not yet connected to this contract.
+- It does not run a coronary image model; inference values in tests are synthetic fixtures.
+- The adapter currently supports only lesions where CTO, bifurcation, trifurcation, aorto-ostial, severe tortuosity, heavy calcification, thrombus and double-ostium are all explicitly predicted ABSENT.
+- It does not yet calculate the complete official SYNTAX I modifier set or support automatic advanced-feature parameter mapping.
+- The adapter's numeric score is an engineering/research result, not a validated clinical score.
+- A first adapter now calculates a score for the restricted simple-lesion subset, preserving `AUTOMATIC_MODEL` provenance in the result.
+- The adapter blocks all currently enumerated advanced lesion modifiers when they are predicted present, instead of silently omitting their points.
+- It blocks fractional stenosis percentages instead of rounding them across scoring boundaries.
+- The existing manual specialist workflow remains available and keeps its original default provenance.
 
 ## Next engineering stages
 
 1. Implement and validate model-specific post-processing that fills this envelope from vessel/lesion model outputs.
-2. Add explicit automatic feature extraction for all score modifiers, including temporal/contextual features that cannot be inferred reliably from a single still image.
-3. Build a provenance-preserving adapter from a complete automatic inference to the existing SYNTAX I calculation domain without representing model output as specialist approval.
-4. Validate the adapter against the official SYNTAX I rules and a locked reference-case suite, then connect the report UI.
+2. Add structured model evidence for CTO age/branch pattern, bifurcation Medina and branch diameters, trifurcation branches, ostial distance, tortuosity bend counts, and all other official modifiers.
+3. Extend the scoring adapter to those features with a locked reference-case suite.
+4. Connect the real inference models and report UI; no synthetic fixture should be mistaken for an image model result.
 5. Add the online ZeroGPU teacher and Android offline student adapters against the same versioned contract.
 
 ## Safety and interpretation
