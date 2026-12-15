@@ -12,7 +12,7 @@ class AutomaticSyntaxInferenceTest {
         stenosisConfidence: Double = 0.98
     ) = AutomaticSyntaxInference(
         modelId = "coronary-syntax-research",
-        modelRevision = "sha256:0123456789abcdef",
+        modelRevision = "sha256:" + "b".repeat(64),
         sourceImageSha256 = "a".repeat(64),
         dominance = AutomaticPrediction(SyntaxCoronaryDominance.RIGHT, 0.99),
         leftCoronarySystemCovered = AutomaticPrediction(true, 0.98),
@@ -79,13 +79,21 @@ class AutomaticSyntaxInferenceTest {
     }
 
     @Test
-    fun mutableLatestModelTagIsRejected() {
+    fun mutableOrShortModelRevisionIsRejected() {
         val inference = readyInference().copy(modelRevision = "latest")
         val result = AutomaticSyntaxReadinessGate.evaluate(inference)
         assertTrue(result is AutomaticSyntaxReadiness.Blocked)
         assertTrue((result as AutomaticSyntaxReadiness.Blocked).reasons.contains(
             "IMMUTABLE_MODEL_REVISION_REQUIRED"
         ))
+    }
+
+    @Test
+    fun unsupportedSchemaVersionIsRejected() {
+        val inference = readyInference().copy(schemaVersion = 2)
+        val result = AutomaticSyntaxReadinessGate.evaluate(inference)
+        assertTrue(result is AutomaticSyntaxReadiness.Blocked)
+        assertTrue((result as AutomaticSyntaxReadiness.Blocked).reasons.contains("UNSUPPORTED_SCHEMA_VERSION"))
     }
 
     @Test
