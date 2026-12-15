@@ -12,7 +12,12 @@ import java.security.MessageDigest
  * No source image bytes, DICOM headers, free-text notes, or direct identifiers
  * are exported. Callers remain responsible for supplying pseudonymous keys.
  */
-data class ComplicationDatasetExportBundle(\n    val csvContent: String,\n    val manifestJson: String\n)\n\nobject ComplicationDatasetCsvExporter {
+data class ComplicationDatasetExportBundle(
+    val csvContent: String,
+    val manifestJson: String
+)
+
+object ComplicationDatasetCsvExporter {
     val header: List<String> = listOf(
         "case_id",
         "patient_group_id",
