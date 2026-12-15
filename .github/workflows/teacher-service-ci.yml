@@ -1,0 +1,38 @@
+name: Teacher Service CI
+
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "teacher_service/**"
+      - ".github/workflows/teacher-service-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: teacher-service-ci-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  contract-tests:
+    name: Python API contract tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: teacher_service
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: teacher_service/requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run contract tests
+        run: python -m pytest -q
