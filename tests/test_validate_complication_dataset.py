@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from training.validate_complication_dataset import REQUIRED, validate
+from training.validate_complication_dataset import REQUIRED, validate, validate_export_manifest
 
 
 class ComplicationDatasetValidatorTests(unittest.TestCase):
@@ -301,6 +301,60 @@ class ComplicationDatasetValidatorTests(unittest.TestCase):
         result = validate(self.manifest)
         self.assertFalse(result["passed"])
         self.assertTrue(any("controlled phase value" in issue for issue in result["issues"]))
+
+    def test_validates_android_export_sidecar_checksum_and_schema(self):
+        csv_path = self.root / "complication-annotations.csv"
+        sidecar_path = self.root / "export-manifest.json"
+        payload = b"case_id,reviewer_id\\r\\ncase-1,expert-a\\r\\n"
+        csv_path.write_bytes(payload)
+        sidecar = {
+            "manifestSchema": "coronary-ai.complication-dataset-export",
+            "manifestVersion": 1,
+            "annotationSchemaVersion": 1,
+            "csvFileName": csv_path.name,
+            "csvSha256": __import__("hashlib").sha256(payload).hexdigest(),
+            "csvByteLength": len(payload),
+            "caseCount": 1,
+            "assessmentCount": 1,
+            "eligibleConsensusCaseCount": 1,
+            "excludedCaseCount": 0,
+            "metadataOnly": True,
+            "sourceImageBytesIncluded": False,
+            "deidentificationIndependentlyVerified": False,
+            "clinicalValidityEstablished": False,
+        }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        result = validate_export_manifest(csv_path, sidecar_path)
+        self.assertTrue(result["passed"], result["issues"])
+        self.assertEqual(sidecar["csvSha256"], result["csvSha256"])
+
+    def test_rejects_modified_csv_against_android_export_sidecar(self):
+        csv_path = self.root / "complication-annotations.csv"
+        sidecar_path = self.root / "export-manifest.json"
+        payload = b"case_id\\r\\ncase-1\\r\\n"
+        csv_path.write_bytes(payload)
+        sidecar = {
+            "manifestSchema": "coronary-ai.complication-dataset-export",
+            "manifestVersion": 1,
+            "annotationSchemaVersion": 1,
+            "csvFileName": csv_path.name,
+            "csvSha256": __import__("hashlib").sha256(payload).hexdigest(),
+            "csvByteLength": len(payload),
+            "caseCount": 1,
+            "assessmentCount": 1,
+            "eligibleConsensusCaseCount": 1,
+            "excludedCaseCount": 0,
+            "metadataOnly": True,
+            "sourceImageBytesIncluded": False,
+            "deidentificationIndependentlyVerified": False,
+            "clinicalValidityEstablished": False,
+        }
+        sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+        csv_path.write_bytes(payload + b"tampered")
+        result = validate_export_manifest(csv_path, sidecar_path)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("SHA-256 does not match" in issue for issue in result["issues"]))
+        self.assertTrue(any("byte length does not match" in issue for issue in result["issues"]))
 
     def test_requires_nonempty_train_validation_and_test_splits(self):
         self.rows = [row for row in self.rows if row["split"] != "test"]
