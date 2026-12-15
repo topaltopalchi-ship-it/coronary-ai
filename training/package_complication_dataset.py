@@ -18,6 +18,9 @@ def create_bundle(csv_path, export_manifest_path, output_path):
     csv_path = Path(csv_path)
     export_manifest_path = Path(export_manifest_path)
     output_path = Path(output_path)
+    resolved_output = output_path.resolve()
+    if resolved_output in {csv_path.resolve(), export_manifest_path.resolve()}:
+        raise ValueError("Bundle output must not overwrite an input file.")
 
     structural = validate(csv_path)
     integrity = validate_export_manifest(csv_path, export_manifest_path, structural)
