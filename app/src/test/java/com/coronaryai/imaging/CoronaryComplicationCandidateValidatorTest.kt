@@ -9,12 +9,15 @@ class CoronaryComplicationCandidateValidatorTest {
 
     private fun frame(
         index: Int,
-        phase: CardiacPhase? = null
+        phase: CardiacPhase? = null,
+        timestamp: Long? = index * 40L,
+        view: String = "LAO-CRA",
+        source: String = "cine-1"
     ) = ComplicationFrameEvidence(
-        sourceId = "cine-1",
+        sourceId = source,
         frameIndex = index,
-        timestampMillis = index * 40L,
-        viewIdentifier = "LAO-CRA",
+        timestampMillis = timestamp,
+        viewIdentifier = view,
         cardiacPhase = phase
     )
 
@@ -126,5 +129,56 @@ class CoronaryComplicationCandidateValidatorTest {
             ComplicationReviewGate.INVALID_CANDIDATE,
             CoronaryComplicationCandidateValidator.validate(riskOnly).gate
         )
+    }
+
+    @Test
+    fun acceptsOutOfOrderInputWhenFrameTimestampsAreMonotonicByFrameIndex() {
+        val result = CoronaryComplicationCandidateValidator.validate(
+            candidate(
+                CoronaryComplicationType.PERFORATION,
+                frames = listOf(frame(1), frame(0)),
+                extravascular = true
+            )
+        )
+        assertEquals(ComplicationReviewGate.ELIGIBLE_FOR_SPECIALIST_REVIEW, result.gate)
+    }
+
+    @Test
+    fun rejectsCineWithoutTimestamps() {
+        val result = CoronaryComplicationCandidateValidator.validate(
+            candidate(
+                CoronaryComplicationType.PERFORATION,
+                frames = listOf(frame(0, timestamp = null), frame(1, timestamp = null)),
+                extravascular = true
+            )
+        )
+        assertEquals(ComplicationReviewGate.INSUFFICIENT_TEMPORAL_EVIDENCE, result.gate)
+    }
+
+    @Test
+    fun rejectsNonMonotonicCineTimestamps() {
+        val result = CoronaryComplicationCandidateValidator.validate(
+            candidate(
+                CoronaryComplicationType.PERFORATION,
+                frames = listOf(
+                    frame(0, timestamp = 80L),
+                    frame(1, timestamp = 40L)
+                ),
+                extravascular = true
+            )
+        )
+        assertEquals(ComplicationReviewGate.INSUFFICIENT_TEMPORAL_EVIDENCE, result.gate)
+    }
+
+    @Test
+    fun rejectsMixedProjectionFramesAsOneTemporalSequence() {
+        val result = CoronaryComplicationCandidateValidator.validate(
+            candidate(
+                CoronaryComplicationType.PERFORATION,
+                frames = listOf(frame(0, view = "LAO-CRA"), frame(1, view = "RAO-CAU")),
+                extravascular = true
+            )
+        )
+        assertEquals(ComplicationReviewGate.INSUFFICIENT_TEMPORAL_EVIDENCE, result.gate)
     }
 }
