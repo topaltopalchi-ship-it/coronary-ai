@@ -5,6 +5,16 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,6 +45,9 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
     var status by remember(uri) { mutableStateOf("تصویر محلی به‌صورت خودکار در حال آماده‌سازی است...") }
+    var zoom by remember(uri) { mutableFloatStateOf(1f) }
+    var panX by remember(uri) { mutableFloatStateOf(0f) }
+    var panY by remember(uri) { mutableFloatStateOf(0f) }
 
     LaunchedEffect(uri) {
         var decoded: Bitmap? = null
@@ -101,12 +115,53 @@ fun LocalImageReviewPanel(uri: Uri, onFrameSelected: (CapturedFrame) -> Unit) {
                 style = MaterialTheme.typography.bodySmall
             )
             bitmap?.let { image ->
-                Image(
-                    bitmap = image.asImageBitmap(),
-                    contentDescription = "تصویر آنژیوگرافی واردشده",
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                    contentScale = ContentScale.Fit
+                Text(
+                    "برای بزرگ‌نمایی دو انگشت را باز کنید؛ با کشیدن تصویر، ناحیه موردنظر را جابه‌جا کنید.",
+                    style = MaterialTheme.typography.bodySmall
                 )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 220.dp, max = 360.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clipToBounds()
+                ) {
+                    Image(
+                        bitmap = image.asImageBitmap(),
+                        contentDescription = "تصویر آنژیوگرافی؛ بزرگ‌نمایی و جابه‌جایی با لمس",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 220.dp, max = 360.dp)
+                            .pointerInput(image) {
+                                detectTransformGestures { _, pan, zoomChange, _ ->
+                                    val nextZoom = (zoom * zoomChange).coerceIn(1f, 6f)
+                                    zoom = nextZoom
+                                    if (nextZoom <= 1f) {
+                                        panX = 0f
+                                        panY = 0f
+                                    } else {
+                                        panX += pan.x
+                                        panY += pan.y
+                                    }
+                                }
+                            }
+                            .graphicsLayer {
+                                scaleX = zoom
+                                scaleY = zoom
+                                translationX = panX
+                                translationY = panY
+                            },
+                        contentScale = ContentScale.Fit
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        zoom = 1f
+                        panX = 0f
+                        panY = 0f
+                    },
+                    modifier = Modifier.padding(top = 2.dp)
+                ) { Text("بازنشانی بزرگ‌نمایی") }
             }
             Text(
                 if (loading) "در حال آماده‌سازی..." else status,
