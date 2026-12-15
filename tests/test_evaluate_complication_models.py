@@ -73,6 +73,18 @@ class ComplicationEvaluationTests(unittest.TestCase):
             self.assertEqual(1.0, metrics["coverage"])
             self.assertFalse(report["clinicalValidityEstablished"])
 
+    def test_rejects_unknown_split_token(self):
+        self.items[0]["split"] = "testing"
+        self._write()
+        with self.assertRaisesRegex(ValueError, "invalid split"):
+            evaluate(self.index, self.predictions, self.output, self._thresholds(), 0.35, 0.65)
+
+    def test_rejects_boolean_schema_version(self):
+        self.items[0]["version"] = True
+        self._write()
+        with self.assertRaisesRegex(ValueError, "unsupported schema/version"):
+            evaluate(self.index, self.predictions, self.output, self._thresholds(), 0.35, 0.65)
+
     def test_rejects_non_test_case(self):
         self.items[0]["split"] = "val"
         self._write()
