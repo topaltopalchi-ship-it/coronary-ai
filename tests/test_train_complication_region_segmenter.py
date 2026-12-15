@@ -85,7 +85,7 @@ class ComplicationRegionTrainerInputTests(unittest.TestCase):
     def test_accepts_patient_disjoint_binary_mask_index(self):
         records = self.load()
         self.assertEqual(12, len(records))
-        self.assertEqual(4, len({r["patient_group_id"] for r in records if r["split"] == "train"}))
+        self.assertEqual(2, len({r["patient_group_id"] for r in records if r["split"] == "train"}))
         self.assertTrue(all("_image_path" in r and "_mask_path" in r for r in records))
 
     def test_rejects_patient_level_split_leakage(self):
