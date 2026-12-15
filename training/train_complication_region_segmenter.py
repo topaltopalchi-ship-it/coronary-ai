@@ -26,7 +26,7 @@ COMPLICATION_REGIONS = {
 SPLITS = {"train", "val", "test"}
 REQUIRED_FIELDS = {
     "schema", "version", "case_id", "patient_group_id", "split",
-    "complication_type", "region", "source_mode", "source_id", "source_sha256",
+    "complication_type", "region", "source_mode", "source_id", "source_sha256", "source_path",
     "frame_index", "source_frame_path", "source_frame_sha256", "reviewer_id",
     "reviewer_discipline", "label", "mask_path", "mask_sha256", "width", "height",
     "researchOnly", "clinicalValidityEstablished",
@@ -115,6 +115,9 @@ def load_and_validate_index(index_path, dataset_root, mask_root,
                 raise ValueError("case-level split inconsistency detected")
             patient_labels[(item["split"], item["patient_group_id"])].add(item["label"])
 
+            source_path = _safe_file(dataset_root, item["source_path"], "source")
+            if _sha256(source_path) != item["source_sha256"]:
+                raise ValueError(f"index line {line_no} source checksum mismatch")
             frame_path = _safe_file(dataset_root, item["source_frame_path"], "source frame")
             mask_path = _safe_file(mask_root, item["mask_path"], "mask")
             if _sha256(frame_path) != item["source_frame_sha256"]:
