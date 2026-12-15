@@ -89,4 +89,62 @@ class AutomaticSyntaxScoringAdapterTest {
             it.startsWith("AUTOMATIC_SYNTAX_INPUT_REJECTED")
         })
     }
+    @Test
+    fun mapsHeavyCalcificationIntoAuditedModifierPoints() {
+        val result = AutomaticSyntaxScoringAdapter.calculate(
+            inference(mapOf("heavy_calcification" to AutomaticFeatureEvidence(
+                AutomaticFeatureEvidence.State.PRESENT, 0.99
+            )))
+        )
+        assertTrue(result is AutomaticSyntaxScoringResult.Scored)
+        val details = (result as AutomaticSyntaxScoringResult.Scored).score.lesionScores.single().modifierDetails
+        assertEquals(2, details["heavy_calcification"])
+    }
+
+    @Test
+    fun mapsCompleteMachineCtoEvidenceIntoSyntaxRuleCalculator() {
+        val base = inference(mapOf("chronic_total_occlusion" to AutomaticFeatureEvidence(
+            AutomaticFeatureEvidence.State.PRESENT, 0.99
+        )))
+        val lesion = base.lesions.single().copy(
+            stenosisPercent = AutomaticNumericPrediction(100.0, 0.99),
+            cto = AutomaticCtoEvidence(
+                age = AutomaticPrediction(SyntaxCtoAge.THREE_MONTHS_OR_LESS, 0.99),
+                bluntStump = AutomaticPrediction(true, 0.99),
+                bridgingCollaterals = AutomaticPrediction(false, 0.99),
+                nonVisibleDistalSegments = AutomaticNumericPrediction(0.0, 0.99),
+                sideBranchAtOcclusion = AutomaticPrediction(false, 0.99),
+                sideBranchPattern = AutomaticPrediction(SyntaxCtoSideBranchPattern.NONE, 0.99)
+            )
+        )
+        val result = AutomaticSyntaxScoringAdapter.calculate(base.copy(lesions = listOf(lesion)))
+        assertTrue(result is AutomaticSyntaxScoringResult.Scored)
+        val details = (result as AutomaticSyntaxScoringResult.Scored).score.lesionScores.single().modifierDetails
+        assertEquals(1, details["cto_blunt_stump"])
+    }
+
+    @Test
+    fun mapsStructuredBifurcationAndMedinaEvidence() {
+        val base = inference(mapOf("bifurcation" to AutomaticFeatureEvidence(
+            AutomaticFeatureEvidence.State.PRESENT, 0.99
+        )))
+        val lesion = base.lesions.single().copy(
+            segmentCodes = setOf("5", "6", "11"),
+            bifurcation = AutomaticBifurcationEvidence(
+                medina = AutomaticPrediction("1,1,1", 0.99),
+                angleBelow70Degrees = AutomaticPrediction(true, 0.99),
+                junction = AutomaticPrediction(SyntaxBifurcationJunction.LM_LAD_LCX, 0.99),
+                distalMainVesselDiameterMm = AutomaticNumericPrediction(2.7, 0.99),
+                sideBranchDiameterMm = AutomaticNumericPrediction(2.1, 0.99),
+                distanceFromBifurcationPointMm = AutomaticNumericPrediction(2.0, 0.99),
+                medinaSegmentOrder = listOf("5", "6", "11")
+            )
+        )
+        val result = AutomaticSyntaxScoringAdapter.calculate(base.copy(lesions = listOf(lesion)))
+        assertTrue(result is AutomaticSyntaxScoringResult.Scored)
+        val details = (result as AutomaticSyntaxScoringResult.Scored).score.lesionScores.single().modifierDetails
+        assertEquals(2, details["bifurcation_medina"])
+        assertEquals(1, details["bifurcation_angle_below_70"])
+    }
+
 }
