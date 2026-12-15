@@ -121,7 +121,7 @@ def _auc_pr(labels, scores):
     positives = sum(labels)
     if not positives:
         return None
-    points = [(1.0, 0.0)]
+    points = [(0.0, 1.0)]
     for threshold in sorted(set(scores), reverse=True):
         predicted = [score >= threshold for score in scores]
         tp = sum(p and y for p, y in zip(predicted, labels))
