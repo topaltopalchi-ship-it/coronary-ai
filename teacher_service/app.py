@@ -4,10 +4,16 @@ No medical inference is performed until a reviewed model adapter is installed.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
+import io
 import os
 import uuid
 from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 import gradio as gr
 import numpy as np
@@ -150,6 +156,78 @@ def predict(image: Image.Image | np.ndarray | None) -> dict[str, Any]:
         return _error("INFERENCE_FAILED", request_id, "Inference failed; no diagnostic result is available.")
 
 
+
+# Android REST contract. Hashes refer to the exact uploaded PNG bytes, not
+# decoded pixels, so the Android client can verify the response byte-for-byte.
+MAX_REQUEST_BYTES = 8 * 1024 * 1024
+api = FastAPI()
+
+
+@api.post("/api/v1/predict")
+async def android_predict(request: Request):
+    request_id = str(uuid.uuid4())
+    try:
+        raw_body = await request.body()
+        if len(raw_body) > MAX_REQUEST_BYTES:
+            return JSONResponse(_error("REQUEST_TOO_LARGE", request_id, "Request exceeds the upload limit."), status_code=413)
+        import json
+        payload = json.loads(raw_body)
+        if not isinstance(payload, dict) or payload.get("schema_version") != SCHEMA_VERSION:
+            return JSONResponse(_error("SCHEMA_MISMATCH", request_id, "Unsupported request schema."), status_code=400)
+        if payload.get("task") != TASK or payload.get("image_mime") != "image/png":
+            return JSONResponse(_error("INVALID_REQUEST", request_id, "Unsupported task or image format."), status_code=400)
+        encoded = payload.get("image_base64")
+        if not isinstance(encoded, str) or not encoded:
+            return JSONResponse(_error("INVALID_IMAGE", request_id, "PNG image payload is missing."), status_code=400)
+        try:
+            image_bytes = base64.b64decode(encoded, validate=True)
+        except (binascii.Error, ValueError):
+            return JSONResponse(_error("INVALID_IMAGE", request_id, "PNG payload is not valid base64."), status_code=400)
+        if not image_bytes or len(image_bytes) > MAX_REQUEST_BYTES:
+            return JSONResponse(_error("INVALID_IMAGE", request_id, "PNG payload is empty or too large."), status_code=413)
+        digest = hashlib.sha256(image_bytes).hexdigest()
+        if payload.get("source_sha256") != digest:
+            return JSONResponse(_error("SOURCE_HASH_MISMATCH", request_id, "Uploaded image hash does not match the request."), status_code=400)
+        try:
+            with Image.open(io.BytesIO(image_bytes)) as probe:
+                if probe.format != "PNG":
+                    raise ValueError("not PNG")
+                probe.verify()
+            with Image.open(io.BytesIO(image_bytes)) as source:
+                source.load()
+                rgb_image = source.convert("RGB")
+                width, height = rgb_image.size
+                if width <= 0 or height <= 0 or max(width, height) > MAX_IMAGE_EDGE or width * height > MAX_IMAGE_PIXELS:
+                    raise ValueError("dimensions outside supported limits")
+                if payload.get("width") != width or payload.get("height") != height:
+                    return JSONResponse(_error("DIMENSION_MISMATCH", request_id, "Declared dimensions do not match the uploaded PNG."), status_code=400)
+                rgb = np.asarray(rgb_image, dtype=np.uint8)
+        except Exception:
+            return JSONResponse(_error("INVALID_IMAGE", request_id, "Image could not be decoded as a supported PNG."), status_code=400)
+
+        if MODEL_ADAPTER is None:
+            message = "No reviewed coronary-specific model adapter is configured. No analysis was performed."
+            return JSONResponse(_error("MODEL_NOT_CONFIGURED", request_id, message), status_code=503)
+
+        regions = _run_model(rgb)
+        if not _validate_regions(regions):
+            return JSONResponse(_error("INFERENCE_FAILED", request_id, "The model returned an invalid proposal envelope."), status_code=502)
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "request_id": request_id,
+            "status": "PROPOSAL",
+            "source_sha256": digest,
+            "width": width,
+            "height": height,
+            "model_id": MODEL_ADAPTER.MODEL_ID,
+            "model_revision": MODEL_ADAPTER.MODEL_REVISION,
+            "regions": regions,
+            "limitations": LIMITATIONS + ["SEGMENTATION_IS_NOT_QCA", "NOT_A_STENOSIS_PERCENTAGE"],
+        }
+    except Exception:
+        return JSONResponse(_error("INVALID_REQUEST", request_id, "Request could not be processed; no diagnostic result is available."), status_code=400)
+
+
 demo = gr.Interface(
     fn=predict,
     inputs=gr.Image(type="pil", label="De-identified coronary angiography frame"),
@@ -159,5 +237,8 @@ demo = gr.Interface(
     api_name="predict",
 )
 
+app = gr.mount_gradio_app(api, demo, path="/")
+
 if __name__ == "__main__":
-    demo.launch()
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "7860")) )
