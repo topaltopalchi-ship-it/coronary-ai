@@ -14,7 +14,7 @@ This branch adds the Android-side HTTPS transport boundary. It is not a live ser
 1. Deploy the matching `POST /api/v1/predict` endpoint on the Hugging Face Space.
 2. Configure a reviewed coronary-specific adapter and immutable model revision in Space secrets.
 3. Set `CORONARY_TEACHER_BASE_URL` at build time to the deployed Space base URL.
-4. Add UI consent/review flow and invoke this client only after explicit user action.
+4. Merge the transport and consent UI changes in dependency order after review and passing CI.
 5. Run contract, network, privacy, and end-to-end tests against the deployed Space.
 
 The existing Gradio `/predict` scaffold is not this REST endpoint. Until the matching endpoint and model are deployed, requests will fail closed and no medical inference is available. Research use only; not for diagnosis or treatment.
@@ -31,3 +31,13 @@ The existing Gradio `/predict` scaffold is not this REST endpoint. Until the mat
 
 ## Access control
 The Android REST endpoint requires an `Authorization: Bearer ...` header. Configure `CORONARY_TEACHER_API_KEY` as a Hugging Face Space Secret; never commit it to GitHub or bake it into the APK. The Android research panel accepts the matching token at runtime in memory only. If the Space secret is absent or the token is invalid, the service rejects the request before reading the image body. The token must be distributed to authorized testers through a separate secure channel.
+
+
+## Build configuration
+Pass the Space base URL as a Gradle project property when building the Android app, for example:
+
+```bash
+./gradlew assembleDebug -PCORONARY_TEACHER_BASE_URL=https://YOUR-SPACE-SUBDOMAIN.hf.space
+```
+
+Do not replace the placeholder with a made-up URL. Use the actual Space URL from the Hugging Face dashboard. The URL is not a secret; the bearer token is a secret and is entered at runtime by an authorized tester.
