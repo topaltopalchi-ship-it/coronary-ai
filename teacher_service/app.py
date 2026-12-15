@@ -88,6 +88,9 @@ def _validate_regions(regions: Any) -> bool:
             if not isinstance(point, dict):
                 return False
             x, y = point.get("x"), point.get("y")
+            # bool is a subclass of int in Python; reject it explicitly.
+            if isinstance(x, bool) or isinstance(y, bool):
+                return False
             if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
                 return False
             if not (np.isfinite(x) and np.isfinite(y) and 0 <= x <= 1 and 0 <= y <= 1):
