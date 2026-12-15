@@ -105,6 +105,28 @@ class ComplicationDatasetAnnotationValidatorTest {
     }
 
     @Test
+    fun adjudicationMustFollowAllInitialExpertAssessments() {
+        val result = ComplicationDatasetAnnotationValidator.validate(
+            case(
+                assessments = listOf(
+                    assessment("reviewer-a", ComplicationAnnotationLabel.PRESENT),
+                    assessment("reviewer-b", ComplicationAnnotationLabel.ABSENT)
+                )
+            ).copy(
+                adjudication = ComplicationAdjudication(
+                    adjudicatorKey = "reviewer-c",
+                    finalLabel = ComplicationAnnotationLabel.PRESENT,
+                    reviewedAtEpochMillis = 1_700_000_000_000L,
+                    evidenceBoxes = listOf(NormalizedEvidenceBox(0, 0.25, 0.25, 0.45, 0.55)),
+                    rationaleCode = "ADJUDICATED_FINDING"
+                )
+            )
+        )
+        assertEquals(ComplicationAnnotationConsensus.INVALID, result.consensus)
+        assertTrue(result.issues.any { it.contains("must occur after all initial expert assessments") })
+    }
+
+    @Test
     fun adjudicatorMustBeIndependentAndOnlyResolveDisagreement() {
         val disagreement = listOf(
             assessment("reviewer-a", ComplicationAnnotationLabel.PRESENT),
