@@ -102,26 +102,24 @@ object CoronaryComplicationCandidateValidator {
         val distinctFrames = candidate.frames.distinctBy {
             it.sourceId to it.frameIndex
         }
-        val sameSourceCine = distinctFrames.size >= 2 &&
-            distinctFrames.map { it.sourceId }.distinct().size == 1 &&
-            distinctFrames.map { it.frameIndex }.distinct().size >= 2
+        val validCineTimeline = hasValidCineTimeline(distinctFrames)
 
         when (candidate.type) {
             CoronaryComplicationType.DISSECTION -> {
                 // A still image may produce a review candidate, never a confirmed diagnosis.
                 if (candidate.inputMode == ComplicationInputMode.CINE_SEQUENCE &&
-                    !sameSourceCine
+                    !validCineTimeline
                 ) {
-                    issues += "Cine dissection review requires at least two frames from one source."
+                    issues += "Cine dissection review requires one source/view, at least two frames, and strictly increasing frame timestamps."
                     return insufficient(issues)
                 }
             }
 
             CoronaryComplicationType.PERFORATION -> {
                 if (candidate.inputMode != ComplicationInputMode.CINE_SEQUENCE ||
-                    !sameSourceCine || !candidate.extravascularContrastEvidence
+                    !validCineTimeline || !candidate.extravascularContrastEvidence
                 ) {
-                    issues += "Perforation review requires multi-frame Cine and visible extravascular contrast evidence."
+                    issues += "Perforation review requires a valid single-view Cine timeline and visible extravascular contrast evidence."
                     return insufficient(issues)
                 }
             }
@@ -129,13 +127,13 @@ object CoronaryComplicationCandidateValidator {
             CoronaryComplicationType.MYOCARDIAL_BRIDGE -> {
                 val phases = distinctFrames.mapNotNull { it.cardiacPhase }.toSet()
                 if (candidate.inputMode != ComplicationInputMode.CINE_SEQUENCE ||
-                    !sameSourceCine ||
+                    !validCineTimeline ||
                     !candidate.systolicCompressionEvidence ||
                     !candidate.diastolicReleaseEvidence ||
                     CardiacPhase.SYSTOLE !in phases ||
                     CardiacPhase.DIASTOLE !in phases
                 ) {
-                    issues += "Myocardial bridge review requires Cine evidence of systolic compression and diastolic release with phase-labelled frames."
+                    issues += "Myocardial bridge review requires a valid Cine timeline plus phase-labelled systolic compression and diastolic release evidence."
                     return insufficient(issues)
                 }
             }
@@ -145,6 +143,22 @@ object CoronaryComplicationCandidateValidator {
             gate = ComplicationReviewGate.ELIGIBLE_FOR_SPECIALIST_REVIEW,
             issues = issues
         )
+    }
+
+    /**
+     * Temporal evidence must describe one acquisition and one projection.
+     * Frame timestamps are checked in frame-index order, not caller list order.
+     */
+    private fun hasValidCineTimeline(frames: List<ComplicationFrameEvidence>): Boolean {
+        if (frames.size < 2) return false
+        if (frames.map { it.sourceId }.distinct().size != 1) return false
+        if (frames.map { it.viewIdentifier }.distinct().size != 1) return false
+        if (frames.map { it.frameIndex }.distinct().size != frames.size) return false
+
+        val ordered = frames.sortedBy { it.frameIndex }
+        val timestamps = ordered.map { it.timestampMillis ?: return false }
+        if (timestamps.any { it < 0L }) return false
+        return timestamps.zipWithNext().all { (previous, current) -> current > previous }
     }
 
     private fun insufficient(issues: List<String>) = CoronaryComplicationValidation(
