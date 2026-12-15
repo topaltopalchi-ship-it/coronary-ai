@@ -72,7 +72,6 @@ object LocalImageMetadataReader {
         )
     }
 
-    private const val BUFFER_SIZE = 64 * 1024
 }
 
 internal fun sha256Hex(input: InputStream): String {
