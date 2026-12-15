@@ -27,7 +27,8 @@ import kotlinx.coroutines.withContext
 fun ResearchSegmentationOverlayPanel(
     image: Bitmap,
     mask: SpatialSegmentationMask?,
-    backgroundClassIndex: Int?
+    backgroundClassIndex: Int?,
+    skeleton: BinarySkeletonGraph? = null
 ) {
     if (mask == null) {
         Text(
@@ -46,9 +47,9 @@ fun ResearchSegmentationOverlayPanel(
         return
     }
 
-    val overlay = produceState<Bitmap?>(initialValue = null, mask, backgroundClassIndex) {
+    val overlay = produceState<Bitmap?>(initialValue = null, mask, backgroundClassIndex, skeleton) {
         value = withContext(Dispatchers.Default) {
-            renderClassIndexOverlay(mask, backgroundClassIndex)
+            renderClassIndexOverlay(mask, backgroundClassIndex, skeleton)
         }
     }.value
 
@@ -85,12 +86,19 @@ fun ResearchSegmentationOverlayPanel(
                 " | ابعاد ماسک: ${mask.width} × ${mask.height}",
             style = MaterialTheme.typography.bodySmall
         )
+        if (skeleton != null) {
+            Text(
+                "خط مرکزی پژوهشی با رنگ قرمز نمایش داده شده است؛ این مسیر، محور تشخیصی یا اندازه‌گیری میلی‌متری نیست.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 }
 
 private fun renderClassIndexOverlay(
     mask: SpatialSegmentationMask,
-    backgroundClassIndex: Int?
+    backgroundClassIndex: Int?,
+    skeleton: BinarySkeletonGraph?
 ): Bitmap {
     val colors = intArrayOf(
         0x6600BCD4,
@@ -109,6 +117,14 @@ private fun renderClassIndexOverlay(
             android.graphics.Color.TRANSPARENT
         } else {
             colors[classIndex % colors.size]
+        }
+    }
+    if (skeleton != null && skeleton.width == mask.width && skeleton.height == mask.height) {
+        val centerlineColor = 0xFFFF1744.toInt()
+        skeleton.skeletonPixels.forEach { point ->
+            if (point.x in 0 until mask.width && point.y in 0 until mask.height) {
+                pixels[point.y * mask.width + point.x] = centerlineColor
+            }
         }
     }
     return Bitmap.createBitmap(pixels, mask.width, mask.height, Bitmap.Config.ARGB_8888)
