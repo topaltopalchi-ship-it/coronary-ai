@@ -202,6 +202,66 @@ object AutomaticSyntaxReadinessGate {
                     evidence.confidence < minimumConfidence
                 ) reasons += "${prefix}_MODIFIER_${modifier.uppercase()}_UNCERTAIN"
             }
+
+            fun requirePresent(name: String, evidence: AutomaticFeatureEvidence.State) {
+                if (evidence == AutomaticFeatureEvidence.State.PRESENT) Unit
+            }
+            fun <T> checkAdvanced(name: String, prediction: AutomaticPrediction<T>?) {
+                if (prediction == null) reasons += "${prefix}_${name}_DETAILS_MISSING"
+                else checkPrediction("${prefix}_${name}", prediction)
+            }
+            fun checkAdvancedNumeric(name: String, prediction: AutomaticNumericPrediction?, min: Double, max: Double? = null) {
+                if (prediction == null || prediction.value == null ||
+                    prediction.confidence < minimumConfidence ||
+                    prediction.value < min || (max != null && prediction.value > max)
+                ) reasons += "${prefix}_${name}_INVALID_OR_UNCERTAIN"
+            }
+            fun present(name: String) =
+                lesion.modifiers[name]?.state == AutomaticFeatureEvidence.State.PRESENT
+
+            if (present("chronic_total_occlusion")) {
+                val cto = lesion.cto
+                if (cto == null) reasons += "${prefix}_CTO_DETAILS_MISSING" else {
+                    checkAdvanced("CTO_AGE", cto.age)
+                    checkAdvanced("CTO_BLUNT_STUMP", cto.bluntStump)
+                    checkAdvanced("CTO_BRIDGING_COLLATERALS", cto.bridgingCollaterals)
+                    checkAdvancedNumeric("CTO_NON_VISIBLE_DISTAL_SEGMENTS", cto.nonVisibleDistalSegments, 0.0, 20.0)
+                    checkAdvanced("CTO_SIDE_BRANCH_AT_OCCLUSION", cto.sideBranchAtOcclusion)
+                    checkAdvanced("CTO_SIDE_BRANCH_PATTERN", cto.sideBranchPattern)
+                }
+            }
+            if (present("bifurcation")) {
+                val bif = lesion.bifurcation
+                if (bif == null) reasons += "${prefix}_BIFURCATION_DETAILS_MISSING" else {
+                    checkAdvanced("BIFURCATION_MEDINA", bif.medina)
+                    checkAdvanced("BIFURCATION_ANGLE", bif.angleBelow70Degrees)
+                    checkAdvanced("BIFURCATION_JUNCTION", bif.junction)
+                    checkAdvancedNumeric("BIFURCATION_DISTAL_MAIN_DIAMETER", bif.distalMainVesselDiameterMm, 1.5)
+                    checkAdvancedNumeric("BIFURCATION_SIDE_BRANCH_DIAMETER", bif.sideBranchDiameterMm, 1.5)
+                    checkAdvancedNumeric("BIFURCATION_DISTANCE", bif.distanceFromBifurcationPointMm, 0.0, 3.0)
+                    if (bif.medinaSegmentOrder.isEmpty()) reasons += "${prefix}_BIFURCATION_MEDINA_ORDER_MISSING"
+                }
+            }
+            if (present("trifurcation")) {
+                val tri = lesion.trifurcation
+                if (tri == null) reasons += "${prefix}_TRIFURCATION_DETAILS_MISSING" else {
+                    checkAdvanced("TRIFURCATION_JUNCTION", tri.junction)
+                    checkAdvancedNumeric("TRIFURCATION_DISEASED_COUNT", tri.diseasedSegmentCount, 1.0, 4.0)
+                    if (tri.branchDiametersMm.size != 3 ||
+                        tri.branchDiametersMm.any { it.value == null || it.confidence < minimumConfidence || it.value < 1.5 }
+                    ) reasons += "${prefix}_TRIFURCATION_BRANCH_DIAMETERS_INVALID_OR_UNCERTAIN"
+                }
+            }
+            if (present("aorto_ostial")) {
+                checkAdvancedNumeric("AORTO_OSTIAL_DISTANCE", lesion.aortoOstialDistanceFromOriginMm, 0.0, 3.0)
+            }
+            if (present("severe_proximal_tortuosity")) {
+                checkAdvancedNumeric("TORTUOSITY_BENDS_GE_90", lesion.proximalBendsAtLeast90Degrees, 0.0, 20.0)
+                checkAdvancedNumeric("TORTUOSITY_BENDS_45_TO_89", lesion.proximalBends45To89Degrees, 0.0, 20.0)
+            }
+            if (present("double_ostium") && !present("aorto_ostial")) {
+                reasons += "${prefix}_DOUBLE_OSTIUM_REQUIRES_AORTO_OSTIAL"
+            }
         }
 
         inference.diffuseSmallVesselSegments.forEachIndexed { index, finding ->
