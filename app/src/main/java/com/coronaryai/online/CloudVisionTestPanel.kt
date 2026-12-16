@@ -166,11 +166,16 @@ fun CloudVisionTestPanel() {
 }
 
 private fun decodeSampledBitmap(context: Context, uri: Uri): Bitmap {
+    // Read the selected content URI once. Some Android document providers do not
+    // reliably reopen the same URI stream for the bounds and decode passes.
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: error("بازکردن فایل تصویر ناموفق بود؛ لطفاً تصویر را دوباره از حافظه گوشی انتخاب کنید.")
+
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use {
-        BitmapFactory.decodeStream(it, null, bounds)
-    } ?: error("خواندن تصویر ناموفق بود.")
-    require(bounds.outWidth > 0 && bounds.outHeight > 0) { "فایل انتخاب‌شده تصویر معتبر نیست." }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+        "فایل انتخاب‌شده تصویر معتبر یا قابل‌خواندن نیست."
+    }
 
     val maxSide = 1536
     var sampleSize = 1
@@ -181,9 +186,8 @@ private fun decodeSampledBitmap(context: Context, uri: Uri): Bitmap {
         inSampleSize = sampleSize
         inPreferredConfig = Bitmap.Config.RGB_565
     }
-    return context.contentResolver.openInputStream(uri)?.use {
-        BitmapFactory.decodeStream(it, null, options)
-    } ?: error("رمزگشایی تصویر ناموفق بود.")
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        ?: error("رمزگشایی تصویر ناموفق بود؛ لطفاً یک فایل JPG یا PNG معمولی انتخاب کنید.")
 }
 
 private fun encodeImage(source: Bitmap): String {
