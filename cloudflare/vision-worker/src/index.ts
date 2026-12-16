@@ -36,6 +36,19 @@ export default {
       return json({ ok: true, provider: "cloudflare-workers-ai", model: MODEL });
     }
 
+    // One-time Meta license acceptance for the hosted Llama model.
+    if (request.method === "POST" && url.pathname === "/v1/accept-terms") {
+      if (!isAuthorized(request, env)) {
+        return json({ error: "unauthorized_or_worker_secret_missing" }, 401);
+      }
+      try {
+        const result = await env.AI.run(MODEL, { prompt: "agree" });
+        return json({ ok: true, licenseAcceptanceRequest: "sent", result });
+      } catch {
+        return json({ error: "license_acceptance_request_failed" }, 503);
+      }
+    }
+
     if (request.method !== "POST" || url.pathname !== "/v1/vision") {
       return json({ error: "not_found" }, 404);
     }
