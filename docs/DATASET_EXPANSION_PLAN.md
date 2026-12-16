@@ -30,6 +30,17 @@ The current audit found 997 train, 200 validation, and 300 test images, each wit
 - Do not treat bounding boxes as lumen masks. The source description indicates the selected images contain stenotic vessels; a separate, representative non-stenosis set is therefore needed for a balanced detector.
 - Preserve patient identifiers and split by patient. The Mendeley V3 page lists CC BY 4.0; retain attribution and source/version metadata.
 
+### Additional pixel-mask sources for vessel segmentation (not stenosis masks)
+
+These sources are more directly relevant to **coronary-vessel segmentation**. Their masks label vessels, not necessarily stenotic lesions. They can support a separate vessel-segmentation model or cautious encoder pretraining, but must not be mixed as if their masks were stenosis masks.
+
+- **DCA1**: 134 X-ray coronary angiograms (300×300 grayscale PGM) with expert-prepared vessel masks. Mendeley listing: https://data.mendeley.com/datasets/4wvf54td8d/1 (CC BY 4.0). The dataset has no patient identifiers according to a 2026 paper, so patient-level independence cannot be verified; treat it as a limited auxiliary source, not a clean independent test cohort.
+- **ICA**: 616 X-ray angiography images and 616 vessel masks from 99 patients (405 LCA, 211 RCA), described in a 2025 segmentation study. The cited public source is https://github.com/MIILab-MTU/ICA_NJ_BinarySeg. Verify the repository's current license, data terms, and actual patient metadata before downloading or use.
+- **XCAD**: 126 expert-annotated angiograms with vessel masks (512×512) are reported in the literature. Confirm the authoritative source and license before ingestion. Do not count its additional mask-free frames as labeled segmentation samples.
+- **FS-CAD**: 50 finely annotated angiograms are described as suitable for fine-tuning or quantitative evaluation. Confirm access terms and exact release files before use; the small sample is better suited to fine-tuning/evaluation than as a large training expansion.
+
+**Task separation:** DCA1, ICA, XCAD, and FS-CAD provide vessel-mask supervision. The existing `stenosis_binary_dataset` is a stenosis-mask task. A safe strategy is to train/validate a vessel-segmentation branch or use vessel data for encoder pretraining, then fine-tune the stenosis model only on verified stenosis masks. Do not combine their binary masks in one target directory without an explicit label ontology and task-aware model design.
+
 ### AngioCAD and report-linked sources
 
 Potentially useful for artery-level labels, reports, and video-level tasks, but they do not replace pixel masks. Confirm access terms, licensing, patient-level metadata, and label schema before ingestion.
@@ -62,7 +73,7 @@ Never infer a missing patient ID from filenames unless the source documentation 
 
 ## Immediate next technical step
 
-Obtain and inspect the CADICA archive structure and a small sample of its annotation text files. Then implement and test a CADICA-to-COCO detection importer that preserves patient/video/frame identifiers. Do not merge those bounding boxes into the U-Net mask directory. Inspect the ADSD archive separately before writing its importer because its archive layout has not yet been verified.
+First resolve the existing dataset gate. In parallel, obtain and inspect the ICA/DCA1/XCAD/FS-CAD files and their license/metadata for a separate vessel-segmentation stream. For lesion localization, inspect CADICA annotation text samples and then implement a CADICA-to-COCO detection importer. Do not merge vessel masks or lesion boxes into the existing stenosis-mask directory. Inspect the ADSD archive separately before writing its importer because its archive layout has not yet been verified.
 
 ## Important limitation
 
