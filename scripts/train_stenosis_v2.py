@@ -102,8 +102,7 @@ class UNetV2(nn.Module):
         c = self.e3(self.pool(b))
         d = self.e4(self.pool(c))
         z = self.mid(self.pool(d))
-        for up, skip, block in ((z, d, self.d4),):
-            z = block(torch.cat([F.interpolate(up, size=skip.shape[-2:], mode="bilinear", align_corners=False), skip], 1))
+        z = self.d4(torch.cat([F.interpolate(z, size=d.shape[-2:], mode="bilinear", align_corners=False), d], 1))
         z = self.d3(torch.cat([F.interpolate(z, size=c.shape[-2:], mode="bilinear", align_corners=False), c], 1))
         z = self.d2(torch.cat([F.interpolate(z, size=b.shape[-2:], mode="bilinear", align_corners=False), b], 1))
         z = self.d1(torch.cat([F.interpolate(z, size=a.shape[-2:], mode="bilinear", align_corners=False), a], 1))
