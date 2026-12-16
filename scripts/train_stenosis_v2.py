@@ -276,12 +276,14 @@ def main():
         "seed": args.seed,
         "epochs_completed": len(history),
         "best_epoch_by_val_dice_at_0_5": best_epoch,
-        "best_val_dice_all_images_at_0_5": best_dice,\n        "threshold_calibration_objective": "macro Dice on validation images with nonempty target masks only",
+        "best_val_dice_all_images_at_0_5": best_dice,
+        "threshold_calibration_objective": "macro Dice on validation images with nonempty target masks only",
         "selected_threshold_from_validation_only": calibrated,
         "validation_threshold_sweep": sweep,
         "test_metrics_once_at_selected_threshold": test,
         "history": history,
-        "metric_note": "All-image metrics include empty targets; nonempty-target metrics exclude them. Empty-target false-positive rate is reported separately.",\n        "warning": "Research metrics only; not clinical validation or a treatment recommendation.",
+        "metric_note": "All-image metrics include empty targets; nonempty-target metrics exclude them. Empty-target false-positive rate is reported separately.",
+        "warning": "Research metrics only; not clinical validation or a treatment recommendation.",
     }
     (output / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     print("TRAINING_COMPLETED", flush=True)
