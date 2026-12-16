@@ -11,6 +11,8 @@ on:
     paths:
       - "scripts/train_stenosis_v2.py"
       - "scripts/review_near_duplicate_candidates.py"
+      - "scripts/validate_training_gate.py"
+      - "tests/test_training_gate.py"
       - "tests/test_near_duplicate_review.py"
       - ".github/workflows/test-training-v2.yml"
 
