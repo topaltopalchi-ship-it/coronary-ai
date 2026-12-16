@@ -1,0 +1,27 @@
+name: Dataset audit gate unit tests
+
+on:
+  push:
+    branches:
+      - maintenance/strict-dataset-audit-gate
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile audit scripts
+        run: python -m py_compile scripts/audit_dataset_integrity.py scripts/validate_training_gate.py
+      - name: Run gate regression tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
