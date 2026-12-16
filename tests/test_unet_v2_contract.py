@@ -70,6 +70,24 @@ class UNetV2ContractTests(unittest.TestCase):
         # target false positives separately in evaluate().
         self.assertAlmostEqual(recall.item(), 1.0, places=5)
 
+    def test_dataset_discovers_nested_jpeg_pairs_like_integrity_audit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            image_dir = root / "train" / "images" / "nested"
+            mask_dir = root / "train" / "masks" / "nested"
+            image_dir.mkdir(parents=True)
+            mask_dir.mkdir(parents=True)
+            Image.fromarray(np.zeros((24, 24), dtype=np.uint8)).save(image_dir / "case.jpg")
+            mask = np.zeros((24, 24), dtype=np.uint8)
+            mask[5:15, 5:15] = 255
+            Image.fromarray(mask).save(mask_dir / "case_mask.png")
+
+            dataset = StenosisDataset(root, "train")
+            self.assertEqual(len(dataset), 1)
+            x, y = dataset[0]
+            self.assertEqual(tuple(x.shape), (1, 512, 512))
+            self.assertEqual(tuple(y.shape), (1, 512, 512))
+
     def test_dataset_resizes_image_and_mask_with_expected_interpolation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
