@@ -89,6 +89,19 @@ class OfflineSequenceAnalysisCoordinator(
         require(maxFramesForInference > 0)
     }
 
+    fun updateModelContract(
+        inputWidth: Int,
+        inputHeight: Int,
+        segmentationSpec: CoronarySegmentationSpec
+    ) {
+        analysisLock.withLock {
+            synchronized(lifecycleLock) {
+                check(!closed) { "Sequence analysis coordinator is closed." }
+            }
+            frameCoordinator.updateModelContract(inputWidth, inputHeight, segmentationSpec)
+        }
+    }
+
     fun analyze(
         frames: List<SequenceFrameInput>,
         cancellationCheck: () -> Unit = {}

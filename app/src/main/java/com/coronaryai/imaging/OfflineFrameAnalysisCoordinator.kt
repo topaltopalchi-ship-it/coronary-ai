@@ -11,16 +11,37 @@ import android.graphics.Bitmap
  */
 class OfflineFrameAnalysisCoordinator(
     private val pipeline: OfflineSegmentationPipeline,
-    private val inputWidth: Int,
-    private val inputHeight: Int,
-    private val segmentationSpec: CoronarySegmentationSpec? = null
+    inputWidth: Int,
+    inputHeight: Int,
+    segmentationSpec: CoronarySegmentationSpec? = null
 ) : AutoCloseable {
+    @Volatile private var configuredInputWidth: Int = inputWidth
+    @Volatile private var configuredInputHeight: Int = inputHeight
+    @Volatile private var configuredSegmentationSpec: CoronarySegmentationSpec? = segmentationSpec
+
     init {
-        require(inputWidth in 16..CoronaryFramePreprocessor.MAX_SIDE)
-        require(inputHeight in 16..CoronaryFramePreprocessor.MAX_SIDE)
-        require(inputWidth.toLong() * inputHeight <= CoronaryFramePreprocessor.MAX_PIXELS)
+        validateInputSize(inputWidth, inputHeight)
     }
 
+    @Synchronized
+    fun updateModelContract(
+        inputWidth: Int,
+        inputHeight: Int,
+        segmentationSpec: CoronarySegmentationSpec
+    ) {
+        validateInputSize(inputWidth, inputHeight)
+        configuredInputWidth = inputWidth
+        configuredInputHeight = inputHeight
+        configuredSegmentationSpec = segmentationSpec
+    }
+
+    private fun validateInputSize(width: Int, height: Int) {
+        require(width in 16..CoronaryFramePreprocessor.MAX_SIDE)
+        require(height in 16..CoronaryFramePreprocessor.MAX_SIDE)
+        require(width.toLong() * height <= CoronaryFramePreprocessor.MAX_PIXELS)
+    }
+
+    @Synchronized
     fun analyze(
         bitmap: Bitmap,
         provenance: FrameProvenance
@@ -28,12 +49,13 @@ class OfflineFrameAnalysisCoordinator(
         require(provenance.originalWidth > 0 && provenance.originalHeight > 0)
         val tensor = CoronaryFramePreprocessor.prepare(
             source = bitmap,
-            targetWidth = inputWidth,
-            targetHeight = inputHeight,
+            targetWidth = configuredInputWidth,
+            targetHeight = configuredInputHeight,
             provenance = provenance
         )
-        return if (segmentationSpec != null) {
-            pipeline.analyze(tensor, segmentationSpec)
+        val activeSpec = configuredSegmentationSpec
+        return if (activeSpec != null) {
+            pipeline.analyze(tensor, activeSpec)
         } else {
             pipeline.analyze(tensor)
         }
