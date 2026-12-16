@@ -106,47 +106,82 @@ def main():
                 })
 
     manifest = root / "stenosis_manifest.csv"
-    manifest_summary = {"exists": manifest.exists()}
+    manifest_summary = {"exists": manifest.exists(), "patient_level_split_check": "not_assessed"}
     if manifest.exists():
         with manifest.open("r", encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
             headers = reader.fieldnames or []
             rows = list(reader)
-        lower = {h: h.lower() for h in headers}
-        patient_cols = [h for h in headers if any(token in lower[h] for token in ("patient", "subject", "case", "study", "accession"))]
-        image_cols = [h for h in headers if any(token in lower[h] for token in ("image", "file", "filename", "path"))]
+        normalize = lambda value: "".join(ch for ch in (value or "").lower() if ch.isalnum())
+        patient_cols = [h for h in headers if normalize(h) in {"patientid", "subjectid"}]
+        image_cols = [h for h in headers if normalize(h) in {"image", "imagefile", "imagename", "imagepath", "filename", "filepath", "path"}]
         manifest_summary.update({
             "row_count": len(rows),
             "column_names": headers,
-            "possible_patient_or_case_columns": patient_cols,
-            "possible_image_file_columns": image_cols,
+            "patient_id_columns": patient_cols,
+            "image_file_columns": image_cols,
         })
-        if patient_cols and image_cols:
-            image_col, patient_col = image_cols[0], patient_cols[0]
-            split_by_name = {}
+        if len(patient_cols) != 1 or len(image_cols) != 1:
+            manifest_summary["patient_level_split_check"] = "failed_missing_unambiguous_patient_or_image_column"
+        else:
+            patient_col, image_col = patient_cols[0], image_cols[0]
+            split_by_name = defaultdict(set)
             for item in records:
-                split_by_name[item["name"].lower()] = item["split"]
-                split_by_name[Path(item["name"]).stem.lower()] = item["split"]
-            groups = defaultdict(set)
-            matched_rows = 0
+                split_by_name[item["name"].lower()].add(item["split"])
+                split_by_name[item["path"].as_posix().lower()].add(item["split"])
+                split_by_name[item["path"].name.lower()].add(item["split"])
+                split_by_name[item["path"].stem.lower()].add(item["split"])
+            patient_splits = defaultdict(set)
+            matched_rows, unmatched_rows, empty_patient_rows = 0, 0, 0
+            mapped_image_names = set()
+            ambiguous_image_rows = 0
             for row in rows:
                 raw_name = (row.get(image_col) or "").strip()
-                group_value = (row.get(patient_col) or "").strip()
-                if not raw_name or not group_value:
+                patient_id = (row.get(patient_col) or "").strip()
+                if not raw_name:
+                    unmatched_rows += 1
                     continue
-                split = split_by_name.get(Path(raw_name).name.lower()) or split_by_name.get(Path(raw_name).stem.lower())
-                if split:
-                    matched_rows += 1
-                    groups[hashlib.sha256(group_value.encode("utf-8")).hexdigest()].add(split)
-            leaking = [sorted(s) for s in groups.values() if len(s) > 1]
+                candidates = split_by_name.get(Path(raw_name).as_posix().lower(), set())
+                if not candidates:
+                    candidates = split_by_name.get(Path(raw_name).name.lower(), set())
+                if not candidates:
+                    candidates = split_by_name.get(Path(raw_name).stem.lower(), set())
+                if len(candidates) != 1:
+                    unmatched_rows += 1
+                    if len(candidates) > 1:
+                        ambiguous_image_rows += 1
+                    continue
+                matched_rows += 1
+                mapped_image_names.add((Path(raw_name).name.lower(), next(iter(candidates))))
+                if not patient_id:
+                    empty_patient_rows += 1
+                    continue
+                patient_splits[patient_id].update(candidates)
+            patients_crossing_splits = sum(1 for splits in patient_splits.values() if len(splits) > 1)
+            all_images_mapped = all(
+                (item["name"].lower(), item["split"]) in mapped_image_names
+                for item in records
+            )
+            passed = (
+                matched_rows > 0
+                and all_images_mapped
+                and unmatched_rows == 0
+                and empty_patient_rows == 0
+                and ambiguous_image_rows == 0
+                and patients_crossing_splits == 0
+            )
             manifest_summary.update({
-                "mapping_columns_used": {"image_column": image_col, "group_column": patient_col},
-                "manifest_rows_matched_to_dataset": matched_rows,
-                "unique_group_count_matched": len(groups),
-                "groups_appearing_in_multiple_splits": len(leaking),
+                "manifest_rows_matched": matched_rows,
+                "manifest_rows_unmatched": unmatched_rows,
+                "rows_with_empty_patient_id": empty_patient_rows,
+                "ambiguous_image_rows": ambiguous_image_rows,
+                "all_dataset_images_mapped": all_images_mapped,
+                "unique_patient_count_matched": len(patient_splits),
+                "patients_appearing_in_multiple_splits": patients_crossing_splits,
+                "patient_level_split_check": "passed" if passed else "failed_incomplete_or_patient_leakage",
             })
-        else:
-            manifest_summary["patient_level_split_check"] = "not possible from detected manifest columns"
+    else:
+        manifest_summary["patient_level_split_check"] = "failed_manifest_missing"
     report["manifest"] = manifest_summary
 
     if any(v["images_without_matching_mask"] or v["masks_without_matching_image"] for v in report["mask_pairing"].values()):
