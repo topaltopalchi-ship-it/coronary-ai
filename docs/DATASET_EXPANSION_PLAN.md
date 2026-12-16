@@ -8,9 +8,15 @@ Increase the amount and diversity of coronary angiography training data without 
 
 The existing binary U-Net is a **pixel-segmentation** model. Its training target must be a valid pixel mask paired with the exact source image. A lesion bounding box, a report statement, or an image-level diagnosis is not a segmentation mask.
 
-## Existing dataset gate: keep fail-closed
+## Existing ARCADE dataset gate: patient-level limitation confirmed
 
-The current audit found 997 train, 200 validation, and 300 test images, each with a paired mask. It also found three exact-duplicate groups within train, 455 cross-split near-duplicate candidates, and no patient identifier column in the manifest. The technical training gate must remain blocking until patient-level separation can be demonstrated and near-duplicate candidates are reviewed. Do not delete or reassign files automatically.
+The current audit found 997 train, 200 validation, and 300 test images, each with a paired mask. It also found three exact-duplicate groups within train, 455 cross-split near-duplicate candidates, and no patient identifier column in the manifest.
+
+A further source review changes the interpretation of this blocker: the public ARCADE release provides fixed train/validation/test image partitions and COCO image IDs, but does not provide patient-level or sequence-level identifiers. A 2026 independent study explicitly notes that patient-wise or sequence-wise partitioning cannot be performed on the public ARCADE release for this reason (https://pmc.ncbi.nlm.nih.gov/articles/PMC13582580/). The original ARCADE paper describes images extracted from DICOM recordings and the published split structure, but does not supply a patient-ID mapping in the public image annotations (https://www.nature.com/articles/s41597-023-02871-z).
+
+Therefore, **patient-level independence cannot be proven or reconstructed reliably from the current ARCADE files alone**. Do not invent patient IDs from numeric filenames or image IDs. Keep the strict gate blocking claims of patient-independent evaluation. The official split may be retained for a clearly labelled *ARCADE benchmark reproduction / exploratory experiment* only if a separate, explicitly approved policy permits it; such results must disclose that patient/sequence independence is unknown and must not be presented as patient-level generalization. The current V2 trainer remains fail-closed until that policy is deliberately changed and reviewed.
+
+The three exact-duplicate groups and 455 cross-split perceptual-near-duplicate pairs still require a non-destructive review. Perceptual similarity is a screening signal, not proof of same patient or even duplicate source frame. Do not delete, move, or reassign files automatically. A clean duplicate review cannot solve the missing patient/sequence metadata problem.
 
 ## Candidate public sources and the task each can support
 
@@ -102,10 +108,10 @@ Never infer a missing patient ID from filenames unless the source documentation 
 1. Keep the current U-Net segmentation dataset isolated from detection-only sources.
 2. Add CADICA and ADSD to a separate detection pipeline only after archive inspection and schema validation.
 3. Add to U-Net segmentation only data with trustworthy pixel-level vessel/lumen masks and documented provenance.
-4. Assign train/validation/test by patient, never by individual frame.
-5. Run exact and perceptual duplicate checks across all source datasets after harmonizing image hashes; review near-duplicate candidates before training.
-6. Keep an untouched external test cohort. Do not tune thresholds or augmentation against it.
-7. Record source versions, licenses, counts, patient counts, annotation types, and preprocessing in every training run.
+4. For sources with patient/study/sequence identifiers (for example CADICA's documented pX/vY hierarchy), assign train/validation/test by patient before deriving frames. For ARCADE, disclose that the public release lacks patient/sequence IDs; never claim a patient-wise split.
+5. Run exact and perceptual duplicate checks across all source datasets after harmonizing image hashes; review near-duplicate candidates before training. For ARCADE, retain the official split for benchmark comparability, but disclose unresolved possible cross-split related frames.
+6. Keep an untouched external test cohort with documented patient-level grouping whenever possible. Do not tune thresholds or augmentation against it.
+7. Record source versions, licenses, counts, patient/study/sequence counts (or explicitly mark them unavailable), annotation types, and preprocessing in every training run.
 8. Do not start a paid GPU job or download multi-gigabyte archives to a metered runner without explicit cost approval.
 
 ## Immediate next technical step
