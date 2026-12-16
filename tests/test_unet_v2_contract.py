@@ -1,0 +1,65 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+
+from scripts.train_stenosis_v2 import (
+    StenosisDataset,
+    UNetV2,
+    per_image_metrics,
+    soft_dice_loss,
+)
+
+
+class UNetV2ContractTests(unittest.TestCase):
+    def test_model_preserves_spatial_shape_and_single_channel(self):
+        model = UNetV2().eval()
+        sample = torch.rand(1, 1, 64, 64)
+        with torch.no_grad():
+            logits = model(sample)
+        self.assertEqual(tuple(logits.shape), (1, 1, 64, 64))
+        self.assertTrue(torch.isfinite(logits).all().item())
+
+    def test_loss_is_finite_and_backpropagates(self):
+        logits = torch.randn(2, 1, 64, 64, requires_grad=True)
+        targets = torch.zeros_like(logits)
+        targets[:, :, 20:30, 20:30] = 1
+        loss = soft_dice_loss(logits, targets)
+        self.assertTrue(torch.isfinite(loss).item())
+        loss.backward()
+        self.assertIsNotNone(logits.grad)
+        self.assertTrue(torch.isfinite(logits.grad).all().item())
+
+    def test_empty_mask_metrics_are_finite(self):
+        logits = torch.full((1, 1, 8, 8), -20.0)
+        targets = torch.zeros_like(logits)
+        values = per_image_metrics(logits, targets, 0.5)
+        for metric in values:
+            self.assertTrue(torch.isfinite(metric).all().item())
+        self.assertAlmostEqual(values[0].item(), 1.0, places=5)
+
+    def test_dataset_resizes_image_and_mask_with_expected_interpolation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            image_dir = root / "train" / "images"
+            mask_dir = root / "train" / "masks"
+            image_dir.mkdir(parents=True)
+            mask_dir.mkdir(parents=True)
+            image = np.zeros((32, 32), dtype=np.uint8)
+            mask = np.zeros((32, 32), dtype=np.uint8)
+            mask[8:24, 8:24] = 255
+            Image.fromarray(image).save(image_dir / "case.png")
+            Image.fromarray(mask).save(mask_dir / "case_mask.png")
+
+            dataset = StenosisDataset(root, "train")
+            x, y = dataset[0]
+            self.assertEqual(tuple(x.shape), (1, 512, 512))
+            self.assertEqual(tuple(y.shape), (1, 512, 512))
+            self.assertTrue(set(torch.unique(y).tolist()).issubset({0.0, 1.0}))
+
+
+if __name__ == "__main__":
+    unittest.main()
