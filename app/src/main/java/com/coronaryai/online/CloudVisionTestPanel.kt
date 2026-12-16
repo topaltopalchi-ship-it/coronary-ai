@@ -2,6 +2,7 @@ package com.coronaryai.online
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.Context
 import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -113,9 +114,7 @@ fun CloudVisionTestPanel() {
                                 val endpoint = workerUrl.trim().trimEnd('/')
                                 require(endpoint.startsWith("https://")) { "نشانی Worker باید با https:// شروع شود." }
                                 require(accessToken.length >= 24) { "کلید دسترسی واردشده معتبر به نظر نمی‌رسد." }
-                                val imageDataUrl = encodeImage(context.contentResolver.openInputStream(uri)?.use {
-                                    BitmapFactory.decodeStream(it)
-                                } ?: error("خواندن تصویر ناموفق بود."))
+                                val imageDataUrl = encodeImage(decodeSampledBitmap(context, uri))
                                 val connection = (URL("$endpoint/v1/vision").openConnection() as HttpURLConnection).apply {
                                     requestMethod = "POST"
                                     connectTimeout = 15_000
@@ -164,6 +163,27 @@ fun CloudVisionTestPanel() {
             )
         }
     }
+}
+
+private fun decodeSampledBitmap(context: Context, uri: Uri): Bitmap {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, bounds)
+    } ?: error("خواندن تصویر ناموفق بود.")
+    require(bounds.outWidth > 0 && bounds.outHeight > 0) { "فایل انتخاب‌شده تصویر معتبر نیست." }
+
+    val maxSide = 1536
+    var sampleSize = 1
+    while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > maxSide) {
+        sampleSize *= 2
+    }
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+        inPreferredConfig = Bitmap.Config.RGB_565
+    }
+    return context.contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, options)
+    } ?: error("رمزگشایی تصویر ناموفق بود.")
 }
 
 private fun encodeImage(source: Bitmap): String {
