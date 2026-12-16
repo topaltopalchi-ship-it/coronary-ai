@@ -624,8 +624,12 @@ private fun CoronaryAiApp() {
                         }
                     )
                 }
-                if (activeDashboardSection == "import" || activeDashboardSection == "single-image") {
-                    LocalModelPackageInstallPanel(onRuntimeLoaded = { runtime, descriptor, segmentationSpec ->
+                // Keep the model runtime host composed while navigating between dashboard sections.
+                // Hiding only the card prevents DisposableEffect(runtime) from closing a runtime
+                // still owned by sequenceCoordinator.
+                LocalModelPackageInstallPanel(
+                    visible = activeDashboardSection == "import" || activeDashboardSection == "single-image",
+                    onRuntimeLoaded = { runtime, descriptor, segmentationSpec ->
                         segmentationBackgroundClassIndex = segmentationSpec.classIndexFor(CoronarySegmentationRole.BACKGROUND)
                         if (sequenceCoordinator == null) {
                             sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
@@ -638,7 +642,9 @@ private fun CoronaryAiApp() {
                             )
                             frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
                         }
-                    })
+                    }
+                )
+                if (activeDashboardSection == "import" || activeDashboardSection == "single-image") {
                     if (activeDashboardSection == "single-image") {
                         ElevatedCard {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

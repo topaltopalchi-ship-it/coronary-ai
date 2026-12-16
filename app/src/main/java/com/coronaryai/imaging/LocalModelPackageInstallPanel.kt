@@ -24,6 +24,7 @@ import java.io.File
  */
 @Composable
 fun LocalModelPackageInstallPanel(
+    visible: Boolean = true,
     onRuntimeLoaded: (LocalModelRuntime, LocalModelDescriptor, CoronarySegmentationSpec) -> Unit = { _, _, _ -> }
 ) {
     val context = LocalContext.current
@@ -133,21 +134,23 @@ fun LocalModelPackageInstallPanel(
         }
     }
 
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("مدل آفلاین و بارگذاری خودکار", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "قالب ZIP شامل manifest.json و فایل TFLite است. فقط منابع محلی مجازند. پس از انتخاب بسته، اعتبارسنجی، نصب و بارگذاری فنی خودکار انجام می‌شود؛ این کار به معنی اعتبار بالینی مدل نیست.",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Button(
-                onClick = { picker.launch(arrayOf("application/zip", "application/octet-stream")) },
-                enabled = !busy
-            ) {
-                Text(if (busy) "در حال پردازش..." else "انتخاب بسته مدل از حافظه یا USB")
+    if (visible) {
+        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("مدل آفلاین و بارگذاری خودکار", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "قالب ZIP شامل manifest.json و فایل TFLite است. فقط منابع محلی مجازند. پس از انتخاب بسته، اعتبارسنجی، نصب و بارگذاری فنی خودکار انجام می‌شود؛ این کار به معنی اعتبار بالینی مدل نیست.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Button(
+                    onClick = { picker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                    enabled = !busy
+                ) {
+                    Text(if (busy) "در حال پردازش..." else "انتخاب بسته مدل از حافظه یا USB")
+                }
+                Text(status, style = MaterialTheme.typography.bodySmall)
+                Text(runtimeStatus, style = MaterialTheme.typography.bodySmall)
             }
-            Text(status, style = MaterialTheme.typography.bodySmall)
-            Text(runtimeStatus, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
