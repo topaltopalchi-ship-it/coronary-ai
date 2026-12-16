@@ -56,6 +56,13 @@ These sources are more directly relevant to **coronary-vessel segmentation**. Th
 
 **Task separation:** DCA1, ICA, XCAD, and FS-CAD provide vessel-mask supervision. The existing `stenosis_binary_dataset` is a stenosis-mask task. A safe strategy is to train/validate a vessel-segmentation branch or use vessel data for encoder pretraining, then fine-tune the stenosis model only on verified stenosis masks. Do not combine their binary masks in one target directory without an explicit label ontology and task-aware model design.
 
+### Further angiography sources checked (2026-12-16)
+
+- **CARDIAG (X-ray coronary angiography)**: Zenodo record describes 644 data points with original X-rays, SYNTAX segment labels, expert uncertainty masks, catheter masks, stenosis masks, supplementary keyframes, and acquisition geometry. The data archive is about 4.6 GB. This is highly relevant to Coronary AI and could support a task-aware multi-class segmentation model, but the Zenodo record's Rights/License field is blank. Do not download into the training corpus or train until reuse terms are confirmed with the authors. Source: https://zenodo.org/records/19958730; code: https://github.com/cvlab-ai/cardiag-benchmark.
+- **SqCS**: a 2025 paper reports 58 cases, 340 angiography sequences, and 10,484 frames with fine vessel annotations. The paper explicitly says the cases were collected from two hospitals and describes the lack of publicly available sequence-segmentation datasets; no public data download was identified. This is a collaboration/request-to-authors lead, not an immediately downloadable source. Source: https://doi.org/10.1016/j.compmedimag.2025.102540.
+- **ImageCAS-X**: 800 scans with voxel-wise coronary lumen and segment labels under CC BY 4.0, but this is coronary CT angiography (CCTA), not invasive X-ray angiography. Keep it out of the X-ray U-Net training set. It could be a separate CT research stream only if Coronary AI later supports CCTA. Latest checked version: https://zenodo.org/records/23894668.
+- **ARCADE**: already forms the basis of the current 1,497-image/1,497-mask dataset; it should not be counted again as a new source. Its source article describes two 1,500-image tasks and states the data are CC0. Source: https://zenodo.org/records/10390295.
+
 ### AngioCAD and report-linked sources
 
 Potentially useful for artery-level labels, reports, and video-level tasks, but they do not replace pixel masks. Confirm access terms, licensing, patient-level metadata, and label schema before ingestion.
@@ -88,7 +95,7 @@ Never infer a missing patient ID from filenames unless the source documentation 
 
 ## Immediate next technical step
 
-First resolve the existing dataset gate. In parallel, obtain and inspect the ICA/DCA1/XCAD/FS-CAD files and their license/metadata for a separate vessel-segmentation stream. For lesion localization, inspect CADICA annotation text samples and then implement a CADICA-to-COCO detection importer. Do not merge vessel masks or lesion boxes into the existing stenosis-mask directory. Inspect the ADSD archive separately before writing its importer because its archive layout has not yet been verified.
+First resolve the existing dataset gate. For additional invasive X-ray segmentation data, prioritize rights clarification for ICA and CARDIAG, and contact the SqCS authors about research access. Do not substitute ImageCAS-X CT scans into the X-ray model. Obtain and inspect DCA1/XCAD/FS-CAD files and their license/metadata only after confirming reuse terms. For lesion localization, inspect CADICA annotation text samples and then implement a CADICA-to-COCO detection importer. Do not merge vessel masks or lesion boxes into the existing stenosis-mask directory. Inspect the ADSD archive separately before writing its importer because its archive layout has not yet been verified.
 
 ## Important limitation
 
