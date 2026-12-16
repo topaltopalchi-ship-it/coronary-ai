@@ -393,6 +393,9 @@ private fun CoronaryAiApp() {
                     }
                 }
                 if (activeDashboardSection == "home") {
+                    CloudVisionTestPanel()
+                }
+                if (activeDashboardSection == "home") {
                 Text("ورود تصاویر", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ElevatedCard(
