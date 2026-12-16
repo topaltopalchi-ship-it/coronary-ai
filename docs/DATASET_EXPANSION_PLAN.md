@@ -30,12 +30,27 @@ The current audit found 997 train, 200 validation, and 300 test images, each wit
 - Do not treat bounding boxes as lumen masks. The source description indicates the selected images contain stenotic vessels; a separate, representative non-stenosis set is therefore needed for a balanced detector.
 - Preserve patient identifiers and split by patient. The Mendeley V3 page lists CC BY 4.0; retain attribution and source/version metadata.
 
+### ICA repository inspection — verified file inventory (2026-12-16)
+
+The public GitHub repository `MIILab-MTU/ICA_NJ_BinarySeg` was inspected through its recursive Git tree:
+
+- `V1.0/ICA_PNG/`: **616 PNG images**, 141,135,358 bytes total.
+- `V1.0/label/`: **616 PNG masks**, 6,175,522 bytes total.
+- The recursive tree contains 1,236 entries and is not truncated.
+- The first image and mask examples use matching filenames (for example `nj_100_1_LCA_RAO.png`), but the full set still requires a one-to-one filename audit and visual sample review before use.
+- The repository README cites the 2021 paper, which reports **314 invasive coronary angiograms from 99 patients**. This is not the same as the 616 PNG file count: multiple views/images may belong to the same patient.
+- The GitHub repository API reports `license: null`, and no LICENSE file is present in the repository tree. Public visibility is not a reuse license. **Do not download into the training corpus, redistribute, or train commercially until permission/license terms are clarified with the authors or rights holder.**
+- The README does not document a formal patient-ID parsing specification. Filenames appear to contain an `nj_<number>` identifier, but do not treat that token as a verified patient ID until the authors' naming convention is confirmed.
+
+Source repository: https://github.com/MIILab-MTU/ICA_NJ_BinarySeg
+Paper: https://doi.org/10.1016/j.compbiomed.2021.104667
+
 ### Additional pixel-mask sources for vessel segmentation (not stenosis masks)
 
 These sources are more directly relevant to **coronary-vessel segmentation**. Their masks label vessels, not necessarily stenotic lesions. They can support a separate vessel-segmentation model or cautious encoder pretraining, but must not be mixed as if their masks were stenosis masks.
 
 - **DCA1**: 134 X-ray coronary angiograms (300×300 grayscale PGM) with expert-prepared vessel masks. Mendeley listing: https://data.mendeley.com/datasets/4wvf54td8d/1 (CC BY 4.0). The dataset has no patient identifiers according to a 2026 paper, so patient-level independence cannot be verified; treat it as a limited auxiliary source, not a clean independent test cohort.
-- **ICA**: 616 X-ray angiography images and 616 vessel masks from 99 patients (405 LCA, 211 RCA), described in a 2025 segmentation study. The cited public source is https://github.com/MIILab-MTU/ICA_NJ_BinarySeg. Verify the repository's current license, data terms, and actual patient metadata before downloading or use.
+- **ICA**: The public repository file inventory confirms 616 image PNGs and 616 mask PNGs. The cited 2021 paper reports 314 angiograms from 99 patients; these counts refer to different units and must not be conflated. The repository has no declared license and no formal patient-ID naming specification. Do not use the files until rights and naming conventions are clarified.
 - **XCAD**: 126 expert-annotated angiograms with vessel masks (512×512) are reported in the literature. Confirm the authoritative source and license before ingestion. Do not count its additional mask-free frames as labeled segmentation samples.
 - **FS-CAD**: 50 finely annotated angiograms are described as suitable for fine-tuning or quantitative evaluation. Confirm access terms and exact release files before use; the small sample is better suited to fine-tuning/evaluation than as a large training expansion.
 
