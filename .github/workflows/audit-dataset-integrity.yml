@@ -6,6 +6,10 @@ on:
     branches:
       - maintenance/strict-dataset-audit-gate
 
+concurrency:
+  group: coronary-dataset-audit-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
