@@ -29,7 +29,7 @@ data class CoronaryViewMetadata(
     }
 }
 
-data class CoronaryAnatomyAnnotation(
+data class CoronaryMultiViewImageAnnotation(
     val imageId: String,
     val structureLabel: String,
     val reviewStatus: AnatomyReviewStatus,
@@ -55,7 +55,7 @@ data class CoronaryMultiViewResearchCase(
     val caseId: String,
     val injectionSessionId: String,
     val views: List<CoronaryViewMetadata>,
-    val annotations: List<CoronaryAnatomyAnnotation> = emptyList()
+    val annotations: List<CoronaryMultiViewImageAnnotation> = emptyList()
 ) {
     val researchOnly: Boolean = true
     val clinicalUseAllowed: Boolean = false
@@ -88,7 +88,7 @@ data class CoronaryMultiViewResearchCase(
     companion object {
         fun from(
             views: List<CoronaryViewMetadata>,
-            annotations: List<CoronaryAnatomyAnnotation> = emptyList()
+            annotations: List<CoronaryMultiViewImageAnnotation> = emptyList()
         ): CoronaryMultiViewResearchCase {
             require(views.isNotEmpty()) { "At least one view is required" }
             val first = views.first()
