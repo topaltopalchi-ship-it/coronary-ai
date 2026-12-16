@@ -167,10 +167,12 @@ def evaluate(model, loader, device, threshold=0.5, amp=False):
     loss_sum, sample_count = 0.0, 0
     dices, precisions, recalls = [], [], []
     nonempty_dices, nonempty_precisions, nonempty_recalls = [], [], []
-    empty_target_false_positives = []
+    empty_target_false_alarm_images = []
+    empty_target_fp_pixels = 0
+    empty_target_total_pixels = 0
     for images, masks in loader:
         images, masks = images.to(device), masks.to(device)
-        with torch.cuda.amp.autocast(enabled=amp):
+        with torch.autocast(device_type=device.type, enabled=amp):
             logits = model(images)
             loss = F.binary_cross_entropy_with_logits(logits, masks) + soft_dice_loss(logits, masks)
         logits = logits.float()
@@ -189,18 +191,30 @@ def evaluate(model, loader, device, threshold=0.5, amp=False):
             nonempty_recalls.extend(r[has_positive_target].cpu().tolist())
         empty = ~has_positive_target
         if empty.any():
-            empty_target_false_positives.extend(predicted_positive[empty].float().cpu().tolist())
+            empty_target_false_alarm_images.extend(predicted_positive[empty].float().cpu().tolist())
+            empty_predictions = pred[empty]
+            empty_target_fp_pixels += int(empty_predictions.sum().item())
+            empty_target_total_pixels += int(empty_predictions.numel())
+    empty_image_rate = (
+        float(np.mean(empty_target_false_alarm_images))
+        if empty_target_false_alarm_images else None
+    )
+    empty_pixel_rate = (
+        empty_target_fp_pixels / empty_target_total_pixels
+        if empty_target_total_pixels else None
+    )
     return {
         "loss": loss_sum / max(sample_count, 1),
         "dice": float(np.mean(dices)),
         "dice_all_images_including_empty_targets": float(np.mean(dices)),
-        "precision_all_images": float(np.mean(precisions)),
-        "recall_all_images": float(np.mean(recalls)),
+        "precision_all_images_including_empty_targets": float(np.mean(precisions)),
+        "recall_all_images_with_empty_target_convention": float(np.mean(recalls)),
         "nonempty_target_dice": float(np.mean(nonempty_dices)) if nonempty_dices else None,
         "nonempty_target_precision": float(np.mean(nonempty_precisions)) if nonempty_precisions else None,
         "nonempty_target_recall": float(np.mean(nonempty_recalls)) if nonempty_recalls else None,
-        "empty_target_images": len(empty_target_false_positives),
-        "empty_target_false_positive_rate": float(np.mean(empty_target_false_positives)) if empty_target_false_positives else None,
+        "empty_target_images": len(empty_target_false_alarm_images),
+        "empty_target_image_false_alarm_rate": empty_image_rate,
+        "empty_target_pixel_false_positive_rate": empty_pixel_rate,
         "images": len(dices),
     }
 
@@ -211,7 +225,7 @@ def calibrate_threshold(model, loader, device, amp):
     model.eval()
     for images, masks in loader:
         images, masks = images.to(device), masks.to(device)
-        with torch.cuda.amp.autocast(enabled=amp):
+        with torch.autocast(device_type=device.type, enabled=amp):
             logits = model(images)
         scores.append((torch.sigmoid(logits.float()).cpu(), masks.cpu()))
     nonempty_count = sum(int((masks >= 0.5).flatten(1).any(dim=1).sum().item()) for _, masks in scores)
@@ -263,7 +277,7 @@ def main():
 
     model = UNetV2().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=1e-4)
-    scaler = torch.cuda.amp.GradScaler(enabled=amp)
+    scaler = torch.amp.GradScaler("cuda", enabled=amp)
     best_dice, best_epoch, stale = -1.0, 0, 0
     history = []
     print(json.dumps({"device": str(device), "amp": amp, "train": len(train_ds), "val": len(val_ds), "test": len(test_ds)}), flush=True)
@@ -274,7 +288,7 @@ def main():
         for images, masks in train_loader:
             images, masks = images.to(device), masks.to(device)
             optimizer.zero_grad(set_to_none=True)
-            with torch.cuda.amp.autocast(enabled=amp):
+            with torch.autocast(device_type=device.type, enabled=amp):
                 logits = model(images)
                 loss = F.binary_cross_entropy_with_logits(logits, masks) + soft_dice_loss(logits, masks)
             scaler.scale(loss).backward()
