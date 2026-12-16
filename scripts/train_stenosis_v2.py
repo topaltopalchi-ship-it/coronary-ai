@@ -177,8 +177,9 @@ def evaluate(model, loader, device, threshold=0.5, amp=False):
             loss = F.binary_cross_entropy_with_logits(logits, masks) + soft_dice_loss(logits, masks)
         logits = logits.float()
         d, p, r = per_image_metrics(logits, masks, threshold)
+        pred = torch.sigmoid(logits) >= threshold
         has_positive_target = (masks >= 0.5).flatten(1).any(dim=1)
-        predicted_positive = (torch.sigmoid(logits) >= threshold).flatten(1).any(dim=1)
+        predicted_positive = pred.flatten(1).any(dim=1)
         batch_size = images.shape[0]
         loss_sum += float(loss.item()) * batch_size
         sample_count += batch_size
