@@ -46,6 +46,13 @@ class TrainingGateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("exact duplicate images cross dataset splits", result.stdout)
 
+    def test_same_split_exact_duplicate_blocks(self):
+        report = self.clean_report()
+        report["exact_duplicate_groups"] = [{"sha256_prefix": "def", "count": 2, "splits": ["train"]}]
+        result = self.run_gate(report)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("exact duplicate image group must be resolved", result.stdout)
+
     def test_near_duplicate_candidate_blocks_pending_review(self):
         report = self.clean_report()
         report["near_duplicate_cross_split_pairs_hamming_le_3"] = [{"left": "train/a.png", "right": "val/b.png"}]
