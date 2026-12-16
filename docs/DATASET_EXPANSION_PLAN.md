@@ -19,7 +19,7 @@ The current audit found 997 train, 200 validation, and 300 test images, each wit
 - Source: https://data.mendeley.com/datasets/p9bpx9ctcv/5
 - Contains angiography frame PNGs, patient/video folder identifiers, selected-frame lists, lesion/non-lesion video lists, clinical metadata, and manually annotated lesion bounding boxes.
 - Use it first for a **separate lesion-detection / localization dataset**, not as exact U-Net lumen masks.
-- Preserve patient ID (\`pX\`), video ID (\`vY\`), frame ID, original path, and annotation category. Split by patient before creating derived frame samples.
+- Preserve patient ID (`pX`), video ID (`vY`), frame ID, original path, and annotation category. Split by patient before creating derived frame samples.
 - The current Mendeley V5 page lists CC BY 4.0. Retain attribution and the exact version/source URL in the dataset registry.
 
 ### Angiographic Dataset for Stenosis Detection (ADSD; 100 patients)
@@ -58,7 +58,7 @@ These sources are more directly relevant to **coronary-vessel segmentation**. Th
 
 ### Further angiography sources checked (2026-12-16)
 
-- **CARDIAG (X-ray coronary angiography)**: Zenodo record describes 644 data points with original X-rays, SYNTAX segment labels, expert uncertainty masks, catheter masks, stenosis masks, supplementary keyframes, and acquisition geometry. The data archive is about 4.6 GB. This is highly relevant to Coronary AI and could support a task-aware multi-class segmentation model, but the Zenodo record's Rights/License field is blank. Do not download into the training corpus or train until reuse terms are confirmed with the authors. Source: https://zenodo.org/records/19958730; code: https://github.com/cvlab-ai/cardiag-benchmark.
+- **CARDIAG (X-ray coronary angiography)**: Zenodo record describes 644 data points with original X-rays, SYNTAX segment labels, expert uncertainty masks, catheter masks, stenosis masks, supplementary keyframes, and acquisition geometry. The data archive is about 4.6 GB. This is highly relevant to Coronary AI and could support a task-aware multi-class segmentation model, but the Zenodo record's Rights/License field is blank. **The linked GitHub repository contains an MIT LICENSE for its software; that does not license the separately hosted CARDIAG dataset.** Do not download into the training corpus or train until the dataset rights holder confirms permitted use. The public summary also does not prove that sample IDs are patient IDs or that splits are patient-disjoint. A detailed review and author-question checklist is recorded in [CARDIAG_SOURCE_REVIEW.md](CARDIAG_SOURCE_REVIEW.md). Sources: https://zenodo.org/records/19958730; code: https://github.com/cvlab-ai/cardiag-benchmark.
 - **SqCS**: a 2025 paper reports 58 cases, 340 angiography sequences, and 10,484 frames with fine vessel annotations. The paper explicitly says the cases were collected from two hospitals and describes the lack of publicly available sequence-segmentation datasets; no public data download was identified. This is a collaboration/request-to-authors lead, not an immediately downloadable source. Source: https://doi.org/10.1016/j.compmedimag.2025.102540.
 - **ImageCAS-X**: 800 scans with voxel-wise coronary lumen and segment labels under CC BY 4.0, but this is coronary CT angiography (CCTA), not invasive X-ray angiography. Keep it out of the X-ray U-Net training set. It could be a separate CT research stream only if Coronary AI later supports CCTA. Latest checked version: https://zenodo.org/records/23894668.
 - **ARCADE**: already forms the basis of the current 1,497-image/1,497-mask dataset; it should not be counted again as a new source. Its source article describes two 1,500-image tasks and states the data are CC0. Source: https://zenodo.org/records/10390295.
@@ -71,14 +71,14 @@ Potentially useful for artery-level labels, reports, and video-level tasks, but 
 
 Every imported item must preserve, where available:
 
-- \`source_dataset\`, \`source_version\`, \`source_url\`, \`license\`
-- \`patient_id\`, \`study_id\`, \`video_id\`, \`frame_id\`
-- \`original_relative_path\`, \`image_sha256\`
-- \`split\` (assigned at patient level)
-- \`task\` (\`segmentation\`, \`detection\`, \`classification\`, or \`report_alignment\`)
-- \`annotation_type\` (\`pixel_mask\`, \`bounding_box\`, \`image_label\`, or \`report_label\`)
-- \`annotation_path\`, \`label_schema_version\`
-- \`deidentification_status\` and \`rights_review_status\`
+- `source_dataset`, `source_version`, `source_url`, `license`
+- `patient_id`, `study_id`, `video_id`, `frame_id`
+- `original_relative_path`, `image_sha256`
+- `split` (assigned at patient level)
+- `task` (`segmentation`, `detection`, `classification`, or `report_alignment`)
+- `annotation_type` (`pixel_mask`, `bounding_box`, `image_label`, or `report_label`)
+- `annotation_path`, `label_schema_version`
+- `deidentification_status` and `rights_review_status`
 
 Never infer a missing patient ID from filenames unless the source documentation explicitly defines that convention.
 
