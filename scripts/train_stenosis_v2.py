@@ -132,19 +132,22 @@ def per_image_metrics(logits, targets, threshold):
 @torch.no_grad()
 def evaluate(model, loader, device, threshold=0.5, amp=False):
     model.eval()
-    losses, dices, precisions, recalls = [], [], [], []
+    loss_sum, sample_count = 0.0, 0
+    dices, precisions, recalls = [], [], []
     for images, masks in loader:
         images, masks = images.to(device), masks.to(device)
         with torch.cuda.amp.autocast(enabled=amp):
             logits = model(images)
             loss = F.binary_cross_entropy_with_logits(logits, masks) + soft_dice_loss(logits, masks)
         d, p, r = per_image_metrics(logits.float(), masks, threshold)
-        losses.append(float(loss.item()))
+        batch_size = images.shape[0]
+        loss_sum += float(loss.item()) * batch_size
+        sample_count += batch_size
         dices.extend(d.cpu().tolist())
         precisions.extend(p.cpu().tolist())
         recalls.extend(r.cpu().tolist())
     return {
-        "loss": float(np.mean(losses)),
+        "loss": loss_sum / max(sample_count, 1),
         "dice": float(np.mean(dices)),
         "precision": float(np.mean(precisions)),
         "recall": float(np.mean(recalls)),
