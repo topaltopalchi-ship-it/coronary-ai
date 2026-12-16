@@ -160,7 +160,7 @@ def predict(image: Image.Image | np.ndarray | None) -> dict[str, Any]:
 
 # Android REST contract. Hashes refer to the exact uploaded PNG bytes, not
 # decoded pixels, so the Android client can verify the response byte-for-byte.
-MAX_REQUEST_BYTES = 24 * 1024 * 1024
+MAX_REQUEST_BYTES = 25 * 1024 * 1024
 MAX_IMAGE_BYTES = 18 * 1024 * 1024
 api = FastAPI()
 
