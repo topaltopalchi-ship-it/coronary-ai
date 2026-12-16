@@ -1,0 +1,49 @@
+name: Validate gated GPU training pipeline
+
+on:
+  push:
+    branches:
+      - research/gpu-training-pipeline-v2
+    paths:
+      - "scripts/train_stenosis_v2.py"
+      - ".github/workflows/test-training-v2.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile training pipeline
+        run: python -m py_compile scripts/train_stenosis_v2.py scripts/validate_training_gate.py
+      - name: Validate training pipeline safeguards
+        run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+
+          source = Path("scripts/train_stenosis_v2.py").read_text(encoding="utf-8")
+          tree = ast.parse(source)
+          required = {
+              "StenosisDataset", "UNetV2", "soft_dice_loss",
+              "evaluate", "calibrate_threshold", "main",
+          }
+          found = {node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
+          missing = sorted(required - found)
+          if missing:
+              raise SystemExit(f"Missing expected training components: {missing}")
+          if "validate_training_gate.py" not in source:
+              raise SystemExit("Fail-closed training gate is not wired into the trainer")
+          if "torch.cuda.is_available()" not in source:
+              raise SystemExit("Automatic CUDA detection is missing")
+          if "test_metrics_once_at_selected_threshold" not in source:
+              raise SystemExit("One-time held-out test evaluation record is missing")
+          print("TRAINING_PIPELINE_STATIC_CHECK=PASSED")
+          PY
