@@ -73,8 +73,7 @@ jobs:
                   f"| {split} | {counts.get('images', 0)} | {counts.get('masks', 0)} "
                   f"| {pairing.get('images_without_matching_mask', 0)} "
                   f"| {pairing.get('masks_without_matching_image', 0)} "
-                  f"| {pairing.get('ambiguous_duplicate_stems', 0)} |"
-              )
+                  )
 
           lines += [
               "",
