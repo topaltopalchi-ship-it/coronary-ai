@@ -1,0 +1,30 @@
+name: Probe public CADICA archive endpoint
+
+on:
+  push:
+    branches:
+      - research/cadica-api-probe
+    paths:
+      - .github/workflows/probe-cadica-api.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe public dataset metadata and ZIP readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          for endpoint in \
+            "https://api.data.mendeley.com/datasets/p9bpx9ctcv?version=5" \
+            "https://api.data.mendeley.com/datasets/p9bpx9ctcv/zip?version=5"; do
+            echo "===== $endpoint ====="
+            code="$(curl -sS -L --max-time 30 -H 'Accept: application/vnd.mendeley-public-dataset.1+json' -o /tmp/mendeley-response.txt -w '%{http_code}' "$endpoint" || true)"
+            echo "HTTP_STATUS=$code"
+            head -c 12000 /tmp/mendeley-response.txt || true
+            echo
+          done
