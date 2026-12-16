@@ -631,7 +631,8 @@ private fun CoronaryAiApp() {
                     visible = activeDashboardSection == "import" || activeDashboardSection == "single-image",
                     onRuntimeLoaded = { runtime, descriptor, segmentationSpec ->
                         segmentationBackgroundClassIndex = segmentationSpec.classIndexFor(CoronarySegmentationRole.BACKGROUND)
-                        if (sequenceCoordinator == null) {
+                        val activeCoordinator = sequenceCoordinator
+                        if (activeCoordinator == null) {
                             sequenceCoordinator = OfflineSequenceAnalysisCoordinator(
                                 frameCoordinator = OfflineFrameAnalysisCoordinator(
                                     pipeline = OfflineSegmentationPipeline(runtime),
@@ -641,6 +642,13 @@ private fun CoronaryAiApp() {
                                 )
                             )
                             frameAnalysisStatus = "موتور محلی به مسیر مشترک تحلیل فریم متصل شد؛ خروجی صرفاً پژوهشی است."
+                        } else {
+                            activeCoordinator.updateModelContract(
+                                inputWidth = descriptor.inputWidth,
+                                inputHeight = descriptor.inputHeight,
+                                segmentationSpec = segmentationSpec
+                            )
+                            frameAnalysisStatus = "مدل محلی جدید بارگذاری و قرارداد تحلیل به‌روزرسانی شد؛ خروجی صرفاً پژوهشی است."
                         }
                     }
                 )
