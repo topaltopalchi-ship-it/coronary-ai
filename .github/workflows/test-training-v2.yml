@@ -31,7 +31,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install CPU test dependencies
-        run: python -m pip install numpy pillow torch
+        run: |
+          python -m pip install numpy pillow
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Compile training pipeline
         run: python -m py_compile scripts/train_stenosis_v2.py scripts/validate_training_gate.py scripts/review_near_duplicate_candidates.py
       - name: Validate training pipeline safeguards
