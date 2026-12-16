@@ -253,9 +253,12 @@ def main():
         row = {"epoch": epoch, "train_loss": float(np.mean(running)), "val": val}
         history.append(row)
         print(json.dumps(row), flush=True)
-        if val["dice"] > best_dice:
-            best_dice, best_epoch, stale = val["dice"], epoch, 0
-            torch.save({"model": model.state_dict(), "epoch": epoch, "val_dice_at_0_5": best_dice}, output / "best.pt")
+        selection_score = val["nonempty_target_dice"]
+        if selection_score is None:
+            raise RuntimeError("Checkpoint selection blocked: validation split has no nonempty target masks")
+        if selection_score > best_dice:
+            best_dice, best_epoch, stale = selection_score, epoch, 0
+            torch.save({"model": model.state_dict(), "epoch": epoch, "val_nonempty_target_dice": best_dice}, output / "best.pt")
         else:
             stale += 1
             if stale >= args.patience:
