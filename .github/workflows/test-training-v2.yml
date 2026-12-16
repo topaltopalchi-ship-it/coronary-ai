@@ -56,4 +56,4 @@ jobs:
           print("TRAINING_PIPELINE_STATIC_CHECK=PASSED")
           PY
       - name: Run pure-Python review queue tests
-        run: python -m unittest discover -s tests -p 'test_near_duplicate_review.py' -v
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
