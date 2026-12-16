@@ -15,6 +15,7 @@ on:
       - "tests/test_training_gate.py"
       - "tests/test_near_duplicate_review.py"
       - "tests/test_unet_v2_contract.py"
+      - "scripts/smoke_test_unet_v2.py"
       - ".github/workflows/test-training-v2.yml"
 
 permissions:
