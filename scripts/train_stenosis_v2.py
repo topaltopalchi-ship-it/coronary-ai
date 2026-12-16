@@ -321,14 +321,14 @@ def main():
         "mixed_precision": amp,
         "seed": args.seed,
         "epochs_completed": len(history),
-        "best_epoch_by_val_dice_at_0_5": best_epoch,
-        "best_val_dice_all_images_at_0_5": best_dice,
+        "best_epoch_by_val_nonempty_target_dice_at_0_5": best_epoch,
+        "best_val_nonempty_target_dice_at_0_5": best_dice,
         "threshold_calibration_objective": "macro Dice on validation images with nonempty target masks only",
         "selected_threshold_from_validation_only": calibrated,
         "validation_threshold_sweep": sweep,
         "test_metrics_once_at_selected_threshold": test,
         "history": history,
-        "metric_note": "All-image metrics include empty targets; nonempty-target metrics exclude them. Empty-target false-positive rate is reported separately.",
+        "metric_note": "Checkpoint selection and threshold calibration use macro Dice only on validation images with nonempty target masks. All-image Dice includes empty targets. Empty-target image false-alarm rate is the fraction of empty-target images with any predicted positive pixel; empty-target pixel false-positive rate is the fraction of background pixels predicted positive. All-image precision and recall include the documented empty-target convention; use nonempty-target precision/recall for lesion-mask performance.",
         "warning": "Research metrics only; not clinical validation or a treatment recommendation.",
     }
     (output / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
