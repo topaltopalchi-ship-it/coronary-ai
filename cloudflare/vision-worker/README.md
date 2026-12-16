@@ -41,3 +41,5 @@ The Worker uses the Workers AI binding and does not configure paid billing. The
 Cloudflare Free plan currently includes 10,000 Neurons/day. If that allowance is
 exhausted, the inference call returns a generic 503 response. Do not upgrade billing
 unless the project owner explicitly approves it.
+
+<!-- Cloudflare Git integration build trigger; no runtime behavior change. -->
