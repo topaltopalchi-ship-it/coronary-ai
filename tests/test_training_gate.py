@@ -44,7 +44,7 @@ class TrainingGateTests(unittest.TestCase):
         report["exact_duplicate_groups"] = [{"sha256_prefix": "abc", "splits": ["train", "test"]}]
         result = self.run_gate(report)
         self.assertEqual(result.returncode, 2)
-        self.assertIn("exact duplicate images cross dataset splits", result.stdout)
+        self.assertIn("exact duplicate image group must be resolved before training", result.stdout)
 
     def test_same_split_exact_duplicate_blocks(self):
         report = self.clean_report()
