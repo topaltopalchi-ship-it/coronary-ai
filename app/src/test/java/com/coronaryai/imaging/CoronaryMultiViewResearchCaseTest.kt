@@ -58,7 +58,7 @@ class CoronaryMultiViewResearchCaseTest {
     fun expertConfirmedAnnotationRequiresReviewerId() {
         var rejected = false
         try {
-            CoronaryAnatomyAnnotation(
+            CoronaryMultiViewImageAnnotation(
                 imageId = "view-1",
                 structureLabel = "LAD",
                 reviewStatus = AnatomyReviewStatus.EXPERT_CONFIRMED
