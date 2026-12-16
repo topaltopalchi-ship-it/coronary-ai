@@ -27,7 +27,7 @@ jobs:
       - name: Run audit gate regression tests
         run: |
           python -m py_compile scripts/audit_dataset_integrity.py scripts/validate_training_gate.py
-          python -m unittest tests/test_training_gate.py -v
+          python -m unittest discover -s tests -p 'test_*.py' -v
 
       - name: Download dataset from Google Drive
         env:
