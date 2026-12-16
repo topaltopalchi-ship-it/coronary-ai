@@ -2,6 +2,9 @@ name: Audit coronary dataset integrity and split leakage
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - maintenance/strict-dataset-audit-gate
 
 permissions:
   contents: read
