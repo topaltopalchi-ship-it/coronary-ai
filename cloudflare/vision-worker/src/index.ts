@@ -91,7 +91,7 @@ export default {
           },
         ],
         // Workers AI expects the base64 payload, not the data-URL prefix.
-        image: payload.image.slice(payload.image.indexOf(",") + 1),
+        image: payload.image,
         max_tokens: 500,
         temperature: 0.1,
       });
