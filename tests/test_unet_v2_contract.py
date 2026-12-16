@@ -33,6 +33,22 @@ class UNetV2ContractTests(unittest.TestCase):
         self.assertIsNotNone(logits.grad)
         self.assertTrue(torch.isfinite(logits.grad).all().item())
 
+    def test_evaluate_separates_nonempty_and_empty_target_metrics(self):
+        class ConstantLogitModel(torch.nn.Module):
+            def forward(self, images):
+                return torch.zeros_like(images)
+
+        images = torch.zeros(2, 1, 8, 8)
+        masks = torch.zeros_like(images)
+        masks[0, :, 2:5, 2:5] = 1
+        metrics = evaluate(ConstantLogitModel(), [(images, masks)], torch.device("cpu"), threshold=0.5, amp=False)
+
+        self.assertEqual(metrics["images"], 2)
+        self.assertEqual(metrics["empty_target_images"], 1)
+        self.assertIsNotNone(metrics["nonempty_target_dice"])
+        self.assertAlmostEqual(metrics["empty_target_false_positive_rate"], 1.0, places=5)
+        self.assertIn("dice_all_images_including_empty_targets", metrics)
+
     def test_empty_mask_metrics_are_finite(self):
         logits = torch.full((1, 1, 8, 8), -20.0)
         targets = torch.zeros_like(logits)
