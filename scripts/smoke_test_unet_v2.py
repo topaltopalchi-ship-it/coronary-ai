@@ -7,7 +7,7 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
-from scripts.train_stenosis_v2 import UNetV2, evaluate, soft_dice_loss
+from train_stenosis_v2 import UNetV2, evaluate, soft_dice_loss
 
 
 def main():
