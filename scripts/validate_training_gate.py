@@ -71,11 +71,14 @@ def main():
             if not isinstance(group, dict) or not isinstance(group.get("splits"), list):
                 failures.append("malformed exact duplicate group")
                 continue
-            if len(set(group["splits"])) > 1:
-                failures.append(
-                    "exact duplicate images cross dataset splits "
-                    f"(hash_prefix={group.get('sha256_prefix', 'unknown')}, splits={group['splits']})"
-                )
+            if len(group["splits"]) < 1:
+                failures.append("exact duplicate group has no valid split metadata")
+                continue
+            failures.append(
+                "exact duplicate image group must be resolved before training "
+                f"(hash_prefix={group.get('sha256_prefix', 'unknown')}, "
+                f"count={group.get('count', 'unknown')}, splits={group['splits']})"
+            )
 
     near = report.get("near_duplicate_cross_split_pairs_hamming_le_3")
     if not isinstance(near, list):
