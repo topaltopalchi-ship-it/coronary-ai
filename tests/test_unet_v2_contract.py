@@ -41,6 +41,18 @@ class UNetV2ContractTests(unittest.TestCase):
             self.assertTrue(torch.isfinite(metric).all().item())
         self.assertAlmostEqual(values[0].item(), 1.0, places=5)
 
+    def test_empty_target_with_false_positive_is_not_counted_as_perfect_overlap(self):
+        logits = torch.full((1, 1, 8, 8), -20.0)
+        targets = torch.zeros_like(logits)
+        logits[:, :, 2:4, 2:4] = 20.0
+        dice, precision, recall = per_image_metrics(logits, targets, 0.5)
+        self.assertAlmostEqual(dice.item(), 0.0, places=5)
+        self.assertAlmostEqual(precision.item(), 0.0, places=5)
+        # Recall is undefined when the reference contains no positive pixels;
+        # the implementation's convention is documented by reporting empty
+        # target false positives separately in evaluate().
+        self.assertAlmostEqual(recall.item(), 1.0, places=5)
+
     def test_dataset_resizes_image_and_mask_with_expected_interpolation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
