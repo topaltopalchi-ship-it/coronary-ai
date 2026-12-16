@@ -90,7 +90,8 @@ export default {
               "If it is not clearly an angiography image, say that.",
           },
         ],
-        image: payload.image,
+        // Workers AI expects the base64 payload, not the data-URL prefix.
+        image: payload.image.slice(payload.image.indexOf(",") + 1),
         max_tokens: 500,
         temperature: 0.1,
       });
