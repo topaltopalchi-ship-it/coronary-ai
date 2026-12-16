@@ -48,4 +48,4 @@ The Android REST endpoint requires an `Authorization: Bearer ...` header. Config
 
 
 ### Upload limits
-The REST route streams the request body with a 24 MiB total JSON limit and an 18 MiB decoded PNG limit. The Android client applies the same 18 MiB PNG ceiling before opening the network connection. Oversized/chunked requests are rejected while streaming rather than buffered without a bound.
+The REST route streams the request body with a 25 MiB total JSON limit and an 18 MiB decoded PNG limit. The Android client applies the same 18 MiB PNG ceiling before opening the network connection. Oversized/chunked requests are rejected while streaming rather than buffered without a bound.

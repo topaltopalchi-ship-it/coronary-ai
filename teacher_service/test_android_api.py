@@ -113,3 +113,10 @@ def test_android_endpoint_rejects_oversized_declared_body(monkeypatch):
     )
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "REQUEST_TOO_LARGE"
+
+
+def test_maximum_png_fits_inside_json_request_limit():
+    # Base64 expands 18 MiB of PNG bytes to 24 MiB before JSON field overhead.
+    encoded_png_bytes = 4 * ((app.MAX_IMAGE_BYTES + 2) // 3)
+    json_field_overhead_budget = 1024
+    assert encoded_png_bytes + json_field_overhead_budget <= app.MAX_REQUEST_BYTES
