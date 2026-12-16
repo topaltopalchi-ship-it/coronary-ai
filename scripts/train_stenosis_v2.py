@@ -134,23 +134,40 @@ def evaluate(model, loader, device, threshold=0.5, amp=False):
     model.eval()
     loss_sum, sample_count = 0.0, 0
     dices, precisions, recalls = [], [], []
+    nonempty_dices, nonempty_precisions, nonempty_recalls = [], [], []
+    empty_target_false_positives = []
     for images, masks in loader:
         images, masks = images.to(device), masks.to(device)
         with torch.cuda.amp.autocast(enabled=amp):
             logits = model(images)
             loss = F.binary_cross_entropy_with_logits(logits, masks) + soft_dice_loss(logits, masks)
-        d, p, r = per_image_metrics(logits.float(), masks, threshold)
+        logits = logits.float()
+        d, p, r = per_image_metrics(logits, masks, threshold)
+        has_positive_target = (masks >= 0.5).flatten(1).any(dim=1)
+        predicted_positive = (torch.sigmoid(logits) >= threshold).flatten(1).any(dim=1)
         batch_size = images.shape[0]
         loss_sum += float(loss.item()) * batch_size
         sample_count += batch_size
         dices.extend(d.cpu().tolist())
         precisions.extend(p.cpu().tolist())
         recalls.extend(r.cpu().tolist())
+        if has_positive_target.any():
+            nonempty_dices.extend(d[has_positive_target].cpu().tolist())
+            nonempty_precisions.extend(p[has_positive_target].cpu().tolist())
+            nonempty_recalls.extend(r[has_positive_target].cpu().tolist())
+        empty = ~has_positive_target
+        if empty.any():
+            empty_target_false_positives.extend(predicted_positive[empty].float().cpu().tolist())
     return {
         "loss": loss_sum / max(sample_count, 1),
-        "dice": float(np.mean(dices)),
-        "precision": float(np.mean(precisions)),
-        "recall": float(np.mean(recalls)),
+        "dice_all_images_including_empty_targets": float(np.mean(dices)),
+        "precision_all_images": float(np.mean(precisions)),
+        "recall_all_images": float(np.mean(recalls)),
+        "nonempty_target_dice": float(np.mean(nonempty_dices)) if nonempty_dices else None,
+        "nonempty_target_precision": float(np.mean(nonempty_precisions)) if nonempty_precisions else None,
+        "nonempty_target_recall": float(np.mean(nonempty_recalls)) if nonempty_recalls else None,
+        "empty_target_images": len(empty_target_false_positives),
+        "empty_target_false_positive_rate": float(np.mean(empty_target_false_positives)) if empty_target_false_positives else None,
         "images": len(dices),
     }
 
@@ -164,15 +181,21 @@ def calibrate_threshold(model, loader, device, amp):
         with torch.cuda.amp.autocast(enabled=amp):
             logits = model(images)
         scores.append((torch.sigmoid(logits.float()).cpu(), masks.cpu()))
+    nonempty_count = sum(int((masks >= 0.5).flatten(1).any(dim=1).sum().item()) for _, masks in scores)
+    if nonempty_count == 0:
+        raise RuntimeError("Threshold calibration blocked: validation split has no nonempty target masks")
     candidates = [round(x, 2) for x in np.arange(0.15, 0.851, 0.05)]
     results = []
     for threshold in candidates:
         values = []
         for probs, masks in scores:
-            d, _, _ = per_image_metrics(torch.logit(probs.clamp(1e-6, 1 - 1e-6)), masks, threshold)
-            values.extend(d.tolist())
-        results.append({"threshold": threshold, "val_dice": float(np.mean(values))})
-    return max(results, key=lambda row: (row["val_dice"], -abs(row["threshold"] - 0.5))), results
+            logits = torch.logit(probs.clamp(1e-6, 1 - 1e-6))
+            d, _, _ = per_image_metrics(logits, masks, threshold)
+            nonempty = (masks >= 0.5).flatten(1).any(dim=1)
+            if nonempty.any():
+                values.extend(d[nonempty].tolist())
+        results.append({"threshold": threshold, "val_nonempty_target_dice": float(np.mean(values))})
+    return max(results, key=lambda row: (row["val_nonempty_target_dice"], -abs(row["threshold"] - 0.5))), results
 
 
 def main():
@@ -249,12 +272,12 @@ def main():
         "seed": args.seed,
         "epochs_completed": len(history),
         "best_epoch_by_val_dice_at_0_5": best_epoch,
-        "best_val_dice_at_0_5": best_dice,
+        "best_val_dice_all_images_at_0_5": best_dice,\n        "threshold_calibration_objective": "macro Dice on validation images with nonempty target masks only",
         "selected_threshold_from_validation_only": calibrated,
         "validation_threshold_sweep": sweep,
         "test_metrics_once_at_selected_threshold": test,
         "history": history,
-        "warning": "Research metrics only; not clinical validation or a treatment recommendation.",
+        "metric_note": "All-image metrics include empty targets; nonempty-target metrics exclude them. Empty-target false-positive rate is reported separately.",\n        "warning": "Research metrics only; not clinical validation or a treatment recommendation.",
     }
     (output / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     print("TRAINING_COMPLETED", flush=True)
