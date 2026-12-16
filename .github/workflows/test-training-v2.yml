@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile training pipeline
-        run: python -m py_compile scripts/train_stenosis_v2.py scripts/validate_training_gate.py
+        run: python -m py_compile scripts/train_stenosis_v2.py scripts/validate_training_gate.py scripts/review_near_duplicate_candidates.py
       - name: Validate training pipeline safeguards
         run: |
           python - <<'PY'
@@ -46,4 +46,8 @@ jobs:
           if "test_metrics_once_at_selected_threshold" not in source:
               raise SystemExit("One-time held-out test evaluation record is missing")
           print("TRAINING_PIPELINE_STATIC_CHECK=PASSED")
+          PY
+      - name: Run pure-Python review queue tests
+        run: python -m unittest tests.test_near_duplicate_review -v
+
           PY
