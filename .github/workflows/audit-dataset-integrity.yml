@@ -24,6 +24,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install pillow google-api-python-client google-auth
 
+      - name: Run audit gate regression tests
+        run: |
+          python -m py_compile scripts/audit_dataset_integrity.py scripts/validate_training_gate.py
+          python -m unittest tests/test_training_gate.py -v
+
       - name: Download dataset from Google Drive
         env:
           GDRIVE_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON_B64 }}
@@ -59,8 +64,8 @@ jobs:
           lines = [
               "## Coronary dataset audit",
               "",
-              "| Split | Images | Masks | Missing masks | Orphan masks | Ambiguous pairs |",
-              "|---|---:|---:|---:|---:|---:|",
+              "| Split | Images | Masks | Missing masks | Orphan masks |",
+              "|---|---:|---:|---:|---:|",
           ]
           for split, counts in report.get("split_counts", {}).items():
               pairing = report.get("mask_pairing", {}).get(split, {})
