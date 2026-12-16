@@ -160,6 +160,7 @@ def evaluate(model, loader, device, threshold=0.5, amp=False):
             empty_target_false_positives.extend(predicted_positive[empty].float().cpu().tolist())
     return {
         "loss": loss_sum / max(sample_count, 1),
+        "dice": float(np.mean(dices)),
         "dice_all_images_including_empty_targets": float(np.mean(dices)),
         "precision_all_images": float(np.mean(precisions)),
         "recall_all_images": float(np.mean(recalls)),
