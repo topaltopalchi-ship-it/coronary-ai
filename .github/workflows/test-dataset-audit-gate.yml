@@ -22,6 +22,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile audit scripts
-        run: python -m py_compile scripts/audit_dataset_integrity.py scripts/validate_training_gate.py scripts/audit_external_segmentation_dataset.py
+        run: python -m py_compile scripts/audit_dataset_integrity.py scripts/validate_training_gate.py scripts/audit_external_segmentation_dataset.py scripts/audit_cadica_structure.py
       - name: Run gate regression tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
