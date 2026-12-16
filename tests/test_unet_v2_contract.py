@@ -47,7 +47,8 @@ class UNetV2ContractTests(unittest.TestCase):
         self.assertEqual(metrics["images"], 2)
         self.assertEqual(metrics["empty_target_images"], 1)
         self.assertIsNotNone(metrics["nonempty_target_dice"])
-        self.assertAlmostEqual(metrics["empty_target_false_positive_rate"], 1.0, places=5)
+        self.assertAlmostEqual(metrics["empty_target_image_false_alarm_rate"], 1.0, places=5)
+        self.assertAlmostEqual(metrics["empty_target_pixel_false_positive_rate"], 1.0, places=5)
         self.assertIn("dice_all_images_including_empty_targets", metrics)
 
     def test_empty_mask_metrics_are_finite(self):
