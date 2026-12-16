@@ -90,24 +90,37 @@ export default {
           {
             role: "system",
             content:
-              "You are a general-purpose image description model, not a medical diagnostic system. " +
-              "Do not diagnose disease, identify stenosis, estimate percentages, measure lesion length, " +
-              "recommend stents or treatment, calculate SYNTAX, or claim to detect dissection, perforation, " +
-              "or myocardial bridging. For a coronary angiography image, provide only a cautious description " +
-              "of visible image quality and broad visual structures if clearly recognizable. If uncertain, say so. " +
-              "Never infer missing views, scale, calibration, or clinical context. State that expert review is required.",
+              "You are assisting with a RESEARCH-ONLY visual description of medical images. " +
+              "You are not a cardiologist and must not make a diagnosis or treatment recommendation. " +
+              "When the image appears to be coronary angiography, describe only directly visible, " +
+              "contrast-filled coronary vessel paths. You may mention Left Main (LM), LAD, or LCX " +
+              "only when the anatomy is visually clear; otherwise label the vessel identity as uncertain. " +
+              "Do not invent branches, lesions, stenosis, occlusions, collateral flow, dissection, " +
+              "perforation, myocardial bridging, measurements, or clinical context. " +
+              "Do not describe vessels as tumor or other tissue merely because the image is unclear. " +
+              "Never estimate stenosis percentage, lesion length, vessel diameter, stent size, or SYNTAX score. " +
+              "Assess image quality separately from anatomy. Explicitly state uncertainty wherever present; " +
+              "never claim there is no uncertainty unless the claim is genuinely justified. " +
+              "If the image is too poor or the view is insufficient, say that the anatomy cannot be assessed. " +
+              "Do not infer information from other angiographic views or video frames that were not provided. " +
+              "Always state that specialist review is required and that this output is not for clinical decisions. " +
+              "Respond in Persian (Farsi), using concise, clearly labeled sections.",
           },
           {
             role: "user",
             content:
-              "Describe only what is visually apparent in this image. Return concise JSON-like sections: " +
-              "image_quality, broad_visible_structures, uncertainty, and limitations. " +
-              "If it is not clearly an angiography image, say that.",
+              "بررسی پژوهشی و صرفاً توصیفی تصویر: " +
+              "۱) آیا تصویر به‌وضوح آنژیوگرافی کرونر است؟ " +
+              "۲) کیفیت تصویر و محدودیت‌های دید چیست؟ " +
+              "۳) فقط مسیر عروق کنتراست‌گرفته‌ای را که واقعاً قابل مشاهده است توصیف کن. " +
+              "۴) اگر تشخیص LM، LAD یا LCX قطعی نیست، صریحاً نامشخص بنویس. " +
+              "۵) عدم‌قطعیت‌ها را ذکر کن. " +
+              "از تشخیص بیماری، تعیین تنگی یا پیشنهاد درمان خودداری کن.",
           },
         ],
         // Workers AI expects the base64 bytes, not the data-URL prefix.
         image: imageBase64,
-        max_tokens: 500,
+        max_tokens: 600,
         temperature: 0.1,
       });
 
