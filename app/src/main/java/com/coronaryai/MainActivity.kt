@@ -42,6 +42,7 @@ import com.coronaryai.media.MediaImportPanel
 import com.coronaryai.media.EncryptedVideoSequenceAnalyzer
 import com.coronaryai.media.VideoInputSourceKind
 import com.coronaryai.learning.ApprovedTrainingDatasetExporter
+import com.coronaryai.online.CloudVisionTestPanel
 import com.coronaryai.domain.CaseReportDraft
 import com.coronaryai.domain.ResearchReportDraftFactory
 import java.io.File
@@ -451,6 +452,25 @@ private fun CoronaryAiApp() {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ElevatedCard(
+                        onClick = { activeDashboardSection = "online-test" },
+                        modifier = Modifier.fillMaxWidth().height(104.dp),
+                        colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF31566A))
+                    ) {
+                        Row(
+                            Modifier.fillMaxSize().padding(12.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("☁️", style = MaterialTheme.typography.headlineMedium)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("آزمایش هوش مصنوعی آنلاین رایگان", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+                                Text("ارسال اختیاری تصویر آزمایشی به Cloudflare", color = androidx.compose.ui.graphics.Color(0xFFC4D8E9), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ElevatedCard(
                         onClick = { activeDashboardSection = "training" },
                         modifier = Modifier.weight(1f).height(112.dp),
                         colors = CardDefaults.elevatedCardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF174B62))
@@ -468,11 +488,14 @@ private fun CoronaryAiApp() {
                         TextButton(onClick = { activeDashboardSection = "home" }) { Text("← بازگشت به داشبورد") }
                         Spacer(Modifier.weight(1f))
                         Text(
-                            when (activeDashboardSection) { "camera" -> "دوربین زنده"; "import" -> "ورود فایل"; "single-image" -> "تحلیل تک‌تصویر"; "model" -> "مدیریت مدل"; "training" -> "آموزش پژوهشی"; else -> "داشبورد" },
+                            when (activeDashboardSection) { "camera" -> "دوربین زنده"; "import" -> "ورود فایل"; "single-image" -> "تحلیل تک‌تصویر"; "model" -> "مدیریت مدل"; "training" -> "آموزش پژوهشی"; "online-test" -> "آزمایش هوش مصنوعی آنلاین"; else -> "داشبورد" },
                             color = androidx.compose.ui.graphics.Color.White,
                             style = MaterialTheme.typography.titleSmall
                         )
                     }
+                }
+                if (activeDashboardSection == "online-test") {
+                    CloudVisionTestPanel()
                 }
                 if (activeDashboardSection == "training") {
                     ElevatedCard {
