@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Fail-closed gate for coronary dataset training.
-
-This gate does not delete or relabel data. It blocks training when the audit
-cannot demonstrate complete patient-level separation and clean image/mask pairs.
-"""
+"""Fail-closed gate for coronary dataset training; technical checks only."""
 import argparse
 import json
 from pathlib import Path
+
+EXPECTED_SPLITS = {"train", "val", "test"}
+REQUIRED_TOP_LEVEL = {
+    "manifest", "mask_pairing", "exact_duplicate_groups",
+    "near_duplicate_cross_split_pairs_hamming_le_3",
+}
 
 
 def main():
@@ -16,40 +18,70 @@ def main():
     report_path = Path(args.report)
     if not report_path.is_file():
         raise SystemExit(f"BLOCKED: audit report not found: {report_path}")
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"BLOCKED: audit report is unreadable or malformed ({type(exc).__name__})")
 
-    report = json.loads(report_path.read_text(encoding="utf-8"))
     failures = []
+    if not isinstance(report, dict):
+        raise SystemExit("BLOCKED: audit report root must be a JSON object")
+    missing = REQUIRED_TOP_LEVEL - set(report)
+    if missing:
+        failures.append(f"required audit sections missing: {sorted(missing)}")
 
-    manifest = report.get("manifest", {})
-    if manifest.get("patient_level_split_check") != "passed":
+    manifest = report.get("manifest")
+    if not isinstance(manifest, dict):
+        failures.append("manifest section is missing or malformed")
+    elif manifest.get("patient_level_split_check") != "passed":
         failures.append(
             "patient-level split verification did not pass "
             f"(status={manifest.get('patient_level_split_check', 'missing')})"
         )
 
-    for split, pairing in report.get("mask_pairing", {}).items():
-        missing = int(pairing.get("images_without_matching_mask", 0))
-        orphan = int(pairing.get("masks_without_matching_image", 0))
-        if missing or orphan:
-            failures.append(
-                f"{split}: image/mask pairing mismatch "
-                f"(missing_masks={missing}, orphan_masks={orphan})"
-            )
+    pairing = report.get("mask_pairing")
+    if not isinstance(pairing, dict) or set(pairing) != EXPECTED_SPLITS:
+        failures.append("mask_pairing must contain exactly train, val, and test sections")
+    else:
+        for split in sorted(EXPECTED_SPLITS):
+            item = pairing[split]
+            if not isinstance(item, dict):
+                failures.append(f"{split}: mask pairing section is malformed")
+                continue
+            try:
+                missing_masks = int(item["images_without_matching_mask"])
+                orphan_masks = int(item["masks_without_matching_image"])
+                ambiguous = int(item.get("ambiguous_pair_keys", 0))
+                if min(missing_masks, orphan_masks, ambiguous) < 0:
+                    raise ValueError("negative count")
+            except (KeyError, TypeError, ValueError):
+                failures.append(f"{split}: mask pairing counts are missing or invalid")
+                continue
+            if missing_masks or orphan_masks or ambiguous:
+                failures.append(
+                    f"{split}: image/mask pairing mismatch or ambiguity "
+                    f"(missing_masks={missing_masks}, orphan_masks={orphan_masks}, ambiguous_pairs={ambiguous})"
+                )
 
-    for group in report.get("exact_duplicate_groups", []):
-        splits = group.get("splits", [])
-        if len(splits) > 1:
-            failures.append(
-                "exact duplicate images cross dataset splits "
-                f"(hash_prefix={group.get('sha256_prefix', 'unknown')}, splits={splits})"
-            )
+    exact = report.get("exact_duplicate_groups")
+    if not isinstance(exact, list):
+        failures.append("exact_duplicate_groups must be a list")
+    else:
+        for group in exact:
+            if not isinstance(group, dict) or not isinstance(group.get("splits"), list):
+                failures.append("malformed exact duplicate group")
+                continue
+            if len(set(group["splits"])) > 1:
+                failures.append(
+                    "exact duplicate images cross dataset splits "
+                    f"(hash_prefix={group.get('sha256_prefix', 'unknown')}, splits={group['splits']})"
+                )
 
-    near_duplicates = report.get("near_duplicate_cross_split_pairs_hamming_le_3", [])
-    if near_duplicates:
-        failures.append(
-            f"{len(near_duplicates)} cross-split near-duplicate candidate(s) "
-            "require review before training"
-        )
+    near = report.get("near_duplicate_cross_split_pairs_hamming_le_3")
+    if not isinstance(near, list):
+        failures.append("near_duplicate_cross_split_pairs_hamming_le_3 must be a list")
+    elif near:
+        failures.append(f"{len(near)} cross-split near-duplicate candidate(s) require review before training")
 
     if failures:
         print("TRAINING_GATE=BLOCKED")
