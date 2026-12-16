@@ -11,6 +11,7 @@ from scripts.train_stenosis_v2 import (
     UNetV2,
     per_image_metrics,
     soft_dice_loss,
+    evaluate,
 )
 
 
