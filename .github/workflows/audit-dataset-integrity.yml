@@ -32,6 +32,9 @@ jobs:
       - name: Run integrity, duplicate, and manifest audit
         run: python scripts/audit_dataset_integrity.py --data data/stenosis_binary_dataset --output outputs/dataset_audit
 
+      - name: Enforce fail-closed training gate
+        run: python scripts/validate_training_gate.py --report outputs/dataset_audit/dataset_audit.json
+
       # Do not use actions/upload-artifact here. GitHub Actions artifact storage
       # is quota-limited and caused this workflow to fail after the audit itself
       # had completed. Publish a concise durable report in the run's Job Summary
@@ -70,9 +73,6 @@ jobs:
 
           lines += [
               "",
-              f"- Unreadable images: **{len(report.get('image_file_errors', []))}**",
-              f"- Unreadable masks: **{len(report.get('mask_file_errors', []))}**",
-              f"- Image/mask dimension mismatches: **{len(report.get('image_mask_dimension_mismatches', []))}**",
               f"- Exact duplicate groups: **{len(report.get('exact_duplicate_groups', []))}**",
               f"- Cross-split near-duplicate candidates: **{len(report.get('near_duplicate_cross_split_pairs_hamming_le_3', []))}**",
               f"- Manifest patient split check: **{report.get('manifest', {}).get('patient_level_split_check', 'not assessed')}**",
