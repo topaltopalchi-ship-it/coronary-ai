@@ -31,12 +31,44 @@ class StenosisDataset(Dataset):
         image_dir, mask_dir = root / split / "images", root / split / "masks"
         if not image_dir.is_dir() or not mask_dir.is_dir():
             raise FileNotFoundError(f"Missing {split} image/mask directories")
-        images = sorted(image_dir.glob("*.png"))
-        masks = {p.name[:-9]: p for p in mask_dir.glob("*_mask.png")}
-        image_stems = {p.stem for p in images}
-        if not images or image_stems != set(masks):
-            raise RuntimeError(f"{split}: empty data or image/mask filename mismatch")
-        self.samples = [(p, masks[p.stem]) for p in images]
+        image_extensions = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
+        images = sorted(
+            p for p in image_dir.rglob("*")
+            if p.is_file() and p.suffix.lower() in image_extensions
+        )
+        mask_paths = sorted(
+            p for p in mask_dir.rglob("*")
+            if p.is_file() and p.name.lower().endswith("_mask.png")
+        )
+
+        def relative_key(path, base, remove_mask_suffix=False):
+            key = path.relative_to(base).as_posix().lower()
+            if remove_mask_suffix:
+                return key[:-9]
+            return str(Path(key).with_suffix("")).replace("\\", "/")
+
+        masks = {}
+        for path in mask_paths:
+            key = relative_key(path, mask_dir, remove_mask_suffix=True)
+            if key in masks:
+                raise RuntimeError(f"{split}: duplicate mask key: {key}")
+            masks[key] = path
+
+        image_keys = {}
+        for path in images:
+            key = relative_key(path, image_dir)
+            if key in image_keys:
+                raise RuntimeError(f"{split}: duplicate image key: {key}")
+            image_keys[key] = path
+
+        if not images or set(image_keys) != set(masks):
+            missing = sorted(set(image_keys) - set(masks))[:10]
+            orphan = sorted(set(masks) - set(image_keys))[:10]
+            raise RuntimeError(
+                f"{split}: empty data or image/mask mismatch; "
+                f"missing_masks={missing}, orphan_masks={orphan}"
+            )
+        self.samples = [(image_keys[key], masks[key]) for key in sorted(image_keys)]
 
     def __len__(self):
         return len(self.samples)
