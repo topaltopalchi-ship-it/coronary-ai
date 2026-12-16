@@ -83,6 +83,8 @@ export default {
     }
 
     try {
+      const imageDataUrl = payload.image;
+      const imageBase64 = imageDataUrl.substring(imageDataUrl.indexOf(",") + 1);
       const result = await env.AI.run(MODEL, {
         messages: [
           {
@@ -103,8 +105,8 @@ export default {
               "If it is not clearly an angiography image, say that.",
           },
         ],
-        // Workers AI expects the base64 payload, not the data-URL prefix.
-        image: payload.image,
+        // Workers AI expects the base64 bytes, not the data-URL prefix.
+        image: imageBase64,
         max_tokens: 500,
         temperature: 0.1,
       });
