@@ -22,6 +22,21 @@ The current audit found 997 train, 200 validation, and 300 test images, each wit
 - Preserve patient ID (`pX`), video ID (`vY`), frame ID, original path, and annotation category. Split by patient before creating derived frame samples.
 - The current Mendeley V5 page lists CC BY 4.0. Retain attribution and the exact version/source URL in the dataset registry.
 
+### CADICA archive schema and ingestion gate
+
+The current Mendeley Data V5 description (5 November 2025) confirms CC BY 4.0 and describes 42 patients. The archive includes `metadata.xlsx`, `selectedVideos/`, and `nonselectedVideos/`; under each cohort are `pX/vY/input/` frame PNGs, `pX_vY_selectedFrames.txt`, and, for lesion-positive videos, `groundtruth/` text files. The description states bounding boxes use `[x,y,w,h]` coordinates and each row also includes a category. It does not make it safe to guess the category column's exact encoding without inspecting sample files.
+
+- Preserve `pX` as the patient grouping key and `vY` as the video key. Split by patient, not by frame or video.
+- Do not read or export `metadata.xlsx` in the image-ingestion audit; it contains clinical patient information that is not needed to build a box detector.
+- The new `scripts/audit_cadica_structure.py` performs a conservative inventory of patient/video/frame relationships, selected-frame references, annotation-file references, empty annotation files, and basic counts. It intentionally does not interpret box classes or convert labels to COCO.
+- The tool reports whether `metadata.xlsx` exists but never reads it. It does not establish clinical correctness, rights beyond the cited dataset version, or patient identity beyond the source's own pX folder structure.
+- Source/version: https://data.mendeley.com/datasets/p9bpx9ctcv/5 (DOI 10.17632/p9bpx9ctcv.5; CC BY 4.0).
+
+Run after obtaining and extracting the archive:
+`python scripts/audit_cadica_structure.py --root /path/to/CADICA --output cadica_audit.json`
+
+Only after a clean structural report should we inspect a small sample of raw annotation rows, confirm category encoding from the dataset paper/authors, and write a COCO exporter. The exporter must keep patient/video/frame identifiers and preserve the original box values for traceability.
+
 ### Angiographic Dataset for Stenosis Detection (ADSD; 100 patients)
 
 - Source: https://data.mendeley.com/datasets/ydrm75xywg/3
