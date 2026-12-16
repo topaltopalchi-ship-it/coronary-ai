@@ -6,6 +6,8 @@ on:
       - research/gpu-training-pipeline-v2
     paths:
       - "scripts/train_stenosis_v2.py"
+      - "scripts/review_near_duplicate_candidates.py"
+      - "tests/test_near_duplicate_review.py"
       - ".github/workflows/test-training-v2.yml"
 
 permissions:
@@ -46,8 +48,7 @@ jobs:
           if "test_metrics_once_at_selected_threshold" not in source:
               raise SystemExit("One-time held-out test evaluation record is missing")
           print("TRAINING_PIPELINE_STATIC_CHECK=PASSED")
-          PY
       - name: Run pure-Python review queue tests
-        run: python -m unittest tests.test_near_duplicate_review -v
+        run: python -m unittest discover -s tests -p 'test_near_duplicate_review.py' -v
 
           PY
