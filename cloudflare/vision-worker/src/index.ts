@@ -51,7 +51,11 @@ export default {
 
     let payload: { image?: unknown };
     try {
-      payload = await request.json() as { image?: unknown };
+      const rawBody = await request.text();
+      if (rawBody.length > 6_000_000) {
+        return json({ error: "request_too_large", maxBytes: 6_000_000 }, 413);
+      }
+      payload = JSON.parse(rawBody) as { image?: unknown };
     } catch {
       return json({ error: "invalid_json" }, 400);
     }
