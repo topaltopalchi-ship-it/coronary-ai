@@ -36,7 +36,7 @@ class LesionProfileAnalyzerTest {
     @Test
     fun calculatesLengthAlongCurvedCenterlineNotStraightChord() {
         val points = (0 until 60).map { i ->
-            LesionProfileAnalyzer.PixelPoint(i.toFloat(), if (i in 25..30) 5f else 0f)
+            LesionProfileAnalyzer.PixelPoint(i.toFloat(), if (i in 27..29) 5f else 0f)
         }
         val radii = FloatArray(60) { 5f }
         for (i in 25..30) radii[i] = 2f
