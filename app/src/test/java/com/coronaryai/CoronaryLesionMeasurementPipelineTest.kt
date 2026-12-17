@@ -39,7 +39,7 @@ class CoronaryLesionMeasurementPipelineTest {
         assertEquals(1, result.profile.lesions.size)
         val lesion = result.profile.lesions.single()
         assertEquals(50f, lesion.maxStenosisPercent, 0.001f)
-        assertEquals(4f, lesion.lengthPixels, 0.001f)
+        assertEquals("Unexpected measured lesion length: ${lesion.lengthPixels}", 4f, lesion.lengthPixels, 0.001f)
         assertEquals(4f, result.radiiPixels[25], 0.001f)
         assertEquals(2f, result.radiiPixels[27], 0.001f)
     }
