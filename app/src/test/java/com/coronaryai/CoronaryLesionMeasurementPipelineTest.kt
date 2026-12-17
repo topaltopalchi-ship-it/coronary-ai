@@ -67,4 +67,31 @@ class CoronaryLesionMeasurementPipelineTest {
         )
         assertTrue(result.profile.lesions.isEmpty())
     }
+    @Test
+    fun seededPipelineExtractsSimpleVesselAndReturnsConservativeMeasurement() {
+        val width = 60
+        val height = 24
+        val probabilities = FloatArray(width * height)
+        for (x in 5..54) for (y in 8..15) {
+            probabilities[y * width + x] = 0.95f
+        }
+
+        val result = CoronaryLesionMeasurementPipeline.analyzeFromSeed(
+            vesselProbabilities = probabilities,
+            height = height,
+            width = width,
+            seedX = 25f,
+            seedY = 11f,
+            referenceWindow = 5,
+            referenceGap = 1
+        )
+
+        assertTrue(result.extraction is VesselCenterlineExtractor.Result.Success)
+        assertTrue(result.measurement != null)
+        assertEquals(
+            LesionProfileAnalyzer.Status.VALID_PROFILE_NO_LESION,
+            result.measurement!!.profile.status
+        )
+    }
+
 }
