@@ -2,7 +2,7 @@
 """Build a duplicate-aware manifest from the prior split/images + split/masks dataset.
 
 This is for existing paired annotation masks, NOT teacher-generated pseudo-labels.
-When patient/study IDs are absent, perceptual-image clusters are only a leakage
+When patient/study IDs are absent, average-hash image clusters are only a leakage
 mitigation proxy; they cannot prove patient-level separation.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
 SPLITS = ("train", "val", "test")
 
 
-def perceptual_hash(path: Path) -> int:
+def average_hash(path: Path) -> int:
     with Image.open(path) as image:
         pixels = np.asarray(image.convert("L").resize((8, 8), Image.Resampling.LANCZOS), dtype=np.float32)
     median = float(np.median(pixels))
