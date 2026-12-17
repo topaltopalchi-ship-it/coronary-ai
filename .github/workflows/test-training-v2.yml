@@ -14,7 +14,7 @@ on:
       - "scripts/validate_training_gate.py"
       - "tests/test_training_gate.py"
       - "tests/test_near_duplicate_review.py"
-      - "tests/test_unet_v2_contract.py"
+      - "tests/test_unet_v2_contract.py"\n      - "scripts/frame_analysis_contract.py"\n      - "tests/test_frame_analysis_contract.py"\n      - "docs/FRAME_LEVEL_ANALYSIS.md"
       - "scripts/smoke_test_unet_v2.py"
       - ".github/workflows/test-training-v2.yml"
 
