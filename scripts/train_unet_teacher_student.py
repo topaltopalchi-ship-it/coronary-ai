@@ -76,12 +76,13 @@ def grouped_split(rows, seed: int):
     )
 
 
-def dice_score(logits, target, threshold=0.5):
+def dice_scores(logits, target, threshold=0.5):
+    """Return one Dice score per image, independent of batch composition."""
     pred = (torch.sigmoid(logits) >= threshold).float()
     dims = (1, 2, 3)
     intersection = (pred * target).sum(dims)
     denom = pred.sum(dims) + target.sum(dims)
-    return ((2 * intersection + 1e-6) / (denom + 1e-6)).mean()
+    return (2 * intersection + 1e-6) / (denom + 1e-6)
 
 
 def loss_fn(logits, target, confidence):
@@ -97,11 +98,15 @@ def loss_fn(logits, target, confidence):
 @torch.no_grad()
 def evaluate(model, loader, device):
     model.eval()
-    scores = []
+    score_sum = 0.0
+    sample_count = 0
     for images, masks, _ in loader:
         images, masks = images.to(device), masks.to(device)
-        scores.append(float(dice_score(model(images), masks).item()))
-    return float(np.mean(scores)) if scores else 0.0
+        batch_scores = dice_scores(model(images), masks)
+        score_sum += float(batch_scores.sum().item())
+        sample_count += int(batch_scores.numel())
+    # Weight every frame equally; the final partial batch must not count as a full batch.
+    return score_sum / sample_count if sample_count else 0.0
 
 
 def main():
