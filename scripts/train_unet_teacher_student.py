@@ -186,6 +186,8 @@ def main():
 
     output = Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
+    if best_state is not None:
+        model.load_state_dict(best_state, strict=True)
     test_dice = evaluate(model, test_loader, device)
     improved = best_state is not None and best_val > baseline_val + 0.005
     report = {
