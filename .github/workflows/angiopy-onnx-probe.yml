@@ -1,6 +1,12 @@
 name: AngioPy ONNX Feasibility Probe
 
 on:
+  push:
+    branches:
+      - research/angiopy-onnx-probe
+    paths:
+      - ".github/workflows/angiopy-onnx-probe.yml"
+      - "scripts/export_angiopy_onnx.py"
   workflow_dispatch:
 
 permissions:
