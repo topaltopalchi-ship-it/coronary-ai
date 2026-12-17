@@ -2,9 +2,9 @@ name: Android Scanner Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, research/on-device-onnx-stenoz-v1]
     paths:
-      - 'app/**'
+      - 'app/**'\n      - 'scripts/export_stenoz_onnx.py'\n      - '.github/workflows/export-stenoz-onnx.yml'
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/android-scanner-build.yml'
