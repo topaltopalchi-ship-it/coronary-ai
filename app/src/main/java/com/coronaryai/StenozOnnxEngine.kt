@@ -5,17 +5,12 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import java.io.Closeable
 import java.nio.FloatBuffer
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Local ONNX inference wrapper for the two public Stenoz research models.
- *
- * Input must already match the Python reference preprocessing:
- * grayscale, min-max normalized, reflect-padded, and H/W divisible by 16.
+ * Input: grayscale, min-max normalized, reflect-padded, H/W divisible by 16.
  * No patient identifiers are accepted or stored by this class.
- *
- * Model files are expected in app-private filesDir:
- *   stenosis_unet.onnx
- *   vessel_unet.onnx
  */
 class StenozOnnxEngine(
     private val stenosisModelPath: String,
@@ -24,7 +19,15 @@ class StenozOnnxEngine(
     private val environment = OrtEnvironment.getEnvironment()
     private val options = OrtSession.SessionOptions()
     private val stenosisSession = environment.createSession(stenosisModelPath, options)
-    private val vesselSession = environment.createSession(vesselModelPath, options)
+    private val vesselSession = try {
+        environment.createSession(vesselModelPath, options)
+    } catch (error: Exception) {
+        // Do not leak the first native session if the second model cannot load.
+        stenosisSession.close()
+        options.close()
+        throw error
+    }
+    private val closed = AtomicBoolean(false)
 
     data class ProbabilityMap(
         val height: Int,
@@ -37,12 +40,9 @@ class StenozOnnxEngine(
         val vessels: ProbabilityMap
     )
 
-    /**
-     * Full single-frame path: Android Bitmap -> reference preprocessing ->
-     * both ONNX models -> crop padded borders back to the original frame.
-     * Each call handles only this frame; no patient identity is used.
-     */
+    /** Analyze one frame independently; no patient identity is used. */
     fun analyzeFrame(bitmap: android.graphics.Bitmap): FrameAnalysis {
+        check(!closed.get()) { "Inference engine is already closed." }
         val prepared = StenozPreprocessor.prepare(bitmap)
         val stenosisPadded = detectStenosis(
             prepared.values, prepared.paddedHeight, prepared.paddedWidth
@@ -70,6 +70,7 @@ class StenozOnnxEngine(
         height: Int,
         width: Int
     ): ProbabilityMap {
+        check(!closed.get()) { "Inference engine is already closed." }
         require(height > 0 && width > 0 && height % 16 == 0 && width % 16 == 0) {
             "Image dimensions must be positive multiples of 16."
         }
@@ -86,6 +87,11 @@ class StenozOnnxEngine(
             session.run(mapOf("grayscale_normalized" to tensor)).use { result ->
                 @Suppress("UNCHECKED_CAST")
                 val logits = result[0].value as Array<Array<Array<FloatArray>>>
+                require(logits.size == 1 && logits[0].size == 1 &&
+                    logits[0][0].size == height &&
+                    logits[0][0].all { it.size == width }) {
+                    "Unexpected ONNX output shape; expected [1, 1, $height, $width]."
+                }
                 val rowData = logits[0][0]
                 val probabilities = FloatArray(height * width)
                 for (y in 0 until height) {
@@ -101,8 +107,10 @@ class StenozOnnxEngine(
     }
 
     override fun close() {
-        stenosisSession.close()
-        vesselSession.close()
-        options.close()
+        if (closed.compareAndSet(false, true)) {
+            stenosisSession.close()
+            vesselSession.close()
+            options.close()
+        }
     }
 }
