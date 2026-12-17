@@ -60,8 +60,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-root", required=True, help="Folder containing train/val/test/{images,masks}")
     parser.add_argument("--output", required=True, help="CSV output path, kept outside the public repository")
-    parser.add_argument("--hash-distance", type=int, default=5, help="Maximum 64-bit pHash Hamming distance for grouping")
+    parser.add_argument("--hash-distance", type=int, default=5, help="Maximum 64-bit average-hash Hamming distance for grouping")
     args = parser.parse_args()
+    if not 0 <= args.hash_distance <= 64:
+        raise SystemExit("--hash-distance must be between 0 and 64")
     root = Path(args.data_root).resolve()
     rows = []
     missing_masks = []
@@ -87,7 +89,7 @@ def main() -> None:
                 "image_path": image_path.relative_to(root).as_posix(),
                 "mask_path": mask_path.relative_to(root).as_posix(),
                 "image_id": f"{split}_{image_path.stem}",
-                "hash": perceptual_hash(image_path),
+                "hash": average_hash(image_path),
             })
     if missing_masks:
         raise SystemExit(f"{len(missing_masks)} images have no same-stem mask. Examples: {missing_masks[:10]}")
@@ -140,7 +142,7 @@ def main() -> None:
         "hash_distance": args.hash_distance,
         "manifest": str(out),
         "training_ready_for_grouped_split": len(roots) >= 5,
-        "important_limit": "No patient/study identifiers were present in the prior manifest. Perceptual-hash grouping catches some duplicate/near-duplicate images but does NOT guarantee patient-level separation. Do not interpret the test score as patient-independent clinical validation.",
+        "important_limit": "No patient/study identifiers were present in the prior manifest. Average-hash grouping catches some duplicate/near-duplicate images but does NOT guarantee patient-level separation. Do not interpret the test score as patient-independent clinical validation.",
         "label_note": "Uses existing paired annotation masks, not teacher predictions. Confidence=1.0 is only a neutral training weight.",
     }
     print(json.dumps(report, indent=2))
