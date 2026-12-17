@@ -1,0 +1,31 @@
+name: U-Net Learning Tools Check
+
+on:
+  push:
+    branches:
+      - research/on-device-onnx-stenoz-v1
+    paths:
+      - "scripts/prepare_teacher_queue.py"
+      - "scripts/test_prepare_teacher_queue.py"
+      - "scripts/train_unet_teacher_student.py"
+      - ".github/workflows/unet-learning-tools-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-learning-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install minimal test dependency
+        run: python -m pip install --disable-pip-version-check Pillow
+      - name: Check Python syntax
+        run: python -m py_compile scripts/prepare_teacher_queue.py scripts/test_prepare_teacher_queue.py scripts/train_unet_teacher_student.py
+      - name: Test pseudo-label queue gates
+        run: python scripts/test_prepare_teacher_queue.py
