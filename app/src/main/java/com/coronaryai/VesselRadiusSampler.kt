@@ -1,6 +1,7 @@
 package com.coronaryai
 
 import kotlin.math.sqrt
+import kotlin.math.roundToInt
 
 /**
  * Converts a vessel probability map into radii along a caller-supplied,
@@ -74,8 +75,8 @@ object VesselRadiusSampler {
 
         val radii = FloatArray(centerline.size)
         centerline.forEachIndexed { index, point ->
-            val x = point.x.toInt()
-            val y = point.y.toInt()
+            val x = point.x.roundToInt()
+            val y = point.y.roundToInt()
             require(x in 0 until width && y in 0 until height) {
                 "Centerline point is outside the image."
             }
