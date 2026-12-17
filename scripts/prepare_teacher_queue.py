@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Validate external-teacher pseudo-labels and create a training manifest.
-
-Input is JSONL produced by a future app/backend adapter. This tool does not
-upload data, call a teacher API, or start training. It only admits samples
-that pass basic technical gates into a local CSV manifest.
-"""
+"""Validate external-teacher pseudo-labels and create a local training manifest."""
 from __future__ import annotations
 
 import argparse
@@ -44,9 +39,8 @@ def main() -> None:
     root = Path(args.data_root).resolve()
     queue_path = Path(args.queue).resolve()
     output_path = Path(args.output).resolve()
-    accepted = []
-    rejected = []
-    seen = set()
+    accepted, rejected, seen = [], [], set()
+    queue_task = None
 
     with queue_path.open(encoding="utf-8") as handle:
         for line_number, line in enumerate(handle, 1):
@@ -65,6 +59,12 @@ def main() -> None:
                     raise ValueError("duplicate sample_id")
                 seen.add(sample_id)
 
+                task = str(row["task"]).strip().lower()
+                if task not in {"stenosis", "vessel"}:
+                    raise ValueError("task must be stenosis or vessel")
+                if queue_task is not None and task != queue_task:
+                    raise ValueError("mixed tasks in one queue; use separate stenosis and vessel queues")
+
                 confidence = float(row["confidence"])
                 if not 0.0 <= confidence <= 1.0:
                     raise ValueError("confidence must be in [0,1]")
@@ -80,17 +80,22 @@ def main() -> None:
                 image_path = safe_file(root, str(row["image_path"]), "image_path")
                 mask_path = safe_file(root, str(row["mask_path"]), "mask_path")
                 with Image.open(image_path) as image:
+                    image_size = image.size
                     image.verify()
                 with Image.open(mask_path) as mask:
+                    mask_size = mask.size
                     mask.verify()
-                # Keep only paths relative to the private data root.
+                if image_size != mask_size:
+                    raise ValueError(f"image/mask dimensions differ: {image_size} vs {mask_size}")
+
                 image_rel = image_path.relative_to(root).as_posix()
                 mask_rel = mask_path.relative_to(root).as_posix()
+                queue_task = task
                 accepted.append({
+                    "task": task,
                     "image_path": image_rel,
                     "mask_path": mask_rel,
-                    # Trainer's patient_id column is a random per-study grouping key,
-                    # never a patient name, MRN, phone number, or other identifier.
+                    # Random per-study grouping key, never a direct patient identifier.
                     "patient_id": group_id,
                     "confidence": confidence,
                 })
@@ -101,12 +106,13 @@ def main() -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=[
-            "image_path", "mask_path", "patient_id", "confidence"
+            "task", "image_path", "mask_path", "patient_id", "confidence"
         ])
         writer.writeheader()
         writer.writerows(accepted)
 
     report = {
+        "task": queue_task,
         "accepted_samples": len(accepted),
         "rejected_samples": len(rejected),
         "distinct_study_groups": len(unique_groups),
@@ -115,9 +121,8 @@ def main() -> None:
         "manifest": str(output_path),
         "rejections": rejected,
         "warning": (
-            "Teacher confidence is not proof of correctness. This is a technical "
-            "filter only; keep a fixed independent test set and do not auto-promote "
-            "candidate weights into the clinical app."
+            "Teacher confidence is not proof of correctness. Keep an independent "
+            "test set and do not auto-promote candidate weights into the clinical app."
         ),
     }
     print(json.dumps(report, indent=2))
