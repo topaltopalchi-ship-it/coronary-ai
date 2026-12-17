@@ -70,7 +70,7 @@ def export_and_verify(repo_id: str, filename: str, output: Path, size: int, fall
     torch.onnx.export(
         model, (example,), str(output), export_params=True, opset_version=17,
         do_constant_folding=True, input_names=["grayscale_normalized"],
-        output_names=["logits"], dynamic_axes=None, dynamo=False,
+        output_names=["logits"],\n        dynamic_axes={"grayscale_normalized": {2: "height", 3: "width"},\n                      "logits": {2: "height", 3: "width"}},\n        dynamo=False,
     )
 
     import onnx
@@ -100,7 +100,7 @@ def export_and_verify(repo_id: str, filename: str, output: Path, size: int, fall
         "source_file": filename,
         "onnx_file": str(output),
         "base_channels": base,
-        "input_shape": [1, 1, size, size],
+        "example_input_shape": [1, 1, size, size],\n        "dynamic_spatial_dimensions": "height and width; each must be divisible by 16",
         "output": "logits; apply sigmoid to obtain per-pixel probabilities",
         "onnx_opset": 17,
         "onnx_checker": "passed",
@@ -108,7 +108,7 @@ def export_and_verify(repo_id: str, filename: str, output: Path, size: int, fall
         "parity_rtol": 1e-3,
         "parity_atol": 1e-4,
         "max_absolute_difference": max_abs,
-        "mean_absolute_difference": mean_abs,
+        "parity_tests": parity,
         "checkpoint_val_metric": checkpoint.get("val_f1", checkpoint.get("val_dice")),
     }
 
