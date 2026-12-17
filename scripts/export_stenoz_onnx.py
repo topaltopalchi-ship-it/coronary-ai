@@ -56,11 +56,11 @@ class UNet(nn.Module):
         return self.out(d)
 
 
-def export_one(repo_id: str, filename: str, output: Path, size: int) -> dict:
+def export_one(repo_id: str, filename: str, output: Path, size: int, fallback_base: int) -> dict:
     checkpoint_path = hf_hub_download(repo_id=repo_id, filename=filename)
     # Checkpoints are from the named public project; never load user-supplied files here.
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
-    base = int(checkpoint.get("base", 32))
+    base = int(checkpoint.get("base", fallback_base))
     model = UNet(base=base)
     model.load_state_dict(checkpoint["state"], strict=True)
     model.eval()
@@ -68,27 +68,17 @@ def export_one(repo_id: str, filename: str, output: Path, size: int) -> dict:
     example = torch.zeros((1, 1, size, size), dtype=torch.float32)
     output.parent.mkdir(parents=True, exist_ok=True)
     torch.onnx.export(
-        model,
-        (example,),
-        str(output),
-        export_params=True,
-        opset_version=17,
-        do_constant_folding=True,
-        input_names=["grayscale_normalized"],
-        output_names=["logits"],
-        dynamic_axes=None,
-        dynamo=False,
+        model, (example,), str(output), export_params=True, opset_version=17,
+        do_constant_folding=True, input_names=["grayscale_normalized"],
+        output_names=["logits"], dynamic_axes=None, dynamo=False,
     )
 
     import onnx
     graph = onnx.load(str(output))
     onnx.checker.check_model(graph)
     return {
-        "source_repo": repo_id,
-        "source_file": filename,
-        "onnx_file": str(output),
-        "base_channels": base,
-        "input_shape": [1, 1, size, size],
+        "source_repo": repo_id, "source_file": filename, "onnx_file": str(output),
+        "base_channels": base, "input_shape": [1, 1, size, size],
         "output": "logits; apply sigmoid to obtain per-pixel probabilities",
         "onnx_opset": 17,
         "checkpoint_val_metric": checkpoint.get("val_f1", checkpoint.get("val_dice")),
@@ -106,13 +96,11 @@ def main() -> None:
         raise SystemExit("The first Android validation target is fixed at 512x512; use --size 512.")
     out_dir = Path(args.out_dir)
     reports = [
-        export_one(args.repo_id, "unet_stenosis.pt", out_dir / "stenosis_unet.onnx", args.size),
-        export_one(args.repo_id, "unet_vessel.pt", out_dir / "vessel_unet.onnx", args.size),
+        export_one(args.repo_id, "unet_stenosis.pt", out_dir / "stenosis_unet.onnx", args.size, 32),
+        export_one(args.repo_id, "unet_vessel.pt", out_dir / "vessel_unet.onnx", args.size, 24),
     ]
     import json
-    (out_dir / "export_manifest.json").write_text(
-        json.dumps(reports, indent=2), encoding="utf-8"
-    )
+    (out_dir / "export_manifest.json").write_text(json.dumps(reports, indent=2), encoding="utf-8")
     print(json.dumps(reports, indent=2))
 
 
