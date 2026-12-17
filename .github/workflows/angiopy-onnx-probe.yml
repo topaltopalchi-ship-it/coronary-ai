@@ -50,13 +50,13 @@ jobs:
           cp /tmp/angio-rws/LICENSE.txt /tmp/angiopy-output/ANGIOPY-GPL-3.0-LICENSE.txt
           cp /tmp/angio-rws/segmentation_models_pytorch/LICENSE /tmp/angiopy-output/SEGMENTATION-MODELS-PYTORCH-LICENSE.txt
           cat > /tmp/angiopy-output/PROVENANCE.txt <<'EOF'
-AngioPy source: https://gitlab.com/epfl-center-for-imaging/angiopy/angiopy-segmentation
-Pinned source mirror commit: Entrecote11/angio-rws@7824791d8ec4d18090ff19e2dec2092824332e61
-Official checkpoint: https://zenodo.org/records/13848135
-Checkpoint MD5: bf893ef57adaf39cfee33b25c7c1d87b
-The AngioPy project and checkpoint are identified as GPL-3.0-or-later.
-This is a research feasibility artifact, not a clinical device or diagnosis.
-EOF
+          AngioPy source: https://gitlab.com/epfl-center-for-imaging/angiopy/angiopy-segmentation
+          Pinned source mirror commit: Entrecote11/angio-rws@7824791d8ec4d18090ff19e2dec2092824332e61
+          Official checkpoint: https://zenodo.org/records/13848135
+          Checkpoint MD5: bf893ef57adaf39cfee33b25c7c1d87b
+          The AngioPy project and checkpoint are identified as GPL-3.0-or-later.
+          This is a research feasibility artifact, not a clinical device or diagnosis.
+          EOF
       - name: Upload isolated ONNX probe artifact
         uses: actions/upload-artifact@v4
         with:
