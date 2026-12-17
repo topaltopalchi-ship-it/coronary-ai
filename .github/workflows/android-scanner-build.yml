@@ -47,9 +47,31 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Run preprocessing unit tests
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+        timeout-minutes: 12
+        run: |
+          for attempt in 1 2 3; do
+            set +e
+            gradle --no-daemon --stacktrace :app:testDebugUnitTest 2>&1 | tee /tmp/gradle-tests.log
+            result=${PIPESTATUS[0]}
+            set -e
+            if [ "$result" -eq 0 ]; then exit 0; fi
+            if ! grep -Eqi '429|Too Many Requests' /tmp/gradle-tests.log || [ "$attempt" -eq 3 ]; then exit "$result"; fi
+            echo "Maven Central rate limit detected; retrying tests (attempt $((attempt + 1))/3)..." 
+            sleep $((attempt * 20))
+          done
       - name: Build debug APK with bundled ONNX models
-        run: gradle --no-daemon :app:assembleDebug
+        timeout-minutes: 15
+        run: |
+          for attempt in 1 2 3; do
+            set +e
+            gradle --no-daemon :app:assembleDebug 2>&1 | tee /tmp/gradle-apk.log
+            result=${PIPESTATUS[0]}
+            set -e
+            if [ "$result" -eq 0 ]; then exit 0; fi
+            if ! grep -Eqi '429|Too Many Requests' /tmp/gradle-apk.log || [ "$attempt" -eq 3 ]; then exit "$result"; fi
+            echo "Maven Central rate limit detected; retrying APK build (attempt $((attempt + 1))/3)..." 
+            sleep $((attempt * 20))
+          done
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
