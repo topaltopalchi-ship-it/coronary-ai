@@ -1,5 +1,8 @@
 package com.coronaryai
 
+import android.graphics.Bitmap
+import kotlin.math.roundToInt
+
 /**
  * Matches the preprocessing used by uzbtrust/stenoz src/dlstenosis.py and src/dlseg.py:
  * uint8 grayscale -> float32 -> min/max normalization with 1e-6 epsilon ->
@@ -16,6 +19,38 @@ object StenozPreprocessor {
         val paddedHeight: Int,
         val paddedWidth: Int
     )
+
+    fun prepare(bitmap: Bitmap): PreparedImage {
+        val width = bitmap.width
+        val height = bitmap.height
+        val argb = IntArray(width * height)
+        bitmap.getPixels(argb, 0, width, 0, 0, width, height)
+        val gray = FloatArray(argb.size) { index ->
+            val pixel = argb[index]
+            val red = (pixel shr 16) and 0xff
+            val green = (pixel shr 8) and 0xff
+            val blue = pixel and 0xff
+            (0.299f * red + 0.587f * green + 0.114f * blue).roundToInt().toFloat()
+        }
+        return prepare(gray, height, width)
+    }
+
+    fun cropToOriginal(probabilityMap: FloatArray, prepared: PreparedImage): FloatArray {
+        require(probabilityMap.size == prepared.paddedHeight * prepared.paddedWidth) {
+            "Probability map dimensions do not match the prepared image."
+        }
+        val cropped = FloatArray(prepared.originalHeight * prepared.originalWidth)
+        for (y in 0 until prepared.originalHeight) {
+            System.arraycopy(
+                probabilityMap,
+                y * prepared.paddedWidth,
+                cropped,
+                y * prepared.originalWidth,
+                prepared.originalWidth
+            )
+        }
+        return cropped
+    }
 
     fun prepare(grayPixels: FloatArray, height: Int, width: Int): PreparedImage {
         require(height > 0 && width > 0) { "Image dimensions must be positive." }
