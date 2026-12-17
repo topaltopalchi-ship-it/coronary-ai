@@ -1,0 +1,7 @@
+gradio>=4.44,<6
+spaces>=0.40
+torch==2.8.0
+numpy>=1.26,<2
+Pillow>=10
+scipy>=1.11,<1.15
+huggingface_hub>=0.30
