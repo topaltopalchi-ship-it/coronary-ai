@@ -122,6 +122,7 @@ def main():
     parser.add_argument("--learning-rate", type=float, default=1e-5)
     parser.add_argument("--size", type=int, default=512)
     parser.add_argument("--seed", type=int, default=20261217)
+    parser.add_argument("--label-source", choices=("teacher_pseudo_labels", "existing_annotations"), default="teacher_pseudo_labels", help="Provenance of masks in the manifest")
     args = parser.parse_args()
     if args.epochs < 1 or args.patience < 1 or args.batch_size < 1:
         raise SystemExit("epochs, patience, and batch-size must be positive")
@@ -208,14 +209,15 @@ def main():
         "candidate_test_dice": test_dice,
         "improved_by_at_least_0_005": improved,
         "promotion": "REVIEW_REQUIRED" if improved else "REJECT_NO_VALIDATED_IMPROVEMENT",
-        "warning": "Teacher pseudo-label agreement is not clinical ground truth or clinical validation.",
+        "label_source": args.label_source,
+        "warning": ("Teacher pseudo-label agreement is not clinical ground truth or clinical validation." if args.label_source == "teacher_pseudo_labels" else "Existing paired masks are used as dataset annotations; dataset provenance and patient-level independence still require verification. This is not clinical validation."),
         "history": history,
     }
     if improved:
         candidate = UNet(base)
         candidate.load_state_dict(best_state, strict=True)
         torch.save({"state": best_state, "base": base, "val_dice": best_val,
-                    "task": args.task, "teacher_pseudo_labels": True}, output / f"{args.task}_candidate.pt")
+                    "task": args.task, "label_source": args.label_source}, output / f"{args.task}_candidate.pt")
     (output / f"{args.task}_training_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
     if not improved:
