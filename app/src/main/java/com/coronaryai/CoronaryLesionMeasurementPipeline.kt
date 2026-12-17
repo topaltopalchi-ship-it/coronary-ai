@@ -45,4 +45,48 @@ object CoronaryLesionMeasurementPipeline {
             segmentationThreshold = sampled.threshold
         )
     }
+    data class SeededMeasurement(
+        val extraction: VesselCenterlineExtractor.Result,
+        val measurement: Measurement?
+    )
+
+    /**
+     * Full geometry path for a single unbranched seeded component. Branched
+     * or ambiguous components return a rejected extraction and no measurement.
+     */
+    fun analyzeFromSeed(
+        vesselProbabilities: FloatArray,
+        height: Int,
+        width: Int,
+        seedX: Float,
+        seedY: Float,
+        segmentationThreshold: Float = 0.5f,
+        stenosisThresholdPercent: Float = 50f,
+        referenceWindow: Int = 10,
+        referenceGap: Int = 3
+    ): SeededMeasurement {
+        val extraction = VesselCenterlineExtractor.extract(
+            probabilities = vesselProbabilities,
+            height = height,
+            width = width,
+            seedX = seedX,
+            seedY = seedY,
+            threshold = segmentationThreshold
+        )
+        val measurement = when (extraction) {
+            is VesselCenterlineExtractor.Result.Success -> analyze(
+                vesselProbabilities = vesselProbabilities,
+                height = height,
+                width = width,
+                centerline = extraction.points,
+                segmentationThreshold = segmentationThreshold,
+                stenosisThresholdPercent = stenosisThresholdPercent,
+                referenceWindow = referenceWindow,
+                referenceGap = referenceGap
+            )
+            is VesselCenterlineExtractor.Result.Rejected -> null
+        }
+        return SeededMeasurement(extraction, measurement)
+    }
+
 }
