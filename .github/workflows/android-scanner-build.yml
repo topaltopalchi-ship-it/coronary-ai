@@ -30,11 +30,23 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Python for model export
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Export research models into APK assets
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install huggingface_hub onnx onnxruntime
+          python scripts/export_stenoz_onnx.py --out-dir app/src/main/assets/models
+          test -s app/src/main/assets/models/stenosis_unet.onnx
+          test -s app/src/main/assets/models/vessel_unet.onnx
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
+      - name: Build debug APK with bundled ONNX models
         run: gradle --no-daemon :app:assembleDebug
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -50,8 +62,6 @@ jobs:
         run: |
           TAG="android-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk \
-            --draft \
-            --prerelease \
-            --target "$GITHUB_SHA" \
+            --draft --prerelease --target "$GITHUB_SHA" \
             --title "Coronary AI Android build ${GITHUB_RUN_NUMBER}" \
-            --notes "Automated debug APK build. Research software only; not for clinical diagnosis."
+            --notes "Automated debug APK with research ONNX models. Not for clinical diagnosis."
