@@ -10,7 +10,7 @@ class CoronaryLesionMeasurementPipelineTest {
         val width = 80
         val height = 40
         val probabilities = FloatArray(width * height)
-        // Healthy vessel: seven pixels thick, giving a three-pixel interior
+        // Healthy vessel: seven pixels thick, giving a four-pixel interior
         // distance-transform radius at its centerline after border convention.
         for (x in 2..70) {
             for (y in 12..18) probabilities[y * width + x] = 0.95f
