@@ -1,0 +1,24 @@
+name: Validate Hugging Face ZeroGPU wrapper
+
+on:
+  push:
+    branches:
+      - research/hf-zerogpu-api-v1
+    paths:
+      - "deployment/hf_zerogpu/**"
+      - ".github/workflows/validate-hf-zerogpu.yml"
+  pull_request:
+    paths:
+      - "deployment/hf_zerogpu/**"
+      - ".github/workflows/validate-hf-zerogpu.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Compile Python files
+        run: python -m py_compile deployment/hf_zerogpu/app.py deployment/hf_zerogpu/unet.py
