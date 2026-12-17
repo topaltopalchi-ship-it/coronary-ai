@@ -22,7 +22,7 @@ class StenozPreprocessorTest {
         // Normalization uses (value - min) / (max - min + 1e-6).
         assertEquals(0f, prepared.values[0], 0f)
         assertEquals(1f / (5f + 1e-6f), prepared.values[1], 1e-6f)
-        assertEquals(1f / (5f + 1e-6f), prepared.values[1 * 16 + 2], 1e-6f)
+        assertEquals(5f / (5f + 1e-6f), prepared.values[1 * 16 + 2], 1e-6f)
 
         // NumPy reflect does not repeat the edge: x=3 maps to x=1,
         // and y=2 maps to y=0 for a two-row input.
