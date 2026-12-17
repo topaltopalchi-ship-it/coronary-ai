@@ -79,11 +79,15 @@ def main() -> None:
                 continue
             try:
                 with Image.open(image_path) as im:
+                    image_size = im.size
                     im.verify()
                 with Image.open(mask_path) as mk:
+                    mask_size = mk.size
                     mk.verify()
+                if image_size != mask_size:
+                    raise ValueError(f"image/mask dimensions differ: {image_size} vs {mask_size}")
             except Exception as exc:
-                raise SystemExit(f"Unreadable pair {image_path.name}: {exc}")
+                raise SystemExit(f"Invalid image/mask pair {image_path.name}: {exc}")
             rows.append({
                 "split": split,
                 "image_path": image_path.relative_to(root).as_posix(),
