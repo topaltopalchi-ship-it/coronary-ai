@@ -32,6 +32,32 @@ class StenozOnnxEngine(
         val probabilities: FloatArray
     )
 
+    data class FrameAnalysis(
+        val stenosis: ProbabilityMap,
+        val vessels: ProbabilityMap
+    )
+
+    /**
+     * Full single-frame path: Android Bitmap -> reference preprocessing ->
+     * both ONNX models -> crop padded borders back to the original frame.
+     * Each call handles only this frame; no patient identity is used.
+     */
+    fun analyzeFrame(bitmap: android.graphics.Bitmap): FrameAnalysis {
+        val prepared = StenozPreprocessor.prepare(bitmap)
+        val stenosisPadded = detectStenosis(
+            prepared.values, prepared.paddedHeight, prepared.paddedWidth
+        )
+        val vesselsPadded = segmentVessels(
+            prepared.values, prepared.paddedHeight, prepared.paddedWidth
+        )
+        val stenosis = StenozPreprocessor.cropToOriginal(stenosisPadded.probabilities, prepared)
+        val vessels = StenozPreprocessor.cropToOriginal(vesselsPadded.probabilities, prepared)
+        return FrameAnalysis(
+            stenosis = ProbabilityMap(prepared.originalHeight, prepared.originalWidth, stenosis),
+            vessels = ProbabilityMap(prepared.originalHeight, prepared.originalWidth, vessels)
+        )
+    }
+
     fun detectStenosis(normalizedPaddedGray: FloatArray, height: Int, width: Int): ProbabilityMap =
         run(stenosisSession, normalizedPaddedGray, height, width)
 
