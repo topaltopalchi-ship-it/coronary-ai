@@ -17,7 +17,7 @@ from PIL import Image
 
 REQUIRED = {
     "sample_id", "study_group_id", "image_path", "mask_path",
-    "teacher_model", "confidence", "inference_status", "quality_passed",
+    "teacher_model", "task", "confidence", "inference_status", "quality_passed",
 }
 
 
