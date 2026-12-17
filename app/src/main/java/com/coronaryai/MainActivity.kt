@@ -18,6 +18,9 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +59,7 @@ private fun ScannerScreen() {
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var status by remember { mutableStateOf("برای شروع، دسترسی دوربین را بررسی کنید.") }
     var analysis by remember { mutableStateOf("هنوز تصویری تحلیل نشده است.") }
+    var overlay by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
     var hasPermission by remember {
         mutableStateOf(
@@ -96,6 +100,7 @@ private fun ScannerScreen() {
                     engine = engineRef.get()
                 }
                 val result = requireNotNull(engine).analyzeFrame(input)
+                val renderedOverlay = ProbabilityOverlay.create(input, result.stenosis, result.vessels)
                 val stenosisMax = result.stenosis.probabilities.maxOrNull() ?: 0f
                 val vesselMax = result.vessels.probabilities.maxOrNull() ?: 0f
                 val stenosisCount = result.stenosis.probabilities.count { it >= 0.5f }
@@ -113,8 +118,10 @@ private fun ScannerScreen() {
                     String.format(Locale.US, "%.1f", 100f * vesselCount / total) + "٪" +
                     "\nاین‌ها خروجی خام پژوهشی‌اند، نه درصد تنگی یا تشخیص پزشکی."
                 mainHandler.post {
+                    overlay?.recycle()
+                    overlay = renderedOverlay
                     analysis = report
-                    status = "اجرای هر دو مدل روی تصویر تمام شد."
+                    status = "اجرای هر دو مدل تمام شد؛ نقشه رنگی پژوهشی آماده است."
                     busy = false
                     resized?.recycle()
                     if (!bitmap.isRecycled) bitmap.recycle()
@@ -223,6 +230,14 @@ private fun ScannerScreen() {
             }
 
             Text(status, style = MaterialTheme.typography.bodyMedium)
+            overlay?.let { rendered ->
+                Image(
+                    bitmap = rendered.asImageBitmap(),
+                    contentDescription = "نقشه احتمال پژوهشی؛ سبز: رگ، قرمز: احتمال ضایعه",
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentScale = ContentScale.Fit
+                )
+            }
             Text(analysis, style = MaterialTheme.typography.bodySmall)
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
