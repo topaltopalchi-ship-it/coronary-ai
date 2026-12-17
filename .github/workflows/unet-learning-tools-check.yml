@@ -9,6 +9,7 @@ on:
       - "scripts/test_prepare_teacher_queue.py"
       - "scripts/train_unet_teacher_student.py"
       - "scripts/prepare_existing_stenosis_dataset.py"
+      - "scripts/test_prepare_existing_stenosis_dataset.py"
       - "notebooks/coronary_ai_unet_teacher_student_colab.ipynb"
       - "notebooks/coronary_ai_unet_no_drive_upload.ipynb"
       - ".github/workflows/unet-learning-tools-check.yml"
@@ -32,3 +33,5 @@ jobs:
         run: python -m py_compile scripts/prepare_teacher_queue.py scripts/test_prepare_teacher_queue.py scripts/train_unet_teacher_student.py scripts/prepare_existing_stenosis_dataset.py
       - name: Test pseudo-label queue gates
         run: python scripts/test_prepare_teacher_queue.py
+      - name: Test existing stenosis dataset preparation
+        run: python scripts/test_prepare_existing_stenosis_dataset.py
