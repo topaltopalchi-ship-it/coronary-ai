@@ -36,12 +36,12 @@ class VesselRadiusSamplerTest {
         val centerline = listOf(LesionProfileAnalyzer.PixelPoint(10f, 5f))
 
         val result = VesselRadiusSampler.sample(
-            mask, height, width, centerline, threshold = 0.8f
+            mask, height, width, centerline, threshold = 0.6f
         )
+        assertEquals(4f, result.radiiPixels.single(), 0.001f)
 
         assertThrows(IllegalArgumentException::class.java) {
             // The centerline is not inside the mask at this stricter threshold.
-            result.radiiPixels.single()
             VesselRadiusSampler.sample(mask, height, width, centerline, threshold = 0.8f)
         }
     }
