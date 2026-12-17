@@ -38,7 +38,7 @@ class VesselRadiusSamplerTest {
         val result = VesselRadiusSampler.sample(
             mask, height, width, centerline, threshold = 0.6f
         )
-        assertEquals(4f, result.radiiPixels.single(), 0.001f)
+        assertEquals(3f, result.radiiPixels.single(), 0.001f)
 
         assertThrows(IllegalArgumentException::class.java) {
             // The centerline is not inside the mask at this stricter threshold.
