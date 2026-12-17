@@ -34,7 +34,7 @@ object VesselCenterlineExtractor {
         seedY: Float,
         threshold: Float = 0.5f,
         minimumComponentPixels: Int = 20,
-        maximumIterations: Int = 256
+        maximumIterations: Int = 1024
     ): Result {
         require(height > 0 && width > 0) { "Image dimensions must be positive." }
         require(probabilities.size == height * width) {
@@ -48,10 +48,12 @@ object VesselCenterlineExtractor {
             "Component size and iteration limit must be positive."
         }
 
+        if (!seedX.isFinite() || !seedY.isFinite()) {
+            return Result.Rejected(Failure.INVALID_SEED)
+        }
         val sx = seedX.roundToInt()
         val sy = seedY.roundToInt()
-        if (!seedX.isFinite() || !seedY.isFinite() ||
-            sx !in 0 until width || sy !in 0 until height ||
+        if (sx !in 0 until width || sy !in 0 until height ||
             probabilities[sy * width + sx] < threshold
         ) {
             return Result.Rejected(Failure.INVALID_SEED)
