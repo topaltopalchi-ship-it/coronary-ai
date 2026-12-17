@@ -1,0 +1,48 @@
+name: Export Stenoz models to ONNX (CPU)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out research branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install CPU export dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install huggingface_hub onnx
+
+      - name: Export both Stenoz checkpoints
+        run: python scripts/export_stenoz_onnx.py
+
+      - name: Report generated model sizes
+        run: |
+          du -h artifacts/stenoz_onnx/*.onnx
+          python - <<'PY'
+          from pathlib import Path
+          for path in sorted(Path("artifacts/stenoz_onnx").glob("*.onnx")):
+              size_mb = path.stat().st_size / (1024 * 1024)
+              print(f"{path.name}: {size_mb:.1f} MB")
+          PY
+
+      - name: Save ONNX files for verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: stenoz-onnx-research-build
+          path: artifacts/stenoz_onnx/
+          retention-days: 3
+          if-no-files-found: error
