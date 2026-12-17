@@ -26,10 +26,10 @@ class QueueValidatorTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def record(self, **overrides):
+    def record(self, index=1, **overrides):
         row = {
-            "sample_id": "sample-1",
-            "study_group_id": "random-study-group-a",
+            "sample_id": f"sample-{index}",
+            "study_group_id": f"random-study-group-{index}",
             "image_path": "images/frame.png",
             "mask_path": "masks/mask.png",
             "teacher_model": "test-teacher@1",
@@ -40,6 +40,9 @@ class QueueValidatorTests(unittest.TestCase):
         row.update(overrides)
         return row
 
+    def five_valid_studies(self):
+        return [self.record(index=i) for i in range(1, 6)]
+
     def run_queue(self, rows):
         self.queue.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
         return subprocess.run(
@@ -48,26 +51,34 @@ class QueueValidatorTests(unittest.TestCase):
             text=True, capture_output=True,
         )
 
-    def test_accepts_valid_sample_and_writes_manifest(self):
-        result = self.run_queue([self.record()])
+    def test_accepts_five_independent_studies_and_writes_manifest(self):
+        result = self.run_queue(self.five_valid_studies())
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertTrue(self.manifest.is_file())
-        self.assertIn("training_ready", result.stdout)
+        self.assertIn('"training_ready": true', result.stdout)
 
     def test_rejects_low_confidence(self):
-        result = self.run_queue([self.record(confidence=0.65)])
+        rows = self.five_valid_studies()
+        rows[0]["confidence"] = 0.65
+        result = self.run_queue(rows)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("below confidence admission threshold", result.stdout)
 
     def test_rejects_path_traversal(self):
-        result = self.run_queue([self.record(image_path="../outside.png")])
+        rows = self.five_valid_studies()
+        rows[0]["image_path"] = "../outside.png"
+        result = self.run_queue(rows)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("escapes data-root", result.stdout)
 
-    def test_rejects_duplicate_sample_id(self):
-        result = self.run_queue([self.record(), self.record(study_group_id="random-study-group-b")])
+    def test_rejects_duplicate_sample_id_without_losing_five_valid_studies(self):
+        rows = self.five_valid_studies()
+        rows.append(self.record(index=6, sample_id="sample-1"))
+        result = self.run_queue(rows)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertIn("duplicate sample_id", result.stdout)
+        self.assertIn('"accepted_samples": 5', result.stdout)
+        self.assertIn('"rejected_samples": 1', result.stdout)
 
 
 if __name__ == "__main__":
