@@ -8,6 +8,8 @@ on:
       - "scripts/prepare_teacher_queue.py"
       - "scripts/test_prepare_teacher_queue.py"
       - "scripts/train_unet_teacher_student.py"
+      - "scripts/prepare_existing_stenosis_dataset.py"
+      - "notebooks/coronary_ai_unet_teacher_student_colab.ipynb"
       - ".github/workflows/unet-learning-tools-check.yml"
   workflow_dispatch:
 
@@ -26,6 +28,6 @@ jobs:
       - name: Install minimal test dependency
         run: python -m pip install --disable-pip-version-check Pillow
       - name: Check Python syntax
-        run: python -m py_compile scripts/prepare_teacher_queue.py scripts/test_prepare_teacher_queue.py scripts/train_unet_teacher_student.py
+        run: python -m py_compile scripts/prepare_teacher_queue.py scripts/test_prepare_teacher_queue.py scripts/train_unet_teacher_student.py scripts/prepare_existing_stenosis_dataset.py
       - name: Test pseudo-label queue gates
         run: python scripts/test_prepare_teacher_queue.py
