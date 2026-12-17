@@ -41,7 +41,7 @@ One JSON object per line, with these fields:
 Example (paths are illustrative only; never place patient data in this repo):
 
 ```json
-{"sample_id":"s_001","study_group_id":"g_anon_01","image_path":"images/frame_001.png","mask_path":"masks/frame_001.png","teacher_model":"teacher-name@version","confidence":0.97,"inference_status":"success","quality_passed":true}
+{"sample_id":"s_001","study_group_id":"g_anon_01","image_path":"images/frame_001.png","mask_path":"masks/frame_001.png","teacher_model":"teacher-name@version","task":"stenosis","confidence":0.97,"inference_status":"success","quality_passed":true}
 ```
 
 ## Important limitations
@@ -50,7 +50,7 @@ Example (paths are illustrative only; never place patient data in this repo):
 - GitHub Actions is not configured to train on private medical data.
 - Free GPU availability is not guaranteed; Cloudflare Workers AI is an
   inference service, not a PyTorch U-Net training environment.
-- Automatic candidate promotion is intentionally disabled. A high teacher
+- The training script rejects a manifest whose task does not match `--task`.\n- Automatic candidate promotion is intentionally disabled. A high teacher
   confidence score does not establish clinical correctness.
 - Do not upload identifiable patient data to GitHub or an unapproved public
   service. Use an appropriately secured, authorized environment.
