@@ -1,0 +1,60 @@
+name: AngioPy ONNX Feasibility Probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Coronary AI research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Get pinned AngioPy source
+        run: |
+          git clone https://github.com/Entrecote11/angio-rws.git /tmp/angio-rws
+          git -C /tmp/angio-rws checkout 7824791d8ec4d18090ff19e2dec2092824332e61
+          test -f /tmp/angio-rws/predict.py
+          test -f /tmp/angio-rws/segmentation_models_pytorch/segmentation_models_pytorch/__init__.py
+      - name: Install CPU export dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.0.1 torchvision==0.15.2 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install timm==0.9.6 pretrainedmodels==0.7.4 efficientnet-pytorch==0.7.1 onnx==1.16.2 onnxruntime==1.20.0 numpy==1.26.4
+      - name: Download and verify official AngioPy checkpoint
+        run: |
+          mkdir -p /tmp/angiopy-output
+          curl --fail --location --retry 3 --retry-delay 10 \
+            "https://zenodo.org/records/13848135/files/modelWeights-InternalData-inceptionresnetv2-fold2-e40-b10-a4.pth?download=1" \
+            --output /tmp/angiopy-checkpoint.pth
+          echo "bf893ef57adaf39cfee33b25c7c1d87b  /tmp/angiopy-checkpoint.pth" | md5sum --check -
+      - name: Export ONNX and compare with PyTorch
+        run: |
+          python scripts/export_angiopy_onnx.py \
+            --source-dir /tmp/angio-rws \
+            --weights /tmp/angiopy-checkpoint.pth \
+            --out-dir /tmp/angiopy-output
+          cp /tmp/angio-rws/LICENSE.txt /tmp/angiopy-output/ANGIOPY-GPL-3.0-LICENSE.txt
+          cp /tmp/angio-rws/segmentation_models_pytorch/LICENSE /tmp/angiopy-output/SEGMENTATION-MODELS-PYTORCH-LICENSE.txt
+          cat > /tmp/angiopy-output/PROVENANCE.txt <<'EOF'
+AngioPy source: https://gitlab.com/epfl-center-for-imaging/angiopy/angiopy-segmentation
+Pinned source mirror commit: Entrecote11/angio-rws@7824791d8ec4d18090ff19e2dec2092824332e61
+Official checkpoint: https://zenodo.org/records/13848135
+Checkpoint MD5: bf893ef57adaf39cfee33b25c7c1d87b
+The AngioPy project and checkpoint are identified as GPL-3.0-or-later.
+This is a research feasibility artifact, not a clinical device or diagnosis.
+EOF
+      - name: Upload isolated ONNX probe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: angiopy-onnx-feasibility
+          path: /tmp/angiopy-output/*
+          if-no-files-found: error
+          retention-days: 7
