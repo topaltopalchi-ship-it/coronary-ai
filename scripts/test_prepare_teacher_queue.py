@@ -20,6 +20,7 @@ class QueueValidatorTests(unittest.TestCase):
         (self.root / "masks").mkdir()
         Image.new("L", (16, 16), 120).save(self.root / "images" / "frame.png")
         Image.new("L", (16, 16), 255).save(self.root / "masks" / "mask.png")
+        Image.new("L", (12, 16), 255).save(self.root / "masks" / "wrong-size.png")
         self.queue = self.root / "queue.jsonl"
         self.manifest = self.root / "out" / "manifest.csv"
 
@@ -33,6 +34,7 @@ class QueueValidatorTests(unittest.TestCase):
             "image_path": "images/frame.png",
             "mask_path": "masks/mask.png",
             "teacher_model": "test-teacher@1",
+            "task": "stenosis",
             "confidence": 0.97,
             "inference_status": "success",
             "quality_passed": True,
@@ -51,11 +53,12 @@ class QueueValidatorTests(unittest.TestCase):
             text=True, capture_output=True,
         )
 
-    def test_accepts_five_independent_studies_and_writes_manifest(self):
+    def test_accepts_five_independent_studies_and_writes_task_manifest(self):
         result = self.run_queue(self.five_valid_studies())
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertTrue(self.manifest.is_file())
         self.assertIn('"training_ready": true', result.stdout)
+        self.assertIn("task,image_path,mask_path,patient_id,confidence", self.manifest.read_text())
 
     def test_rejects_low_confidence(self):
         rows = self.five_valid_studies()
@@ -79,6 +82,20 @@ class QueueValidatorTests(unittest.TestCase):
         self.assertIn("duplicate sample_id", result.stdout)
         self.assertIn('"accepted_samples": 5', result.stdout)
         self.assertIn('"rejected_samples": 1', result.stdout)
+
+    def test_rejects_mixed_stenosis_and_vessel_tasks(self):
+        rows = self.five_valid_studies()
+        rows[4]["task"] = "vessel"
+        result = self.run_queue(rows)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("mixed tasks in one queue", result.stdout)
+
+    def test_rejects_image_mask_dimension_mismatch(self):
+        rows = self.five_valid_studies()
+        rows[0]["mask_path"] = "masks/wrong-size.png"
+        result = self.run_queue(rows)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("image/mask dimensions differ", result.stdout)
 
 
 if __name__ == "__main__":
