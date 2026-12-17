@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Export the public Stenoz PyTorch checkpoints to fixed-shape ONNX for Android.
+"""Export and numerically verify public Stenoz checkpoints as ONNX for Android.
 
-This is an export utility, not a clinical application. It exports both the
-stenosis heatmap model and the vessel segmentation model at 1x1x512x512.
+This is a research conversion check, not a clinical application or validation.
 """
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn as nn
 from huggingface_hub import hf_hub_download
@@ -26,7 +27,7 @@ def cblock(cin: int, cout: int) -> nn.Sequential:
 
 
 class UNet(nn.Module):
-    """Must remain layer-for-layer compatible with uzbtrust/stenoz src/unet.py."""
+    """Layer-for-layer compatible with uzbtrust/stenoz src/unet.py."""
 
     def __init__(self, base: int = 32):
         super().__init__()
@@ -56,17 +57,16 @@ class UNet(nn.Module):
         return self.out(d)
 
 
-def export_one(repo_id: str, filename: str, output: Path, size: int, fallback_base: int) -> dict:
+def export_and_verify(repo_id: str, filename: str, output: Path, size: int, fallback_base: int) -> dict:
     checkpoint_path = hf_hub_download(repo_id=repo_id, filename=filename)
-    # Checkpoints are from the named public project; never load user-supplied files here.
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     base = int(checkpoint.get("base", fallback_base))
     model = UNet(base=base)
     model.load_state_dict(checkpoint["state"], strict=True)
     model.eval()
 
-    example = torch.zeros((1, 1, size, size), dtype=torch.float32)
     output.parent.mkdir(parents=True, exist_ok=True)
+    example = torch.zeros((1, 1, size, size), dtype=torch.float32)
     torch.onnx.export(
         model, (example,), str(output), export_params=True, opset_version=17,
         do_constant_folding=True, input_names=["grayscale_normalized"],
@@ -74,13 +74,41 @@ def export_one(repo_id: str, filename: str, output: Path, size: int, fallback_ba
     )
 
     import onnx
+    import onnxruntime as ort
     graph = onnx.load(str(output))
     onnx.checker.check_model(graph)
+
+    # Deterministic non-constant test input, independent of clinical images.
+    rng = np.random.default_rng(20261217)
+    test_input = rng.random((1, 1, size, size), dtype=np.float32)
+    with torch.inference_mode():
+        torch_output = model(torch.from_numpy(test_input)).cpu().numpy()
+    session = ort.InferenceSession(str(output), providers=["CPUExecutionProvider"])
+    onnx_output = session.run(["logits"], {"grayscale_normalized": test_input})[0]
+
+    max_abs = float(np.max(np.abs(torch_output - onnx_output)))
+    mean_abs = float(np.mean(np.abs(torch_output - onnx_output)))
+    close = bool(np.allclose(torch_output, onnx_output, rtol=1e-3, atol=1e-4))
+    if not close:
+        raise RuntimeError(
+            f"PyTorch/ONNX parity failed for {filename}: max_abs={max_abs:.8g}, "
+            f"mean_abs={mean_abs:.8g}"
+        )
+
     return {
-        "source_repo": repo_id, "source_file": filename, "onnx_file": str(output),
-        "base_channels": base, "input_shape": [1, 1, size, size],
+        "source_repo": repo_id,
+        "source_file": filename,
+        "onnx_file": str(output),
+        "base_channels": base,
+        "input_shape": [1, 1, size, size],
         "output": "logits; apply sigmoid to obtain per-pixel probabilities",
         "onnx_opset": 17,
+        "onnx_checker": "passed",
+        "pytorch_onnx_parity": "passed",
+        "parity_rtol": 1e-3,
+        "parity_atol": 1e-4,
+        "max_absolute_difference": max_abs,
+        "mean_absolute_difference": mean_abs,
         "checkpoint_val_metric": checkpoint.get("val_f1", checkpoint.get("val_dice")),
     }
 
@@ -91,15 +119,14 @@ def main() -> None:
     parser.add_argument("--size", type=int, default=512)
     parser.add_argument("--repo-id", default="uzbtrust/stenoz-coronary-stenosis-unet")
     args = parser.parse_args()
-
     if args.size != 512:
         raise SystemExit("The first Android validation target is fixed at 512x512; use --size 512.")
+
     out_dir = Path(args.out_dir)
     reports = [
-        export_one(args.repo_id, "unet_stenosis.pt", out_dir / "stenosis_unet.onnx", args.size, 32),
-        export_one(args.repo_id, "unet_vessel.pt", out_dir / "vessel_unet.onnx", args.size, 24),
+        export_and_verify(args.repo_id, "unet_stenosis.pt", out_dir / "stenosis_unet.onnx", args.size, 32),
+        export_and_verify(args.repo_id, "unet_vessel.pt", out_dir / "vessel_unet.onnx", args.size, 24),
     ]
-    import json
     (out_dir / "export_manifest.json").write_text(json.dumps(reports, indent=2), encoding="utf-8")
     print(json.dumps(reports, indent=2))
 
