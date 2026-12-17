@@ -2,6 +2,12 @@ name: Export Stenoz models to ONNX (CPU)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - research/on-device-onnx-stenoz-v1
+    paths:
+      - "scripts/export_stenoz_onnx.py"
+      - ".github/workflows/export-stenoz-onnx.yml"
 
 permissions:
   contents: read
