@@ -127,10 +127,12 @@ def main():
     root = Path(args.data_root).resolve()
     with open(args.manifest, newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
-    required = {"image_path", "mask_path", "patient_id"}
+    required = {"task", "image_path", "mask_path", "patient_id"}
     if not rows or not required.issubset(rows[0]):
         raise SystemExit(f"Manifest must contain columns: {sorted(required)}")
     for row in rows:
+        if row["task"].strip().lower() != args.task:
+            raise SystemExit(f"Manifest task {row['task']!r} does not match requested --task {args.task!r}.")
         if not row["patient_id"].strip():
             raise SystemExit("Every row must have a non-empty patient_id for patient-wise splitting.")
         for field in ("image_path", "mask_path"):
