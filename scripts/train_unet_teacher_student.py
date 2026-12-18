@@ -38,6 +38,14 @@ def load_mask(path: Path, size: int) -> torch.Tensor:
     return torch.from_numpy(array[None, ...])
 
 
+def load_valid_mask(path: Path | None, size: int) -> torch.Tensor:
+    if path is None:
+        return torch.ones((1, size, size), dtype=torch.float32)
+    image = Image.open(path).convert("L").resize((size, size), Image.Resampling.NEAREST)
+    array = (np.asarray(image, dtype=np.float32) >= 128).astype(np.float32)
+    return torch.from_numpy(array[None, ...])
+
+
 class ManifestDataset(Dataset):
     def __init__(self, rows, root: Path, size: int):
         self.rows, self.root, self.size = rows, root, size
@@ -49,10 +57,15 @@ class ManifestDataset(Dataset):
         row = self.rows[index]
         image = load_gray(self.root / row["image_path"], self.size)
         mask = load_mask(self.root / row["mask_path"], self.size)
+        valid_rel = (row.get("valid_mask_path") or "").strip()
+        valid_path = self.root / valid_rel if valid_rel else None
+        if valid_path is not None and (self.root not in valid_path.resolve().parents or not valid_path.is_file()):
+            raise ValueError(f"Missing or unsafe valid_mask_path: {valid_rel}")
+        valid = load_valid_mask(valid_path, self.size)
         confidence = float(row.get("confidence") or 1.0)
         if not 0.0 < confidence <= 1.0:
             raise ValueError("confidence must be in (0, 1]")
-        return image, mask, torch.tensor(confidence, dtype=torch.float32)
+        return image, mask, valid, torch.tensor(confidence, dtype=torch.float32)
 
 
 def grouped_split(rows, seed: int):
@@ -76,18 +89,26 @@ def grouped_split(rows, seed: int):
     )
 
 
-def dice_scores(logits, target, threshold=0.5):
-    """Return one Dice score per image, independent of batch composition."""
-    pred = (torch.sigmoid(logits) >= threshold).float()
+def dice_scores(logits, target, valid_mask=None, threshold=0.5):
+    """Return one valid-pixel Dice score per image, independent of batch composition."""
+    if valid_mask is None:
+        valid_mask = torch.ones_like(target)
+    pred = (torch.sigmoid(logits) >= threshold).float() * valid_mask
+    target = target * valid_mask
     dims = (1, 2, 3)
     intersection = (pred * target).sum(dims)
     denom = pred.sum(dims) + target.sum(dims)
     return (2 * intersection + 1e-6) / (denom + 1e-6)
 
 
-def loss_fn(logits, target, confidence):
-    bce = F.binary_cross_entropy_with_logits(logits, target, reduction="none").mean((1, 2, 3))
-    probs = torch.sigmoid(logits)
+def loss_fn(logits, target, confidence, valid_mask=None):
+    if valid_mask is None:
+        valid_mask = torch.ones_like(target)
+    valid_count = valid_mask.sum((1, 2, 3)).clamp_min(1.0)
+    bce_map = F.binary_cross_entropy_with_logits(logits, target, reduction="none")
+    bce = (bce_map * valid_mask).sum((1, 2, 3)) / valid_count
+    probs = torch.sigmoid(logits) * valid_mask
+    target = target * valid_mask
     intersection = (probs * target).sum((1, 2, 3))
     denom = probs.sum((1, 2, 3)) + target.sum((1, 2, 3))
     dice_loss = 1.0 - (2 * intersection + 1e-6) / (denom + 1e-6)
@@ -100,9 +121,9 @@ def evaluate(model, loader, device):
     model.eval()
     score_sum = 0.0
     sample_count = 0
-    for images, masks, _ in loader:
-        images, masks = images.to(device), masks.to(device)
-        batch_scores = dice_scores(model(images), masks)
+    for images, masks, valid_masks, _ in loader:
+        images, masks, valid_masks = images.to(device), masks.to(device), valid_masks.to(device)
+        batch_scores = dice_scores(model(images), masks, valid_masks)
         score_sum += float(batch_scores.sum().item())
         sample_count += int(batch_scores.numel())
     # Weight every frame equally; the final partial batch must not count as a full batch.
@@ -141,10 +162,15 @@ def main():
             raise SystemExit(f"Manifest task {row['task']!r} does not match requested --task {args.task!r}.")
         if not row["patient_id"].strip():
             raise SystemExit("Every row must have a non-empty patient_id for patient-wise splitting.")
-        for field in ("image_path", "mask_path"):
-            path = (root / row[field]).resolve()
+        for field in ("image_path", "mask_path", "valid_mask_path"):
+            relative = (row.get(field) or "").strip()
+            if not relative:
+                if field == "valid_mask_path":
+                    continue
+                raise SystemExit(f"Manifest field {field} is empty.")
+            path = (root / relative).resolve()
             if root not in path.parents or not path.is_file():
-                raise SystemExit(f"Missing or unsafe {field}: {row[field]}")
+                raise SystemExit(f"Missing or unsafe {field}: {relative}")
 
     train_rows, val_rows, test_rows = grouped_split(rows, args.seed)
     train_ds = ManifestDataset(train_rows, root, args.size)
@@ -172,10 +198,13 @@ def main():
     for epoch in range(1, args.epochs + 1):
         model.train()
         train_losses = []
-        for images, masks, confidence in train_loader:
-            images, masks, confidence = images.to(device), masks.to(device), confidence.to(device)
+        for images, masks, valid_masks, confidence in train_loader:
+            images = images.to(device)
+            masks = masks.to(device)
+            valid_masks = valid_masks.to(device)
+            confidence = confidence.to(device)
             optimizer.zero_grad(set_to_none=True)
-            loss = loss_fn(model(images), masks, confidence)
+            loss = loss_fn(model(images), masks, confidence, valid_masks)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
@@ -202,7 +231,8 @@ def main():
         "task": args.task,
         "source_checkpoint": filename,
         "device": str(device),
-        "patients_total": len({r["patient_id"] for r in rows}),
+        "split_groups_total": len({r["patient_id"] for r in rows}),
+        "split_group_note": "For CARDIAG conversion, patient_id contains pseudonymous acquisition-center groups, not individual patient identifiers.",
         "samples": {"train": len(train_rows), "validation": len(val_rows), "test": len(test_rows)},
         "baseline_validation_dice": baseline_val,
         "candidate_validation_dice": best_val,
