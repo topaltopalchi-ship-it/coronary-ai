@@ -3,19 +3,23 @@ package com.coronaryai.syntax
 /**
  * Typed interview foundation for the bilingual, hybrid SYNTAX assistant.
  *
- * Important: this file deliberately does NOT calculate either score.
- * The scoring engine must be implemented only after its complete rules,
- * segment weights, licensing, and reference test cases have been verified.
+ * This file deliberately does NOT calculate either score. The scoring engine
+ * must wait until the complete rules, segment weights, licensing, and
+ * authoritative reference test cases have been verified.
  */
 enum class InterviewLanguage { PERSIAN, ENGLISH }
-
 enum class RequestedScore { ANATOMICAL_I, CLINICAL_II, BOTH }
-
 enum class CoronaryDominance { RIGHT, LEFT }
-
 enum class Sex { FEMALE, MALE }
-
 enum class YesNoUnknown { YES, NO, UNKNOWN }
+
+enum class SideBranchCategory {
+    NONE,
+    SMALLER_THAN_1_5_MM,
+    AT_LEAST_1_5_MM,
+    BOTH_SMALL_AND_LARGE,
+    UNKNOWN
+}
 
 data class ClinicalProfile(
     val ageYears: Int? = null,
@@ -32,9 +36,11 @@ data class LesionFeatures(
     val occlusionAgeOverThreeMonths: YesNoUnknown = YesNoUnknown.UNKNOWN,
     val bluntStump: YesNoUnknown = YesNoUnknown.UNKNOWN,
     val bridgingCollaterals: YesNoUnknown = YesNoUnknown.UNKNOWN,
-    val firstDistalSegmentVisible: YesNoUnknown = YesNoUnknown.UNKNOWN,
-    val sideBranchInvolvement: YesNoUnknown = YesNoUnknown.UNKNOWN,
+    val firstDistalSegmentBeyondOcclusionId: String? = null,
+    val nonVisualizedSegmentsBeforeFirstVisibleDistalSegment: Int? = null,
+    val sideBranchCategory: SideBranchCategory = SideBranchCategory.UNKNOWN,
     val trifurcation: YesNoUnknown = YesNoUnknown.UNKNOWN,
+    val trifurcationDiseasedSegmentCount: Int? = null,
     val bifurcation: YesNoUnknown = YesNoUnknown.UNKNOWN,
     val medinaClassification: String? = null,
     val bifurcationAngleBelow70Degrees: YesNoUnknown = YesNoUnknown.UNKNOWN,
@@ -43,7 +49,7 @@ data class LesionFeatures(
     val lesionLengthOver20Mm: YesNoUnknown = YesNoUnknown.UNKNOWN,
     val heavyCalcification: YesNoUnknown = YesNoUnknown.UNKNOWN,
     val thrombus: YesNoUnknown = YesNoUnknown.UNKNOWN,
-    val diffuseDiseaseOrSmallVessel: YesNoUnknown = YesNoUnknown.UNKNOWN
+    val diffuseDiseaseSmallVesselSegmentCount: Int? = null
 )
 
 data class CoronaryLesion(
@@ -52,7 +58,17 @@ data class CoronaryLesion(
     val stenosisPercent: Int? = null,
     val referenceVesselDiameterMm: Double? = null,
     val features: LesionFeatures = LesionFeatures()
-)
+) {
+    /**
+     * Eligibility flag only; it is not a score.
+     * The published anatomical definition uses >50% stenosis in a vessel
+     * >1.5 mm. Boundary cases must be checked against the adopted official
+     * calculator/tutorial before clinical release.
+     */
+    fun meetsPublishedAnatomicalEligibility(): Boolean =
+        (stenosisPercent ?: return false) > 50 &&
+            (referenceVesselDiameterMm ?: return false) > 1.5
+}
 
 data class SyntaxInterviewDraft(
     val language: InterviewLanguage = InterviewLanguage.PERSIAN,
@@ -74,8 +90,10 @@ enum class QuestionId {
     BLUNT_STUMP,
     BRIDGING_COLLATERALS,
     FIRST_DISTAL_SEGMENT_VISIBLE,
-    SIDE_BRANCH_INVOLVEMENT,
+    NON_VISUALIZED_SEGMENTS,
+    SIDE_BRANCH_CATEGORY,
     TRIFURCATION,
+    TRIFURCATION_SEGMENT_COUNT,
     BIFURCATION,
     MEDINA_CLASSIFICATION,
     BIFURCATION_ANGLE,
@@ -84,7 +102,7 @@ enum class QuestionId {
     LESION_LENGTH,
     HEAVY_CALCIFICATION,
     THROMBUS,
-    DIFFUSE_DISEASE,
+    DIFFUSE_DISEASE_SEGMENT_COUNT,
     AGE,
     SEX,
     CREATININE_CLEARANCE,
@@ -103,10 +121,6 @@ data class BilingualPrompt(
     val requiredForScoreII: Boolean
 )
 
-/**
- * Initial patient-level prompt catalogue. Lesion-level prompts are represented
- * by QuestionId and will be expanded in the next implementation step.
- */
 object SyntaxPromptCatalog {
     val patientLevel = listOf(
         BilingualPrompt(
@@ -161,8 +175,8 @@ object SyntaxPromptCatalog {
 }
 
 /**
- * Conservative normalization only. This maps common spoken variants to
- * canonical labels; it does not infer a clinical finding from free text.
+ * Conservative normalization only. It maps explicit spoken variants to
+ * canonical labels; it never infers an unspoken clinical finding.
  */
 object MedicalTermNormalizer {
     private val aliases = mapOf(
