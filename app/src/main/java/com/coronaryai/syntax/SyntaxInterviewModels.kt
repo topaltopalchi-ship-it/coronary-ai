@@ -65,9 +65,11 @@ data class CoronaryLesion(
      * >1.5 mm. Boundary cases must be checked against the adopted official
      * calculator/tutorial before clinical release.
      */
-    fun meetsPublishedAnatomicalEligibility(): Boolean =
-        (stenosisPercent ?: return false) > 50 &&
-            (referenceVesselDiameterMm ?: return false) > 1.5
+    fun meetsPublishedAnatomicalEligibility(): Boolean {
+        val stenosis = stenosisPercent ?: return false
+        val vesselDiameter = referenceVesselDiameterMm ?: return false
+        return stenosis > 50 && vesselDiameter > 1.5
+    }
 }
 
 data class SyntaxInterviewDraft(
