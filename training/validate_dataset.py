@@ -24,6 +24,19 @@ def validate(manifest: Path):
     issues = []
     warnings = []
     records = []
+    metadata_path = root / "dataset_metadata.json"
+    if metadata_path.is_file():
+        try:
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            semantics = metadata.get("annotationSemantics", {})
+            if semantics.get("lesionOnly") and semantics.get("vesselMaskAvailable") is False:
+                issues.append(
+                    "dataset metadata declares lesion-only annotations with no vessel mask; "
+                    "this dataset is not a complete vessel-plus-lesion training target"
+                )
+        except (OSError, json.JSONDecodeError) as exc:
+            issues.append(f"cannot read dataset metadata: {exc}")
+
     with manifest.open("r", newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         required = {"split", "patient_id", "image_path", "mask_path"}
@@ -96,12 +109,25 @@ def validate(manifest: Path):
     for split in SPLITS:
         if not any(r["split"] == split for r in records):
             issues.append(f"split '{split}' has no valid records")
-    for left, right in (("train", "val"), ("train", "test"), ("val", "test")):
-        overlap = split_patients[left] & split_patients[right]
-        if overlap:
-            issues.append(
-                f"patient leakage between {left} and {right}: {sorted(overlap)[:10]}"
-            )
+    image_level_rows = [r for r in records if r["patient_id"].startswith("ARCADE_IMAGE_LEVEL_")]
+    if image_level_rows and len(image_level_rows) != len(records):
+        issues.append("manifest mixes image-level ARCADE grouping keys with patient IDs")
+    image_level_split = bool(records) and len(image_level_rows) == len(records)
+    if image_level_split:
+        for row in records:
+            expected_prefix = f"ARCADE_IMAGE_LEVEL_{row['split']}_"
+            if not row["patient_id"].startswith(expected_prefix):
+                issues.append(f"line {row['line']}: image-level grouping key does not match split")
+        warnings.append(
+            "patient-level leakage cannot be audited: public ARCADE data has no patient/sequence IDs"
+        )
+    else:
+        for left, right in (("train", "val"), ("train", "test"), ("val", "test")):
+            overlap = split_patients[left] & split_patients[right]
+            if overlap:
+                issues.append(
+                    f"patient leakage between {left} and {right}: {sorted(overlap)[:10]}"
+                )
 
     image_paths = [r["image"] for r in records]
     mask_paths = [r["mask"] for r in records]
@@ -116,9 +142,15 @@ def validate(manifest: Path):
         total_pixels = Counter()
         for row in subset:
             total_pixels.update(row["pixel_counts"])
+        if total_pixels["vessel_lumen"] == 0:
+            issues.append(
+                f"split '{split}' contains no vessel_lumen pixels; "
+                "the three-class dataset is incomplete and training must be blocked"
+            )
         summary[split] = {
             "images": len(subset),
-            "patients": len({r["patient_id"] for r in subset}),
+            "patients": None if image_level_split else len({r["patient_id"] for r in subset}),
+            "groupingKeys": len({r["patient_id"] for r in subset}),
             "image_dimensions": sorted({
                 f'{r["width"]}x{r["height"]}' for r in subset
             }),
@@ -129,6 +161,9 @@ def validate(manifest: Path):
         "researchOnly": True,
         "manifest": str(manifest.resolve()),
         "validRecords": len(records),
+        "splitUnit": "image" if image_level_split else "patient",
+        "patientLevelLeakageAudited": not image_level_split,
+        "trainingRequiresImageLevelOptIn": image_level_split,
         "summary": summary,
         "issues": issues,
         "warnings": warnings,

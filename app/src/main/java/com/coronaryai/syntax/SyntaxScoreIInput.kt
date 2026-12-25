@@ -100,11 +100,16 @@ data class SyntaxBifurcationFeatures(
 data class SyntaxDiffuseSmallVesselSegment(
     val segmentCode: String,
     val percentLengthBelow2mm: Double,
-    /** Lesion associated with this proximal, lesion-site or distal segment; confirmed by the specialist. */
-    val associatedLesionId: String
+    /** Lesion associated with this distal segment; confirmed by the specialist. */
+    val associatedLesionId: String,
+    /** Explicit specialist confirmation that this segment is distal to the associated lesion. */
+    val confirmedDistalToAssociatedLesion: Boolean
 ) {
     init {
         require(segmentCode.matches(Regex("[0-9]{1,2}[a-z]?"))) { "Invalid segment label" }
+        require(confirmedDistalToAssociatedLesion) {
+            "Diffuse/small-vessel points require specialist confirmation that the segment is distal to its associated lesion"
+        }
         require(percentLengthBelow2mm.isFinite() && percentLengthBelow2mm in 0.0..100.0) {
             "Diffuse-disease percentage must be between 0 and 100"
         }
@@ -136,7 +141,9 @@ data class SyntaxLesionInput(
     val proximalBends45To89Degrees: Int = 0,
     val heavyCalcification: Boolean = false,
     val thrombus: Boolean = false,
-    val chronicTotalOcclusion: SyntaxCtoFeatures? = null
+    val chronicTotalOcclusion: SyntaxCtoFeatures? = null,
+    /** True only after a specialist has explicitly assessed every SYNTAX lesion modifier, including absent findings. */
+    val modifierAssessmentConfirmed: Boolean = false
 ) {
     /** Official severe proximal tortuosity threshold: >=1 bend >=90°, or >=3 bends from 45° to <90°. */
     val hasSevereProximalTortuosity: Boolean

@@ -28,6 +28,8 @@ def parse_args():
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--image-size", type=int, default=SIZE)
+    parser.add_argument("--allow-image-level-split", action="store_true",
+                        help="Explicitly acknowledge ARCADE image-level splits; patient leakage is not auditable.")
     return parser.parse_args()
 
 
@@ -50,7 +52,7 @@ def load_review_log(path: Path, root: Path):
     return decisions
 
 
-def load_manifest(path: Path, review_log: Path):
+def load_manifest(path: Path, review_log: Path, allow_image_level_split=False):
     root = path.resolve().parent
     if not review_log.is_file():
         raise FileNotFoundError(f"Review log does not exist: {review_log}")
@@ -111,14 +113,29 @@ def load_manifest(path: Path, review_log: Path):
     }
     if any(not by_split[s] for s in VALID_SPLITS):
         raise ValueError("Manifest must contain non-empty train, val, and test splits.")
-    patient_sets = {
-        split: {r["patient_id"] for r in by_split[split]}
-        for split in VALID_SPLITS
-    }
-    for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
-        overlap = patient_sets[a] & patient_sets[b]
-        if overlap:
-            raise ValueError(f"Patient leakage between {a} and {b}: {sorted(overlap)[:5]}")
+    image_level_rows = [r for r in records if r["patient_id"].startswith("ARCADE_IMAGE_LEVEL_")]
+    if image_level_rows and len(image_level_rows) != len(records):
+        raise ValueError("Manifest mixes image-level ARCADE grouping keys with patient IDs.")
+    image_level_split = bool(image_level_rows)
+    if image_level_split:
+        if not allow_image_level_split:
+            raise ValueError(
+                "ARCADE public data has no patient/sequence IDs. "
+                "Pass --allow-image-level-split only after reviewing the limitation."
+            )
+        for row in records:
+            expected_prefix = f"ARCADE_IMAGE_LEVEL_{row['split']}_"
+            if not row["patient_id"].startswith(expected_prefix):
+                raise ValueError("ARCADE image-level grouping key does not match its official split.")
+    else:
+        patient_sets = {
+            split: {r["patient_id"] for r in by_split[split]}
+            for split in VALID_SPLITS
+        }
+        for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
+            overlap = patient_sets[a] & patient_sets[b]
+            if overlap:
+                raise ValueError(f"Patient leakage between {a} and {b}: {sorted(overlap)[:5]}")
     if len({r["image"] for r in records}) != len(records):
         raise ValueError("Duplicate image paths found in manifest.")
     return by_split
@@ -252,9 +269,11 @@ def main():
     tf.random.set_seed(args.seed)
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    splits = load_manifest(args.manifest, args.review_log)
-    print("Patient counts:", {s: len({r["patient_id"] for r in rows})
-                              for s, rows in splits.items()})
+    splits = load_manifest(args.manifest, args.review_log, args.allow_image_level_split)
+    image_level_split = all(r["patient_id"].startswith("ARCADE_IMAGE_LEVEL_") for rows in splits.values() for r in rows)
+    print("Split unit:", "image (patient leakage not auditable)" if image_level_split else "patient")
+    if not image_level_split:
+        print("Patient counts:", {s: len({r["patient_id"] for r in rows}) for s, rows in splits.items()})
     print("Image counts:", {s: len(rows) for s, rows in splits.items()})
 
     train_ds = make_dataset(
@@ -294,7 +313,7 @@ def main():
 
     # The test set is evaluated only after model selection on validation data.
     test_dice = per_class_dice(model, test_ds)
-    print("Held-out patient test Dice:", json.dumps(test_dice, indent=2))
+    print("Held-out test Dice (image-level; patient leakage not auditable):" if image_level_split else "Held-out patient test Dice:", json.dumps(test_dice, indent=2))
 
     keras_path = args.output_dir / "coronary_unet.keras"
     model.save(keras_path)
@@ -326,7 +345,9 @@ def main():
     )
     report = {
         "researchOnly": True,
-        "testPatientCount": len({r["patient_id"] for r in splits["test"]}),
+        "splitUnit": "image" if image_level_split else "patient",
+        "patientLevelLeakageAudited": not image_level_split,
+        "testGroupingKeyCount": len({r["patient_id"] for r in splits["test"]}),
         "testImageCount": len(splits["test"]),
         "testDice": test_dice,
         "epochsCompleted": len(history.history.get("loss", [])),

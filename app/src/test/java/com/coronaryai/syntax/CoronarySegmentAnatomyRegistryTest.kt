@@ -25,6 +25,25 @@ class CoronarySegmentAnatomyRegistryTest {
     }
 
     @Test
+    fun mapsRamusIntermediusSeparatelyFromLcxBranches() {
+        assertEquals(
+            CoronarySegmentTerritory.RAMUS_INTERMEDIUS,
+            (CoronarySegmentAnatomyRegistry.lookup("12", SyntaxCoronaryDominance.RIGHT)
+                as CoronarySegmentLookup.Accepted).territory
+        )
+        assertEquals(
+            CoronarySegmentTerritory.LCX,
+            (CoronarySegmentAnatomyRegistry.lookup("12a", SyntaxCoronaryDominance.RIGHT)
+                as CoronarySegmentLookup.Accepted).territory
+        )
+        assertEquals(
+            CoronarySegmentTerritory.LCX,
+            (CoronarySegmentAnatomyRegistry.lookup("12b", SyntaxCoronaryDominance.LEFT)
+                as CoronarySegmentLookup.Accepted).territory
+        )
+    }
+
+    @Test
     fun resolvesPdaByConfirmedDominance() {
         assertEquals(
             CoronarySegmentTerritory.PDA,

@@ -11,6 +11,7 @@ enum class CoronarySegmentTerritory {
     RCA,
     LEFT_MAIN,
     LAD,
+    RAMUS_INTERMEDIUS,
     LCX,
     PDA,
     POSTEROLATERAL
@@ -26,7 +27,7 @@ sealed class CoronarySegmentLookup {
 object CoronarySegmentAnatomyRegistry {
     private val rcaSegments = setOf("1", "2", "3")
     private val ladSegments = setOf("6", "7", "8", "9", "9a", "10", "10a")
-    private val lcxSegments = setOf("11", "12", "12a", "12b", "13")
+    private val lcxSegments = setOf("11", "12a", "12b", "13")
     private val leftPosterolateralSegments = setOf("14", "14a", "14b")
 
     /**
@@ -42,6 +43,7 @@ object CoronarySegmentAnatomyRegistry {
             code in rcaSegments -> CoronarySegmentTerritory.RCA
             code == "5" -> CoronarySegmentTerritory.LEFT_MAIN
             code in ladSegments -> CoronarySegmentTerritory.LAD
+            code == "12" -> CoronarySegmentTerritory.RAMUS_INTERMEDIUS
             code in lcxSegments -> CoronarySegmentTerritory.LCX
             code in leftPosterolateralSegments -> CoronarySegmentTerritory.POSTEROLATERAL
             dominance == SyntaxCoronaryDominance.RIGHT && code == "4" ->

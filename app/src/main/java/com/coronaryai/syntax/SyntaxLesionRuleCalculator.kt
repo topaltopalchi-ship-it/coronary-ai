@@ -9,10 +9,20 @@ data class SyntaxLesionRuleBreakdown(
 
 object SyntaxLesionRuleCalculator {
     fun calculate(lesion: SyntaxLesionInput): SyntaxLesionRuleBreakdown {
+        require(lesion.modifierAssessmentConfirmed) {
+            "SYNTAX modifier scoring requires specialist confirmation that every modifier was assessed, including absent findings"
+        }
+        require(lesion.lesionLengthMm != null) {
+            "SYNTAX scoring requires a specialist-measured lesion length; an unknown length cannot be treated as 20 mm or less"
+        }
         val details = linkedMapOf<String, Int>()
         lesion.chronicTotalOcclusion?.let { cto ->
-            if (cto.age == SyntaxCtoAge.MORE_THAN_THREE_MONTHS || cto.age == SyntaxCtoAge.UNKNOWN)
+            // SYNTAX I explicitly awards this point when CTO age is >3 months OR unknown.
+            if (cto.age == SyntaxCtoAge.MORE_THAN_THREE_MONTHS ||
+                cto.age == SyntaxCtoAge.UNKNOWN
+            ) {
                 details["cto_age_over_three_months_or_unknown"] = 1
+            }
             if (cto.bluntStump) details["cto_blunt_stump"] = 1
             if (cto.bridgingCollaterals) details["cto_bridging_collaterals"] = 1
             if (cto.nonVisibleDistalSegments > 0)

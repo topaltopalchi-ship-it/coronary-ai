@@ -266,7 +266,7 @@ class SyntaxScoreIInputTest {
                 lesionGroupingConfirmed = true,
                 lesions = listOf(knownLesion),
                 diffuseSmallVesselSegments = listOf(
-                    SyntaxDiffuseSmallVesselSegment("8", 80.0, "UNKNOWN")
+                    SyntaxDiffuseSmallVesselSegment("8", 80.0, "UNKNOWN", confirmedDistalToAssociatedLesion = true)
                 )
             )
         }
@@ -396,6 +396,18 @@ class SyntaxScoreIInputTest {
                 trifurcationDiseasedSegmentCount = 2,
                 trifurcationJunction = SyntaxTrifurcationJunction.LM_LAD_LCX_INTERMEDIATE,
                 trifurcationBranchDiametersMm = listOf(2.5, 2.4)
+            )
+        }
+    }
+
+    @Test
+    fun diffuseSmallVesselRequiresExplicitDistalConfirmation() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SyntaxDiffuseSmallVesselSegment(
+                segmentCode = "8",
+                percentLengthBelow2mm = 80.0,
+                associatedLesionId = "L1",
+                confirmedDistalToAssociatedLesion = false
             )
         }
     }
