@@ -1,7 +1,7 @@
 import os
 import unittest
 from unittest.mock import patch
-from tools.independent_supervisor import call_reviewer, static_review, summarize_ci_runs
+from tools.independent_supervisor import call_reviewer, static_review, summarize_ci_runs, main
 
 class IndependentSupervisorTests(unittest.TestCase):
     def test_training_source_requires_regression_test(self):
@@ -58,6 +58,21 @@ class IndependentSupervisorTests(unittest.TestCase):
         diff = "diff --git a/config.txt b/config.txt\\n+-----BEGIN PRIVATE KEY-----\\n"
         findings = static_review(["config.txt"], diff)
         self.assertTrue(any(f["severity"] == "critical" for f in findings))
+
+    def test_main_waits_for_ci_even_when_external_reviewer_is_unconfigured(self):
+        with patch("sys.argv", ["independent_supervisor.py", "--base-sha", "base", "--head-sha", "head", "--output", "unused-report.json"]), \
+             patch("tools.independent_supervisor.collect_diff", return_value=(["file.py"], "diff")), \
+             patch("tools.independent_supervisor.static_review", return_value=[]), \
+             patch("tools.independent_supervisor.call_reviewer", return_value={
+                 "verdict": "NEEDS_HUMAN_REVIEW", "findings": [],
+                 "summary": "External reviewer is not configured."
+             }), \
+             patch("tools.independent_supervisor.check_required_ci", return_value={
+                 "verdict": "NEEDS_HUMAN_REVIEW", "workflows": {}
+             }) as check_ci, \
+             patch("pathlib.Path.write_text"):
+            self.assertEqual(main(), 2)
+        check_ci.assert_called_once_with("head", wait_seconds=900)
 
 if __name__ == "__main__":
     unittest.main()

@@ -157,7 +157,8 @@ def main():
     static = static_review(paths, diff)
     external = ({"verdict":"NEEDS_HUMAN_REVIEW","findings":[],"summary":"Static guardrails found blockers; AI review cannot override them."}
                 if static else call_reviewer(diff, paths))
-    ci = check_required_ci(args.head_sha, wait_seconds=900 if external["verdict"] == "PASS" else 0)
+    # CI evidence is independent of external reviewer availability; always allow the bounded wait.
+    ci = check_required_ci(args.head_sha, wait_seconds=900)
     if static or external["verdict"] == "FAIL" or ci["verdict"] == "FAIL":
         verdict = "FAIL"
     elif external["verdict"] == "PASS" and ci["verdict"] == "PASS":
